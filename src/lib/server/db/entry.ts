@@ -69,7 +69,7 @@ export function undoEntry(db: DatabaseSync, userId: number, change: EntryChange)
 
 /**
  * Marks a step as finished on the day `after`, or as not finished if that's null. Does nothing
- * unless it still is as it was in `before`. Returns whether it did.
+ * unless it still is as it was in `before` and the goal is in use on that day. Returns whether it did.
  */
 export function changeStep(
 	db: DatabaseSync,
@@ -83,7 +83,8 @@ export function changeStep(
 			`UPDATE tracker_step SET finished_day = ?1
 			WHERE id = ?2 AND finished_day IS ?3 AND tracker_id IN (
 				SELECT id FROM tracker WHERE user_id = ?4
-					AND (?1 IS NULL OR (start_day <= ?1 AND (archived_day IS NULL OR ?1 < archived_day)))
+					AND start_day <= coalesce(?1, ?3)
+					AND (archived_day IS NULL OR coalesce(?1, ?3) < archived_day)
 			)`
 		)
 		.run(after, stepId, before, userId);

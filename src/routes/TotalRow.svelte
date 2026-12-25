@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { Snippet } from 'svelte';
 	import { formatAmount } from '#lib/format.ts';
 	import ProgressBar from '#lib/ProgressBar.svelte';
 	import { quickAmounts } from '#lib/quick-amounts.ts';
+	import type { Step } from '#lib/tracker.ts';
 
-	/** A budget or a goal: its bar, and buttons to add to it. `children` replaces the buttons. */
+	/** A budget or a goal: its bar, and buttons to add to it or to finish the next step. */
 	interface Props {
 		row: {
 			id: number;
@@ -14,15 +14,16 @@
 			value: number;
 			target: number;
 			pace: number | null;
+			/** Only for goals with steps, which have no amounts to add. */
+			steps?: { next: Step | null; finishedThatDay: Step[] };
 		};
 		day: string;
 		/** The most important number, at the end of the first line. */
 		headline: string;
 		detail: string;
 		over?: boolean;
-		children?: Snippet;
 	}
-	let { row, day, headline, detail, over = false, children }: Props = $props();
+	let { row, day, headline, detail, over = false }: Props = $props();
 
 	const share = $derived(row.value / row.target);
 	const amounts = $derived(quickAmounts(row.target));
@@ -44,8 +45,20 @@
 			: `, an even pace is ${Math.round(row.pace * 100)}%`}"
 	/>
 	<small>{detail}</small>
-	{#if children}
-		{@render children()}
+	{#if row.steps}
+		{#each row.steps.finishedThatDay as step (step.id)}
+			<form method="POST" action="?/reopenStep&day={day}" class="step" {@attach enhance()}>
+				<input type="hidden" name="step" value={step.id} />
+				<span>Finished “{step.name}”</span>
+				<button class="quiet" aria-label="Not finished: {step.name}">Not finished</button>
+			</form>
+		{/each}
+		{#if row.steps.next}
+			<form method="POST" action="?/finishStep&day={day}" class="step" {@attach enhance()}>
+				<input type="hidden" name="step" value={row.steps.next.id} />
+				<button class="pill">Finish “{row.steps.next.name}”</button>
+			</form>
+		{/if}
 	{:else}
 		<div class="add">
 			{#each amounts as amount (amount)}
@@ -122,6 +135,19 @@
 		min-width: 0;
 		min-height: 44px;
 		border-radius: 22px;
+	}
+
+	.step {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 12px;
+		align-items: center;
+		margin-top: 10px;
+		overflow-wrap: anywhere;
+	}
+
+	.step .pill {
+		white-space: normal;
 	}
 
 	@media (max-width: 480px) {

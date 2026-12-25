@@ -108,3 +108,12 @@ test.each([NaN, Infinity, -1])('%d can’t be a total', (amount) => {
 	expect(() => changeEntry(db, robin, water, monday, () => amount)).toThrow("can't be a total");
 	expect(entries().get(water)?.get(monday)).toBe(2);
 });
+
+test('steps can’t change once their goal is archived', () => {
+	const { id } = getTracker(db, robin, run)!.steps[0];
+	expect(changeStep(db, robin, id, null, tuesday)).toBe(true);
+	archiveTracker(db, robin, run, tuesday);
+	expect(changeStep(db, robin, id, tuesday, null)).toBe(false);
+	expect(changeStep(db, robin, id, null, tuesday)).toBe(false);
+	expect(getTracker(db, robin, run)!.steps[0].finishedDay).toBe(tuesday);
+});
