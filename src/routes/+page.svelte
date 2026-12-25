@@ -2,8 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { addDays } from '#lib/day.ts';
-	import { formatAmount, formatTime, formatWeekday, goalStatus } from '#lib/format.ts';
+	import { formatAmount, formatWeekday, goalStatus } from '#lib/format.ts';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
@@ -53,10 +52,8 @@
 		{#if data.habits.length}
 			<p>{doneCount} of {data.habits.length} habits done.</p>
 		{/if}
-		{#if isToday}
-			<a href={resolve(`/?day=${addDays(data.today, -1)}`)}>Open yesterday</a>
-		{:else}
-			<a href={resolve('/')}>Back to today</a>
+		{#if !isToday}
+			<a href={resolve(`/progress?day=${data.day}#month`)}>Back to the month</a>
 		{/if}
 	</div>
 </div>
@@ -64,18 +61,6 @@
 <main class="page">
 	{#if data.weeklyChange}
 		<p class="notice"><b>{isToday ? 'This week' : 'That week'}:</b> {data.weeklyChange}</p>
-	{/if}
-
-	{#if data.events.length}
-		<section class="card">
-			<h2>{isToday ? 'Coming up' : 'Events'}</h2>
-			{#each data.events as { id, time, title } (id)}
-				<p class="event">
-					{#if time}<b>{formatTime(time)}</b>{/if}
-					{title}
-				</p>
-			{/each}
-		</section>
 	{/if}
 
 	<div class="pair">
@@ -205,11 +190,6 @@
 		padding: 10px 0;
 		color: inherit;
 		font-weight: 600;
-	}
-
-	.event {
-		margin: 0;
-		overflow-wrap: anywhere;
 	}
 
 	.first {

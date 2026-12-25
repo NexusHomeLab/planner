@@ -1,5 +1,7 @@
 import { fail } from '@sveltejs/kit';
-import { parseDay, periodAround } from '#lib/day.ts';
+import { daysFrom, periodAround } from '#lib/day.ts';
+import { formatAmount } from '#lib/format.ts';
+import { chosenDay } from '#lib/server/chosen-day.ts';
 import { listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { firstMoodDay, listMoods } from '#lib/server/db/mood.ts';
@@ -7,7 +9,7 @@ import { listTrackers } from '#lib/server/db/tracker.ts';
 import { getWeeklyChange, setWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { text } from '#lib/server/tracker-form.ts';
-import { goalProgress, isActive } from '#lib/progress.ts';
+import { goalProgress, isActive, isDone } from '#lib/progress.ts';
 import {
 	averageMood,
 	bricks,
@@ -55,9 +57,18 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const moods = listMoods(db(), userId, weeksBefore[0][0], today);
 	const firstMood = firstMoodDay(db(), userId);
 
-	const monthParam = parseDay(`${url.searchParams.get('month')}-01`);
-	const month = monthParam && monthParam >= '2000' && monthParam <= today ? monthParam : today;
-	const inMonth = listMoods(db(), userId, ...periodAround(month, 'month'));
+	const day = chosenDay(url, today);
+	const [monthStart, monthEnd] = periodAround(day, 'month');
+	const inMonth = listMoods(db(), userId, monthStart, monthEnd);
+	/** The habits in use on a day, and whether each was done. */
+	const habitsOn = (day: string) =>
+		habits
+			.filter(({ tracker }) => isActive(tracker, day))
+			.map(({ tracker, entries }) => ({
+				id: tracker.id,
+				name: tracker.name,
+				done: isDone(tracker, entries, day)
+			}));
 
 	return {
 		today,
@@ -79,7 +90,26 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				byWeek: weeks.map((week) => habitShare(habit, [week])),
 				bricks: bricks(habit, today)
 			})),
-		month,
+		day,
+		dayMood: inMonth.get(day),
+		dayHabits: habitsOn(day),
+		/** What was logged that day for budgets and goals, and the steps that were finished. */
+		dayAmounts: trackers
+			.filter(({ tracker, entries }) => tracker.rule !== 'at_least' && entries.has(day))
+			.map(({ tracker: { id, name, unit }, entries }) => ({
+				id,
+				name,
+				amount: formatAmount(entries.get(day)!, unit)
+			})),
+		daySteps: trackers.flatMap(({ tracker }) =>
+			tracker.steps.filter(({ finishedDay }) => finishedDay === day)
+		),
+		monthHabits: Object.fromEntries(
+			daysFrom(monthStart, monthEnd < today ? monthEnd : today).map((day) => [
+				day,
+				habitsOn(day).map(({ done }) => done)
+			])
+		),
 		monthMoods: Object.fromEntries([...inMonth].map(([day, { value }]) => [day, value])),
 		moodCounts: moodCounts(moods, weeks),
 		moodByWeekday: moodByWeekday(moods, weeks),

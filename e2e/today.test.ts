@@ -16,19 +16,22 @@ test('today is the date where the person is', async ({ page }) => {
 	}
 });
 
-test('yesterday can be opened, but not a day that hasn’t come', async ({ page }) => {
+test('a day that hasn’t come can’t be opened or changed', async ({ page, baseURL }) => {
 	await logIn(page, addPerson());
-	const today = await page.getByRole('heading', { level: 1 }).innerText();
-	await page.getByRole('link', { name: 'Open yesterday' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(today);
-	await page.getByRole('link', { name: 'Back to today' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(today);
-
 	for (const day of ['2999-01-01', '2026-02-30', 'soon']) {
 		expect((await page.goto(`/?day=${day}`))?.status()).toBe(404);
+		expect((await page.goto(`/progress?day=${day}`))?.status()).toBe(404);
+	}
+	for (const action of ['add', 'set', 'setMood', 'finishStep']) {
+		const response = await page.request.post(`/?/${action}&day=2999-01-01`, {
+			form: { tracker: 1, amount: 1, mood: 3, step: 1 },
+			headers: { origin: baseURL! }
+		});
+		expect(response.status()).toBe(404);
 	}
 });
 
+const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
 const common = { unit: '', dueDay: null, missingIsZero: false };
 const water = {
 	...common,
@@ -115,11 +118,10 @@ test('logging yesterday doesn’t change today', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [{ ...water, amount: 1 }]);
 	await logIn(page, username);
-	await page.getByRole('link', { name: 'Open yesterday' }).click();
-	await expect(page.getByRole('link', { name: 'Back to today' })).toBeVisible();
+	await page.goto(`/?day=${yesterday}`);
 	await page.getByRole('button', { name: 'Drink water 0 of 1' }).click();
 	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
-	await page.getByRole('link', { name: 'Back to today' }).click();
+	await page.getByRole('link', { name: 'Today', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Drink water 0 of 1' })).toBeVisible();
 });
 
@@ -188,8 +190,7 @@ test('a total from yesterday can be corrected or removed', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [{ ...water, amount: 8 }]);
 	await logIn(page, username);
-	await page.getByRole('link', { name: 'Open yesterday' }).click();
-	await expect(page.getByRole('link', { name: 'Back to today' })).toBeVisible();
+	await page.goto(`/?day=${yesterday}`);
 	const correct = page.getByText('Correct a total');
 	expect((await correct.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	await correct.click();

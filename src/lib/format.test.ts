@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { describe, formatAmount, formatWeekday, formatTime, goalStatus } from './format.ts';
+import { describe, formatAmount, formatWeekday, goalStatus } from './format.ts';
 import type { Tracker } from './tracker.ts';
 
 test.each([
@@ -53,11 +53,6 @@ test.each<[Partial<Tracker>, string]>([
 	]
 ])('describes %j as %s', (changes, text) => {
 	expect(describe({ ...tracker, ...changes }, '2026-07-06')).toBe(text);
-});
-
-test('a time is written with AM or PM', () => {
-	expect(formatTime('13:00')).toBe('1:00 PM');
-	expect(formatTime('00:05')).toBe('12:05 AM');
 });
 
 test.each([
