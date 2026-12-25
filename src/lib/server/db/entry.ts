@@ -33,7 +33,7 @@ export function listEntries(
 
 /**
  * Replaces a day's total with what `change` makes of it. Returns nothing if the person has no such
- * tracker, or it wasn't in use that day.
+ * tracker, or it wasn't in use that day. A goal with steps has no amounts, so it isn't found either.
  */
 export function changeEntry(
 	db: DatabaseSync,
@@ -44,7 +44,7 @@ export function changeEntry(
 ): EntryChange | undefined {
 	return transaction(db, () => {
 		const tracker = getTracker(db, userId, trackerId);
-		if (!tracker || !isActive(tracker, day)) return undefined;
+		if (!tracker || !isActive(tracker, day) || tracker.steps.length > 0) return undefined;
 		const before = read(db, trackerId, day);
 		const after = change(before);
 		write(db, trackerId, day, after);

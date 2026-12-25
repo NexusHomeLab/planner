@@ -70,6 +70,8 @@ test('nothing can be logged before a tracker’s start or once it’s archived',
 	expect(changeEntry(db, robin, water, '2026-07-05', () => 1)).toBeUndefined();
 	expect(changeEntry(db, robin, water, tuesday, () => 1)).toBeUndefined();
 	expect(changeEntry(db, robin, water, monday, () => 1)).toBeDefined();
+	// A goal with steps has no amounts at all.
+	expect(changeEntry(db, robin, run, monday, () => 1)).toBeUndefined();
 });
 
 test('a step is finished once, and undone only if nothing changed since', () => {

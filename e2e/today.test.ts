@@ -109,3 +109,27 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByRole('button', { name: 'Drink water 0 of 1' })).toBeVisible();
 	});
 });
+
+test('a budget is added to with a quick amount or another one', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{ ...common, name: 'Eating out', unit: '$', rule: 'under', period: 'month', amount: 40 }
+	]);
+	await logIn(page, username);
+	const status = page.getByRole('status');
+
+	await page.getByRole('button', { name: 'Add $2', exact: true }).click();
+	await expect(status).toContainText('Eating out: added $2');
+	await expect(page.getByText('$38 left')).toBeVisible();
+	await page.getByLabel('Other amount for Eating out').fill('40.50');
+	await page.getByLabel('Other amount for Eating out').press('Enter');
+	await expect(page.getByText('$2.50 over')).toBeVisible();
+	await expect(page.getByLabel('Other amount for Eating out')).toHaveValue('');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('$2 of $40 this month')).toBeVisible();
+
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBe(0);
+});
