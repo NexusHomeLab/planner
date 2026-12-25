@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { addDays, daysBetween, periodAround } from './day.ts';
+	import { periodAround, weeksOfMonth } from './day.ts';
 
 	interface Props {
 		/** Any day in the month. */
@@ -10,13 +10,8 @@
 	}
 	let { day, today, moods }: Props = $props();
 
-	/** The weeks around the month, so the window is always a rectangle. */
 	const month = $derived(periodAround(day, 'month'));
-	const first = $derived(periodAround(month[0], 'week')[0]);
-	const last = $derived(periodAround(month[1], 'week')[1]);
-	const days = $derived(
-		Array.from({ length: daysBetween(first, last) + 1 }, (_, i) => addDays(first, i))
-	);
+	const days = $derived(weeksOfMonth(day));
 
 	function glass(day: string): string {
 		if (day < month[0] || day > month[1]) return 'outside';

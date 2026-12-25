@@ -35,6 +35,13 @@ export function formatWeekday(day: string): string {
 	}).format(new Date(day));
 }
 
+/** A time such as 13:00 as `1:00 PM`. */
+export function formatTime(time: string): string {
+	return new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'UTC' })
+		.format(new Date(`2026-01-01T${time}Z`))
+		.replace(/\s/, ' ');
+}
+
 /** What the tracker asks for on `day`, such as `At least 8 glasses a day`. */
 export function describe(tracker: Tracker, day: string): string {
 	const target = targetOn(tracker, day);

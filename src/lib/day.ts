@@ -36,6 +36,14 @@ export function periodAround(day: string, period: 'day' | 'week' | 'month'): [st
 	return [`${day.slice(0, 7)}-01`, last.toISOString().slice(0, 10)];
 }
 
+/** Every day of the weeks that the month of `day` touches, for a calendar with whole weeks. */
+export function weeksOfMonth(day: string): string[] {
+	const [first, last] = periodAround(day, 'month');
+	const [monday] = periodAround(first, 'week');
+	const [, sunday] = periodAround(last, 'week');
+	return Array.from({ length: daysBetween(monday, sunday) + 1 }, (_, i) => addDays(monday, i));
+}
+
 /** `value` if it's a real date written as YYYY-MM-DD. */
 export function parseDay(value: string): string | undefined {
 	const date = new Date(`${value}T00:00:00Z`);
