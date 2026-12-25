@@ -1,7 +1,23 @@
-import type { ServerInit } from '@sveltejs/kit/hooks';
+import { redirect } from '@sveltejs/kit';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { readSessionCookie } from '#lib/server/cookie.ts';
 import { db } from '#lib/server/db/index.ts';
+import { sessionUser } from '#lib/server/db/session.ts';
 
 // Open the database now, so a problem with it stops the app at start and not at the first request.
 export const init: ServerInit = () => {
 	db();
+};
+
+export const handle: Handle = async ({ event, resolve }) => {
+	const token = readSessionCookie(event.cookies);
+	event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
+
+	// Everything needs a session, including pages added later, unless it's named here.
+	if (!event.locals.user && event.route.id !== '/login') redirect(303, '/login');
+
+	const response = await resolve(event);
+	// After logging out, the back button must not show someone's page from the browser's memory.
+	response.headers.set('cache-control', 'private, no-store');
+	return response;
 };

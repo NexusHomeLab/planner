@@ -31,6 +31,9 @@ node src/commands/user.ts password robin
 
 A new password logs that person out everywhere.
 
+Set the environment variable `ORIGIN` to the address people open, such as `http://192.0.2.10:3000`. Without it the
+app expects HTTPS, and logging in over plain HTTP fails.
+
 ## Backups
 
 This saves a copy of the database, and is safe while the app is running:
