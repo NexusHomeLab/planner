@@ -17,7 +17,8 @@
 			/** Only for goals with steps, which have no amounts to add. */
 			steps?: { next: Step | null; finishedThatDay: Step[] };
 		};
-		day: string;
+		/** The day to log on. Without it there are no buttons. */
+		day?: string;
 		/** The most important number, at the end of the first line. */
 		headline: string;
 		detail: string;
@@ -45,7 +46,9 @@
 			: `, an even pace is ${Math.round(row.pace * 100)}%`}"
 	/>
 	<small>{detail}</small>
-	{#if row.steps}
+	{#if !day}
+		<!-- Only shown, as on the Progress page. -->
+	{:else if row.steps}
 		{#each row.steps.finishedThatDay as step (step.id)}
 			<form method="POST" action="?/reopenStep&day={day}" class="step" {@attach enhance()}>
 				<input type="hidden" name="step" value={step.id} />

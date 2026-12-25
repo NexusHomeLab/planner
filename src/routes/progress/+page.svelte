@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ProgressBar from '#lib/ProgressBar.svelte';
+	import { goalStatus } from '#lib/format.ts';
+	import BudgetAverages from './BudgetAverages.svelte';
 	import Change from './Change.svelte';
+	import TotalRow from '../TotalRow.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -31,7 +34,7 @@
 		<div class="segments" role="group" aria-label="Range">
 			{#each [4, 12] as count (count)}
 				<a
-					href={resolve(`/progress?weeks=${count}`)}
+					href={resolve(`/progress?weeks=${count}&per=${data.per}`)}
 					aria-current={data.count === count ? 'true' : undefined}
 					data-sveltekit-noscroll
 				>
@@ -95,6 +98,20 @@
 					</li>
 				{/each}
 			</ul>
+		</section>
+	{/if}
+
+	{#if data.budgets.length}<BudgetAverages {data} />{/if}
+
+	{#if data.goals.length}
+		<section class="card">
+			<div class="head">
+				<h2>Goals</h2>
+				<small>The mark is an even pace</small>
+			</div>
+			{#each data.goals as goal (goal.id)}
+				<TotalRow row={goal} {...goalStatus(goal)} />
+			{/each}
 		</section>
 	{/if}
 </main>

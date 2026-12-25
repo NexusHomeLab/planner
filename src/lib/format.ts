@@ -35,6 +35,15 @@ export function formatWeekday(day: string): string {
 	}).format(new Date(day));
 }
 
+/** A day such as 2026-12-25 as `25 Dec`. */
+export function formatShortDay(day: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		timeZone: 'UTC'
+	}).format(new Date(day));
+}
+
 /** The month of a day such as 2026-12-25, as `December 2026`. */
 export function formatMonth(day: string): string {
 	return new Intl.DateTimeFormat('en-GB', {
@@ -62,4 +71,25 @@ export function describe(tracker: Tracker, day: string): string {
 	if (tracker.rule === 'under') return `Under ${amount} a ${tracker.period}`;
 	if (tracker.period === 'week') return `${target} ${target === 1 ? 'day' : 'days'} a week`;
 	return target === 1 && !tracker.unit ? 'Every day' : `At least ${amount} a day`;
+}
+
+/** How far along a goal is, such as `60%` and `3 of 5 steps, 93 days left`. */
+export function goalStatus(
+	goal: { value: number; target: number; unit: string; daysLeft: number | null; hasSteps: boolean },
+	isToday = true
+): { headline: string; detail: string } {
+	const { value, target, unit, daysLeft, hasSteps } = goal;
+	const headline = `${Math.min(100, Math.floor((value / target) * 100))}%`;
+	const amounts = hasSteps
+		? `${value} of ${target} ${target === 1 ? 'step' : 'steps'}`
+		: `${formatAmount(value, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
+	if (daysLeft === null) return { headline, detail: amounts };
+	const days = `${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'day' : 'days'}`;
+	const due =
+		daysLeft === 0
+			? `due ${isToday ? 'today' : 'that day'}`
+			: daysLeft > 0
+				? `${days} left`
+				: `due ${days} ago`;
+	return { headline, detail: `${amounts}, ${due}` };
 }
