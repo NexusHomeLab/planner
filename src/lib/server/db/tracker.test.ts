@@ -1,0 +1,168 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, expect, test } from 'vitest';
+import { targetOn } from '#lib/tracker.ts';
+import { openDatabase } from './open.ts';
+import {
+	archiveTracker,
+	createTracker,
+	getTracker,
+	listTrackers,
+	updateTracker,
+	type NewTracker,
+	type TrackerChanges
+} from './tracker.ts';
+import { addUser } from './user.ts';
+
+const robin = 1;
+const sam = 2;
+let db: DatabaseSync;
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	addUser(db, 'robin', 'x', 'UTC');
+	addUser(db, 'sam', 'x', 'UTC');
+	return () => db.close();
+});
+
+const plain = { unit: '', period: null, dueDay: null, missingIsZero: false };
+const water: NewTracker = {
+	...plain,
+	name: 'Drink water',
+	unit: 'glasses',
+	rule: 'at_least',
+	period: 'day',
+	amount: 8
+};
+const run: NewTracker = {
+	...plain,
+	name: 'Run a 10K',
+	rule: 'reach',
+	dueDay: '2027-03-28',
+	steps: ['Run 2K', 'Run 4K', 'Run 6K']
+};
+const changes: TrackerChanges = {
+	name: 'Drink water',
+	unit: 'glasses',
+	dueDay: null,
+	missingIsZero: false,
+	amount: 8,
+	stepNames: new Map(),
+	newSteps: []
+};
+
+// The examples in docs/design/mockup.html.
+const examples: NewTracker[] = [
+	water,
+	{ ...plain, name: 'Move', unit: 'min', rule: 'at_least', period: 'day', amount: 30 },
+	{ ...plain, name: 'Asleep by 11', rule: 'at_least', period: 'day', amount: 1 },
+	{ ...plain, name: 'Swim', unit: 'times', rule: 'at_least', period: 'week', amount: 3 },
+	{
+		...plain,
+		name: 'Eating out',
+		unit: '$',
+		rule: 'under',
+		period: 'month',
+		amount: 240,
+		missingIsZero: true
+	},
+	{ ...plain, name: 'Screen time', unit: 'min', rule: 'under', period: 'week', amount: 420 },
+	{ ...plain, name: 'Calories', unit: 'cal', rule: 'under', period: 'day', amount: 2100 },
+	{ ...plain, name: 'Read 5 books', unit: 'books', rule: 'reach', amount: 5, dueDay: '2027-03-31' },
+	{ ...plain, name: 'Emergency fund', unit: '$', rule: 'reach', amount: 2000 }
+];
+
+test('every kind of tracker comes back as it was created', () => {
+	for (const example of examples) createTracker(db, robin, example, '2026-07-06');
+	expect(listTrackers(db, robin)).toEqual(
+		examples.map((example, index) => {
+			const { amount, ...rest } = example as typeof example & { amount: number };
+			return {
+				...rest,
+				id: index + 1,
+				startDay: '2026-07-06',
+				archivedDay: null,
+				targets: [{ fromDay: '2026-07-06', amount }],
+				steps: []
+			};
+		})
+	);
+});
+
+test('changing a target only affects days from then on', () => {
+	const id = createTracker(db, robin, water, '2026-07-06');
+	updateTracker(db, robin, id, { ...changes, amount: 10 }, '2026-07-20');
+	updateTracker(db, robin, id, { ...changes, amount: 6 }, '2026-07-20');
+
+	const tracker = getTracker(db, robin, id)!;
+	expect(targetOn(tracker, '2026-07-06')).toBe(8);
+	expect(targetOn(tracker, '2026-07-19')).toBe(8);
+	expect(targetOn(tracker, '2026-07-20')).toBe(6);
+	expect(targetOn(tracker, '2027-01-01')).toBe(6);
+});
+
+test('saving without changing the target doesn’t add one', () => {
+	const id = createTracker(db, robin, water, '2026-07-06');
+	updateTracker(db, robin, id, { ...changes, name: 'Water' }, '2026-07-20');
+	expect(getTracker(db, robin, id)).toMatchObject({
+		name: 'Water',
+		targets: [{ fromDay: '2026-07-06', amount: 8 }]
+	});
+});
+
+test('steps can be renamed, added and removed, but a finished one can’t be removed', () => {
+	const id = createTracker(db, robin, run, '2026-07-06');
+	db.exec(`UPDATE tracker_step SET finished_day = '2026-07-10' WHERE position = 1`);
+	const [first, second, third] = getTracker(db, robin, id)!.steps;
+	const stepNames = new Map([
+		[first.id, ''],
+		[second.id, ''],
+		[third.id, 'Run 5K']
+	]);
+	updateTracker(db, robin, id, { ...changes, stepNames, newSteps: ['Run 10K'] }, '2026-07-20');
+
+	const tracker = getTracker(db, robin, id)!;
+	expect(tracker.steps.map((step) => [step.name, step.finishedDay])).toEqual([
+		['Run 2K', '2026-07-10'],
+		['Run 5K', null],
+		['Run 10K', null]
+	]);
+	expect(targetOn(tracker, '2026-07-20')).toBe(3);
+});
+
+test('a goal with steps always keeps at least one, and never gets an amount', () => {
+	const id = createTracker(db, robin, run, '2026-07-06');
+	const before = getTracker(db, robin, id)!;
+	const stepNames = new Map(before.steps.map((step) => [step.id, '']));
+	expect(() => updateTracker(db, robin, id, { ...changes, stepNames }, '2026-07-20')).toThrow(
+		'at least one step'
+	);
+	expect(getTracker(db, robin, id)).toEqual(before);
+	expect(() => createTracker(db, robin, { ...run, steps: [] }, '2026-07-06')).toThrow();
+
+	updateTracker(db, robin, id, { ...changes, amount: 5 }, '2026-07-20');
+	expect(getTracker(db, robin, id)?.targets).toEqual([]);
+	updateTracker(db, robin, id, { ...changes, stepNames, newSteps: ['Run 10K'] }, '2026-07-20');
+	expect(getTracker(db, robin, id)?.steps.map((step) => step.name)).toEqual(['Run 10K']);
+});
+
+test('archiving keeps the history, and can be undone', () => {
+	const id = createTracker(db, robin, water, '2026-07-06');
+	db.exec(`INSERT INTO entry (tracker_id, day, amount) VALUES (${id}, '2026-07-07', 8)`);
+	expect(archiveTracker(db, robin, id, '2026-07-20')).toBe(true);
+	expect(getTracker(db, robin, id)?.archivedDay).toBe('2026-07-20');
+	expect(db.prepare('SELECT count(*) AS n FROM entry').get()).toEqual({ n: 1 });
+	archiveTracker(db, robin, id, null);
+	expect(getTracker(db, robin, id)?.archivedDay).toBeNull();
+});
+
+test('another person’s tracker looks the same as a missing one', () => {
+	const id = createTracker(db, robin, run, '2026-07-06');
+	const before = getTracker(db, robin, id);
+	for (const wanted of [id, 999]) {
+		expect(getTracker(db, sam, wanted)).toBeUndefined();
+		expect(updateTracker(db, sam, wanted, changes, '2026-07-20')).toBe(false);
+		expect(archiveTracker(db, sam, wanted, '2026-07-20')).toBe(false);
+	}
+	expect(listTrackers(db, sam)).toEqual([]);
+	expect(getTracker(db, robin, id)).toEqual(before);
+});
