@@ -24,9 +24,9 @@ export const actions: Actions = {
 		const form = await request.formData();
 		try {
 			updateTracker(db(), userId, tracker.id, parseChanges(form, tracker), today);
-		} catch (error) {
-			if (error instanceof FormError) return fail(400, { message: error.message });
-			throw error;
+		} catch (problem) {
+			if (problem instanceof FormError) return fail(400, { message: problem.message });
+			throw problem;
 		}
 		redirect(303, '/trackers');
 	},
