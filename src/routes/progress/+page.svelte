@@ -82,7 +82,9 @@
 									.map((share) => (share === null ? 'none' : percent(share)))
 									.join(', ')}"
 							>
-								{#each byWeek as share, i (i)}<i style:--share={percent(share ?? 0)}></i>{/each}
+								{#each byWeek as share, i (i)}
+									<i class={{ none: share === null }} style:--share={percent(share ?? 0)}></i>
+								{/each}
 							</div>
 						{/if}
 						<small>
@@ -161,6 +163,12 @@
 		height: 22px;
 		border-radius: 4px;
 		background: color-mix(in srgb, var(--accent) var(--share), var(--line));
+	}
+
+	/* The habit didn't exist yet, which isn't the same as not done. */
+	.weeks .none {
+		border: 1px dashed var(--mute);
+		background: none;
 	}
 
 	@media (max-width: 820px) {

@@ -51,3 +51,30 @@ test('the 4 and 12 week views show what the rules work out', async ({ page }) =>
 	);
 	expect(overflow).toBe(0);
 });
+
+test('a habit without data, or with finished buildings, says so', async ({ page }) => {
+	const username = addPerson();
+	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
+	const lastWeek = fullWeeks(today, 1)[0][0];
+	addTrackers(username, [{ ...habit, name: 'New' }], today);
+	addTrackers(username, [{ ...habit, name: 'Recent' }], lastWeek);
+	const start = addDays(lastWeek, -100);
+	addTrackers(username, [{ ...habit, name: 'One' }], start);
+	addTrackers(username, [{ ...habit, name: 'Two' }], start);
+	const done = (count: number) =>
+		Array.from({ length: count }, (_, i): [string, number] => [addDays(start, i), 1]);
+	addEntries(username, 'One', done(26));
+	addEntries(username, 'Two', done(61));
+
+	await logIn(page, username);
+	await page.goto('/progress');
+	const row = (name: string) =>
+		page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
+	await expect(row('New')).toContainText('Not enough yet');
+	await expect(row('New')).toContainText('0 of 24 bricks');
+	await expect(row('Recent').getByRole('img')).toHaveAccessibleName(
+		'By week: none, none, none, 0%'
+	);
+	await expect(row('One')).toContainText('2 of 12 bricks, 1 building finished');
+	await expect(row('Two')).toContainText('1 of 12 bricks, 2 buildings finished');
+});
