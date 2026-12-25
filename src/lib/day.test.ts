@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addDays, daysBetween, localDay, parseDay, periodAround } from './day.ts';
+import { addDays, daysBetween, localDay, parseDay, periodAround, weeksOfMonth } from './day.ts';
 
 test('the same moment can be a different day in another time zone', () => {
 	const instant = new Date('2027-01-01T03:00:00Z');
@@ -28,6 +28,14 @@ test.each<[string, 'day' | 'week' | 'month', string, string]>([
 	['2028-02-10', 'month', '2028-02-01', '2028-02-29']
 ])('%s is in the %s from %s to %s', (day, period, first, last) => {
 	expect(periodAround(day, period)).toEqual([first, last]);
+});
+
+test('a month is shown in whole weeks from Monday to Sunday', () => {
+	const december = weeksOfMonth('2026-12-25');
+	expect([december.length, december[0], december.at(-1)]).toEqual([35, '2026-11-30', '2027-01-03']);
+	// February 2027 starts on a Monday and ends on a Sunday.
+	expect(weeksOfMonth('2027-02-10')).toHaveLength(28);
+	expect(weeksOfMonth('2026-08-01')).toHaveLength(42);
 });
 
 test('only real dates are days', () => {
