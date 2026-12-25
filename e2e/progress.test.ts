@@ -1,72 +1,82 @@
 import { expect, test } from '@playwright/test';
 import { addDays, periodAround } from '#lib/day.ts';
-import { formatMonth } from '#lib/format.ts';
-import { fullWeeks } from '#lib/review.ts';
+import { formatMonth, formatPart, formatPeriod } from '#lib/format.ts';
 import { addEntries, addMoods, addPerson, addTrackers, addWeeklyChange, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const common = { unit: '', dueDay: null, missingIsZero: false };
+const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
+const lastMonday = addDays(periodAround(today, 'week')[0], -7);
+const lastWeek = `/progress?by=week&day=${lastMonday}`;
 
-test('the 4 and 12 week views show what the rules work out', async ({ page }) => {
+test('a week, a month and a year show what the rules work out', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(
 		username,
 		[
-			{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
+			{ ...habit, name: 'Stretch' },
 			{ ...common, name: 'Coffees', rule: 'under', period: 'day', amount: 2 }
 		],
 		'2020-01-01'
 	);
-	// In the last 4 full weeks: 14 of 28 days. In the 12: 14 of 84. In the 4 before: none.
-	const [monday] = fullWeeks(today, 4)[0];
-	const days = Array.from({ length: 14 }, (_, i) => addDays(monday, i));
+	// Last week 4 of 7 days, and none in the week before.
 	addEntries(
 		username,
 		'Stretch',
-		days.map((day) => [day, 1])
+		[0, 1, 2, 3].map((i) => [addDays(lastMonday, i), 1])
 	);
-	// One week over the limit and one within it. The entry for today doesn't count.
 	addEntries(username, 'Coffees', [
-		[monday, 5],
-		[addDays(monday, 7), 1],
-		[today, 50]
+		[lastMonday, 5],
+		[addDays(lastMonday, 1), 1]
 	]);
 
 	await logIn(page, username);
 	await page.getByRole('link', { name: 'Progress' }).click();
+	await expect(page.getByRole('link', { name: 'Week', exact: true })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
+	await expect(page.getByRole('link', { name: 'Next week' })).toHaveCount(0);
+	await page.getByRole('link', { name: 'Previous week' }).click();
+	const week = formatPeriod(lastMonday, addDays(lastMonday, 6), 'week');
+	await expect(page.getByRole('heading', { name: week })).toBeVisible();
+
 	const card = (name: string) =>
 		page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
-	await expect(card('Habits done')).toContainText('50%');
-	await expect(card('Habits done')).toContainText('up 50 pts');
-	await expect(card('Weeks in budget')).toContainText('50%');
+	await expect(card('Habits done')).toContainText('57%');
+	await expect(card('Habits done')).toContainText('up 57 pts');
+	await expect(card('Within budget')).toContainText('50%');
 	await expect(card('Average mood')).toContainText('Not enough yet');
-	await expect(page.getByRole('img', { name: 'By week: 100%, 100%, 0%, 0%' })).toBeVisible();
-	await expect(page.getByText('14 of 24 bricks')).toBeVisible();
+	await expect(card('Habits').getByRole('img')).toHaveAccessibleName(
+		'Mon 100%, Tue 100%, Wed 100%, Thu 100%, Fri 0%, Sat 0%, Sun 0%'
+	);
+	await expect(page.getByText('4 of 24 bricks')).toBeVisible();
+	await expect(card('Budgets')).toContainText('3 a day');
+	await expect(card('Budgets')).toContainText('limit 2, 6 in total');
+	await expect(card('Budgets').getByRole('img')).toHaveAccessibleName(
+		'Mon 5, over limit; Tue 1; Wed none; Thu none; Fri none; Sat none; Sun none'
+	);
 
-	const byWeek = page.getByRole('img', { name: /over limit/ });
-	await expect(byWeek).toHaveAttribute('aria-label', /: 35, over limit; 7; none; none$/);
-	await expect(card('Budget averages')).toContainText('21');
-	await expect(card('Budget averages')).toContainText('limit 14');
-	await page.getByRole('link', { name: 'Per day' }).click();
-	await expect(byWeek).toHaveAttribute('aria-label', /: 5, over limit; 1; none; none$/);
-
-	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
-	await expect(card('Habits done')).toContainText('17%');
-	await expect(card('Weeks in budget')).toContainText('50%');
-
+	// The same day stays chosen.
+	const sunday = addDays(lastMonday, 6);
+	await page.getByRole('link', { name: 'Month', exact: true }).click();
+	await expect(card('Habits').getByRole('img')).toHaveAccessibleName(/^1/);
+	await page.getByRole('link', { name: 'Year', exact: true }).click();
+	await expect(page.getByRole('heading', { name: sunday.slice(0, 4), exact: true })).toBeVisible();
+	await expect(card('Habits').getByRole('img')).toHaveAccessibleName(/^Jan /);
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
 	expect(overflow).toBe(0);
+	await page.getByRole('link', { name: 'Week', exact: true }).click();
+	await expect(page.getByRole('heading', { name: week })).toBeVisible();
 });
 
-test('a habit without data, or with finished buildings, says so', async ({ page }) => {
+test('a habit says since when it counts, and how many buildings are finished', async ({ page }) => {
 	const username = addPerson();
-	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
-	const lastWeek = fullWeeks(today, 1)[0][0];
 	addTrackers(username, [{ ...habit, name: 'New' }], today);
-	addTrackers(username, [{ ...habit, name: 'Recent' }], lastWeek);
-	const start = addDays(lastWeek, -100);
+	addTrackers(username, [{ ...habit, name: 'Recent' }], addDays(lastMonday, 2));
+	const start = addDays(lastMonday, -100);
 	addTrackers(username, [{ ...habit, name: 'One' }], start);
 	addTrackers(username, [{ ...habit, name: 'Two' }], start);
 	const done = (count: number) =>
@@ -78,10 +88,11 @@ test('a habit without data, or with finished buildings, says so', async ({ page 
 	await page.goto('/progress');
 	const row = (name: string) =>
 		page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
-	await expect(row('New')).toContainText('Not enough yet');
 	await expect(row('New')).toContainText('0 of 24 bricks');
+	await page.goto(lastWeek);
+	await expect(row('New')).toHaveCount(0);
 	await expect(row('Recent').getByRole('img')).toHaveAccessibleName(
-		'By week: none, none, none, 0%'
+		'Mon none, Tue none, Wed 0%, Thu 0%, Fri 0%, Sat 0%, Sun 0%'
 	);
 	await expect(row('One')).toContainText('2 of 12 bricks, 1 building finished');
 	await expect(row('Two')).toContainText('1 of 12 bricks, 2 buildings finished');
@@ -89,26 +100,23 @@ test('a habit without data, or with finished buildings, says so', async ({ page 
 
 test('a budget without data says so, and goals are only shown', async ({ page }) => {
 	const username = addPerson();
-	const [monday] = fullWeeks(today, 1)[0];
 	addTrackers(
 		username,
 		[
 			{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'week', amount: 70 },
+			{ ...common, name: 'Rent', unit: '$', rule: 'under', period: 'month', amount: 900 },
 			{ ...common, name: 'Savings', unit: '$', rule: 'reach', period: null, amount: 200 },
 			{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['Run 2K', 'Run 5K'] }
 		],
-		monday
+		lastMonday
 	);
-	addEntries(username, 'Savings', [[monday, 50]]);
+	addEntries(username, 'Savings', [[lastMonday, 50]]);
+	addEntries(username, 'Snacks', [[lastMonday, 20]]);
+	addEntries(username, 'Rent', [[lastMonday, 300]]);
 	await logIn(page, username);
-	await page.goto('/progress?per=nonsense');
-	await expect(page.getByRole('listitem').filter({ hasText: 'Snacks' })).toContainText(
-		'Not enough yet'
-	);
-	await expect(page.getByRole('link', { name: 'Per week' })).toHaveAttribute(
-		'aria-current',
-		'true'
-	);
+	const row = (name: string) => page.getByRole('listitem').filter({ hasText: name });
+	await page.goto('/progress?by=nonsense');
+	await expect(row('Snacks')).toContainText('Not enough yet');
 	await expect(page.getByText('$50 of $200')).toBeVisible();
 	await expect(page.getByText('0 of 2 steps')).toBeVisible();
 	const goals = page
@@ -117,25 +125,23 @@ test('a budget without data says so, and goals are only shown', async ({ page })
 	await expect(goals).toContainText('Savings');
 	await expect(goals.getByRole('button')).toHaveCount(0);
 
-	// Its only entry is in the last week, so the weeks before have none.
-	addEntries(username, 'Snacks', [[monday, 20]]);
-	await page.goto('/progress?per=month');
-	await expect(
-		page.getByRole('img', { name: /none; none; none; \$608, over limit$/ })
-	).toBeVisible();
-	await expect(page.getByText('limit $304')).toBeVisible();
+	await page.goto(lastWeek);
+	const budgets = page
+		.locator('section')
+		.filter({ has: page.getByRole('heading', { name: 'Budgets', exact: true }) });
+	await expect(budgets).toContainText('$20 a week');
+	await expect(budgets).toContainText('limit $70, $20 in total');
+	await expect(budgets).toContainText('logged. The limit is for a month.');
 });
 
-test('an archived habit counts for its weeks, but isn’t listed', async ({ page }) => {
+test('an archived habit still counts for the weeks it was used', async ({ page }) => {
 	const username = addPerson();
-	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
-	const [monday] = fullWeeks(today, 4)[0];
-	addTrackers(username, [{ ...habit, name: 'Kept' }], monday);
-	addTrackers(username, [{ ...habit, name: 'Dropped' }], monday);
+	addTrackers(username, [{ ...habit, name: 'Kept' }], lastMonday);
+	addTrackers(username, [{ ...habit, name: 'Dropped' }], lastMonday);
 	addEntries(
 		username,
 		'Kept',
-		Array.from({ length: 28 }, (_, i) => [addDays(monday, i), 1])
+		Array.from({ length: 7 }, (_, i) => [addDays(lastMonday, i), 1])
 	);
 	await logIn(page, username);
 	await page.goto('/trackers');
@@ -146,72 +152,67 @@ test('an archived habit counts for its weeks, but isn’t listed', async ({ page
 	await page.goto('/progress');
 	await expect(page.getByRole('heading', { name: 'Kept' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Dropped' })).toHaveCount(0);
-	const done = page.locator('section').filter({ hasText: 'Habits done' });
-	await expect(done).toContainText('50%');
+	await page.goto(lastWeek);
+	await expect(page.getByRole('heading', { name: 'Dropped' })).toBeVisible();
+	await expect(page.locator('section').filter({ hasText: 'Habits done' })).toContainText('50%');
 });
 
 test('moods are summed up, and differences need enough days', async ({ page }) => {
 	const username = addPerson();
-	const [monday] = fullWeeks(today, 4)[0];
-	const day = (index: number) => addDays(monday, index);
+	const first = `${addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01`;
+	const day = (index: number) => addDays(first, index);
+	const weekday = (index: number) => formatPart(day(index), day(index), 'day');
 	// Family on 5 days with mood 4, and 5 days without it with mood 3. Work is only on 1 day.
 	addMoods(username, [
 		...[0, 1, 2, 3, 4].map((i): [string, number, string] => [day(i), 4, 'Family']),
 		...[7, 8, 9, 10].map((i): [string, number] => [day(i), 3]),
-		[day(11), 3, 'Work'],
-		[today, 1]
+		[day(11), 3, 'Work']
 	]);
 	// A habit can have the same name as a tag, and is compared by itself.
-	addTrackers(
-		username,
-		[{ ...common, name: 'Family', rule: 'at_least', period: 'day', amount: 1 }],
-		monday
-	);
+	addTrackers(username, [{ ...habit, name: 'Family' }], first);
 	addEntries(
 		username,
 		'Family',
 		[7, 8, 9, 10, 11].map((i) => [day(i), 1])
 	);
 	await logIn(page, username);
-	await page.goto('/progress');
+	await page.goto(`/progress?by=month&day=${day(20)}`);
 	const review = page
 		.locator('section')
-		.filter({ has: page.getByRole('heading', { name: formatMonth(today) }) });
+		.filter({ has: page.getByRole('heading', { name: formatMonth(first) }) });
+	const item = (text: string | RegExp) => review.getByRole('listitem').filter({ hasText: text });
 	await expect(review.getByRole('listitem', { name: 'Mood 4: 5 days' })).toBeVisible();
 	await expect(review.getByRole('listitem', { name: 'Mood 1: 0 days' })).toBeVisible();
-	await expect(review.getByRole('listitem').filter({ hasText: 'Mon' })).toContainText('3.5');
-	await expect(review.getByRole('listitem').filter({ hasText: 'Sun' })).toContainText('–');
-	await expect(review.getByRole('listitem').filter({ hasText: 'Family' })).toContainText([
-		'−1.0',
-		'+1.0'
-	]);
-	await expect(review.getByRole('listitem').filter({ hasText: 'Work' })).toHaveCount(0);
+	await expect(item(weekday(0))).toContainText('3.5');
+	await expect(item(weekday(5))).toContainText('–');
+	await expect(item(/Family.*\d/)).toContainText(['−1.0', '+1.0']);
+	await expect(item('Work')).toHaveCount(0);
 
-	// Over 12 weeks it takes 8 days on both sides.
-	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
-	await expect(review.getByRole('listitem').filter({ hasText: /Family.*\d/ })).toHaveCount(0);
+	// Over a year it takes 8 days on both sides.
+	await page.getByRole('link', { name: 'Year', exact: true }).click();
+	await expect(review.getByText('It takes 8 days with it and 8 without.')).toBeVisible();
+	await expect(item(/Family.*\d/)).toHaveCount(0);
 
 	// Days to come can't be opened.
+	await page.goto('/progress');
 	await expect(page.locator('a[href*="&day="][aria-label*="mood" i]')).toHaveCount(
 		Number(today.slice(8))
 	);
 	await expect(page.getByRole('link', { name: 'Next month' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Previous month' }).click();
-	const lastMonth = formatMonth(addDays(`${today.slice(0, 7)}-01`, -1));
-	await expect(page.getByRole('heading', { name: lastMonth, exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: formatMonth(first), exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Next month' }).click();
 	await expect(page.getByRole('heading', { name: formatMonth(today), exact: true })).toBeVisible();
 });
 
 test('a first full week with a mood every day is 100% checked in', async ({ page }) => {
 	const username = addPerson();
-	const [monday] = fullWeeks(today, 1)[0];
 	addMoods(
 		username,
-		[0, 1, 2, 3, 4, 5, 6].map((i): [string, number] => [addDays(monday, i), 4])
+		[0, 1, 2, 3, 4, 5, 6].map((i): [string, number] => [addDays(lastMonday, i), 4])
 	);
 	await logIn(page, username);
-	await page.goto('/progress');
+	await page.goto(lastWeek);
 	const card = page.locator('section').filter({
 		has: page.getByRole('heading', { name: 'Days checked in', exact: true })
 	});
@@ -295,7 +296,7 @@ test('a year of data takes less than a second', async ({ page }) => {
 	const times = [];
 	for (let i = 0; i < 3; i++) {
 		const start = performance.now();
-		await page.goto('/progress?weeks=12');
+		await page.goto('/progress?by=year');
 		await expect(page.getByRole('heading', { name: 'Tracker 11' })).toBeVisible();
 		times.push(performance.now() - start);
 	}

@@ -1,24 +1,28 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { partOf } from '#lib/review.ts';
 	import ProgressBar from '#lib/ProgressBar.svelte';
 	import Toast from '#lib/Toast.svelte';
-	import { goalStatus } from '#lib/format.ts';
+	import { addDays } from '#lib/day.ts';
+	import { formatPeriod, goalStatus } from '#lib/format.ts';
 	import BudgetAverages from './BudgetAverages.svelte';
 	import Change from './Change.svelte';
 	import MoodReview from './MoodReview.svelte';
+	import PartLabels from './PartLabels.svelte';
 	import TotalRow from '../TotalRow.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
+	const link = (day: string) => resolve(`/progress?by=${data.view}&day=${day}`);
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
 	const points = (share: number) => `${Math.round(share * 100)} pts`;
 	const oneDecimal = (value: number) => value.toFixed(1);
 
 	const summary = $derived([
 		{ name: 'Habits done', ...data.summary.habits, full: 1, text: percent, size: points },
-		{ name: 'Weeks in budget', ...data.summary.budgets, full: 1, text: percent, size: points },
+		{ name: 'Within budget', ...data.summary.budgets, full: 1, text: percent, size: points },
 		{ name: 'Average mood', ...data.summary.mood, full: 10, text: oneDecimal, size: oneDecimal },
 		{ name: 'Days checked in', ...data.summary.checkedIn, full: 1, text: percent, size: points }
 	]);
@@ -31,21 +35,34 @@
 <main class="page">
 	<h1>Progress</h1>
 	<div class="range">
-		<small>
-			Full weeks only, up to last Sunday. Arrows compare with the {data.count} weeks before.
-		</small>
-		<div class="segments" role="group" aria-label="Range">
-			{#each [4, 12] as count (count)}
+		<div class="top">
+			<a href={link(addDays(data.span.first, -1))} class="arrow" aria-label="Previous {data.view}">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+			</a>
+			<h2>{formatPeriod(data.span.first, data.span.last, data.view)}</h2>
+			{#if data.nextDay}
+				<a href={link(data.nextDay)} class="arrow" aria-label="Next {data.view}">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+				</a>
+			{/if}
+		</div>
+		<div class="segments" role="group" aria-label="Show a">
+			{#each ['week', 'month', 'year'] as view (view)}
 				<a
-					href={resolve(`/progress?weeks=${count}&per=${data.per}`)}
-					aria-current={data.count === count ? 'true' : undefined}
+					href={resolve(`/progress?by=${view}&day=${data.day}`)}
+					aria-current={data.view === view ? 'true' : undefined}
 					data-sveltekit-noscroll
 				>
-					Last {count} weeks
+					{view[0].toUpperCase() + view.slice(1)}
 				</a>
 			{/each}
 		</div>
 	</div>
+	<small>
+		{data.span.until < data.span.last
+			? `Up to today, compared with the same part of the ${data.view} before.`
+			: `Compared with the ${data.view} before.`}
+	</small>
 
 	<div class="summary">
 		{#each summary as { name, value, change, full, text, size } (name)}
@@ -70,10 +87,10 @@
 		<section class="card">
 			<div class="head">
 				<h2>Habits</h2>
-				<small>One square per week</small>
+				<small>One square per {partOf[data.view]}</small>
 			</div>
 			<ul>
-				{#each data.habits as { id, name, value, change, byWeek, bricks } (id)}
+				{#each data.habits as { id, name, value, change, byPart, bricks } (id)}
 					<li>
 						<h3>{name}</h3>
 						{#if value === null}
@@ -84,16 +101,24 @@
 								<Change {change} text={points} />
 							</p>
 							<div
-								class="weeks"
+								class="parts"
 								role="img"
-								aria-label="By week: {byWeek
-									.map((share) => (share === null ? 'none' : percent(share)))
-									.join(', ')}"
+								aria-label={byPart
+									.flatMap((share, i) =>
+										data.parts[i].later
+											? []
+											: `${data.parts[i].label} ${share === null ? 'none' : percent(share)}`
+									)
+									.join(', ')}
 							>
-								{#each byWeek as share, i (i)}
-									<i class={{ none: share === null }} style:--share={percent(share ?? 0)}></i>
+								{#each byPart as share, i (i)}
+									<i
+										class={{ none: share === null, later: data.parts[i].later }}
+										style:--share={percent(share ?? 0)}
+									></i>
 								{/each}
 							</div>
+							<PartLabels parts={data.parts} />
 						{/if}
 						<small>
 							{bricks.laid} of {bricks.needed} bricks{bricks.finished
@@ -146,6 +171,12 @@
 		justify-content: space-between;
 	}
 
+	.top {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+	}
+
 	.summary {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -190,13 +221,13 @@
 		background: var(--soft);
 	}
 
-	.weeks {
+	.parts {
 		display: flex;
 		gap: 3px;
 		margin: 8px 0 6px;
 	}
 
-	.weeks i {
+	.parts i {
 		flex: 1;
 		height: 22px;
 		border-radius: 4px;
@@ -204,9 +235,14 @@
 	}
 
 	/* The habit didn't exist yet, which isn't the same as not done. */
-	.weeks .none {
+	.parts .none {
 		border: 1px dashed var(--mute);
 		background: none;
+	}
+
+	.parts .later {
+		border: 0;
+		background: color-mix(in srgb, var(--line) 45%, transparent);
 	}
 
 	.change {

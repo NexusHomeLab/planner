@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { describe, formatAmount, formatWeekday, goalStatus } from './format.ts';
+import {
+	describe,
+	formatAmount,
+	formatPart,
+	formatPeriod,
+	formatWeekday,
+	goalStatus
+} from './format.ts';
 import type { Tracker } from './tracker.ts';
 
 test.each([
@@ -75,4 +82,15 @@ test.each([
 	[{ value: 1, target: 3, unit: 'trips', daysLeft: null, hasSteps: false }, '33%', '1 of 3 trips']
 ])('%j is %s, %s', (goal, headline, detail) => {
 	expect(goalStatus(goal)).toEqual({ headline, detail });
+});
+
+test('periods and their parts have names', () => {
+	expect(formatPeriod('2026-12-21', '2026-12-27', 'week')).toBe('21 to 27 December 2026');
+	expect(formatPeriod('2026-12-28', '2027-01-03', 'week')).toBe('28 Dec to 3 January 2027');
+	expect(formatPeriod('2026-12-01', '2026-12-31', 'month')).toBe('December 2026');
+	expect(formatPeriod('2026-01-01', '2026-12-31', 'year')).toBe('2026');
+	expect(formatPart('2026-12-25', '2026-12-25', 'day')).toBe('Fri');
+	expect(formatPart('2026-12-07', '2026-12-13', 'week')).toBe('7–13');
+	expect(formatPart('2026-11-01', '2026-11-01', 'week')).toBe('1');
+	expect(formatPart('2026-12-01', '2026-12-31', 'month')).toBe('Dec');
 });

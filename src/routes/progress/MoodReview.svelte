@@ -10,7 +10,7 @@
 	let { data }: { data: PageData } = $props();
 
 	const monthEnds = $derived(periodAround(data.day, 'month'));
-	const query = $derived(`weeks=${data.count}&per=${data.per}`);
+	const query = $derived(`by=${data.view}`);
 	const link = (day: string) => resolve(`/progress?${query}&day=${day}#month`);
 
 	const logged = $derived(data.moodCounts.reduce((sum, count) => sum + count, 0));
@@ -127,7 +127,7 @@
 
 		<h3>Mood difference by habit and tag</h3>
 		{#if data.moodDifferences.length === 0}
-			<p>Not enough yet</p>
+			<p>Not enough yet. It takes {data.neededDays} days with it and {data.neededDays} without.</p>
 		{:else}
 			<small>Average mood on days with it, minus days without. It doesn’t show a cause.</small>
 			<ul>

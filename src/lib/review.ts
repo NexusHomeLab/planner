@@ -1,28 +1,63 @@
 import { addDays, daysBetween, daysFrom, periodAround } from './day.ts';
 import { moods as scale, type Mood } from './mood.ts';
-import { daysDone, isActive, isDone, type Entries } from './progress.ts';
+import { daysDone, isActive, isDone, total, type Entries } from './progress.ts';
 import { targetOn, type Tracker } from './tracker.ts';
 
 /*
- * The rules for looking back over weeks. Wherever a result is null, there isn't enough to go on yet.
+ * The rules for looking back over a week, a month or a year. Wherever a result is null, there isn't enough to go on yet.
  */
 
-/** The Monday and Sunday of a week. */
-export type Week = [monday: string, sunday: string];
+export type View = 'week' | 'month' | 'year';
+
+/** A stretch of days. Only the days up to and including `until` count: the rest haven't come yet. */
+export interface Span {
+	first: string;
+	last: string;
+	until: string;
+	size: 'day' | View;
+}
+
 export type Moods = ReadonlyMap<string, Mood>;
 export interface Tracked {
 	tracker: Tracker;
 	entries: Entries;
 }
 
-/** The last `count` weeks that are over on `today`, oldest first, or as many weeks before those. */
-export function fullWeeks(today: string, count: number, before = false): Week[] {
-	const [thisMonday] = periodAround(today, 'week');
-	const first = addDays(thisMonday, -7 * count * (before ? 2 : 1));
-	return Array.from({ length: count }, (_, i) => periodAround(addDays(first, i * 7), 'week'));
+const earliest = (a: string, b: string) => (a < b ? a : b);
+const lengthOf = (first: string, last: string) => daysBetween(first, last) + 1;
+
+/** The week, month or year that `day` is in, up to today. */
+export function spanAround(day: string, view: View, today: string): Span {
+	const [first, last] = periodAround(day, view);
+	return { first, last, until: earliest(last, today), size: view };
 }
 
-const daysIn = (weeks: Week[]) => weeks.flatMap(([monday, sunday]) => daysFrom(monday, sunday));
+/** The one before it. If `span` isn't over yet, only as many days of it count. */
+export function spanBefore(span: Span, view: View): Span {
+	const [first, last] = periodAround(addDays(span.first, -1), view);
+	const until =
+		span.until === span.last
+			? last
+			: earliest(last, addDays(first, daysBetween(span.first, span.until)));
+	return { first, last, until, size: view };
+}
+
+/** The days, weeks or months in a span. The first and last week of a month can be shorter. */
+function split(span: Span, size: 'day' | 'week' | 'month'): Span[] {
+	const pieces: Span[] = [];
+	for (let first = span.first; first <= span.last; first = addDays(pieces.at(-1)!.last, 1)) {
+		const last = earliest(periodAround(first, size)[1], span.last);
+		pieces.push({ first, last, until: earliest(last, span.until), size });
+	}
+	return pieces;
+}
+
+/** What each bar of a chart stands for. */
+export const partOf = { week: 'day', month: 'week', year: 'month' } as const;
+
+export const partsOf = (span: Span, view: View) => split(span, partOf[view]);
+
+const daysIn = ({ first, until }: Span) => daysFrom(first, until);
 
 /** How much `now` is above `before`. */
 export const change = (now: number | null, before: number | null) =>
@@ -32,21 +67,19 @@ const average = (values: number[]) =>
 	values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 
 /**
- * How much of a habit was done, from 0 to 1. A daily habit counts every day it was in use. A weekly one
- * counts the days it asks for, and more than that in one week doesn't make up for another.
+ * How much of a habit was done, from 0 to 1. A daily habit counts every day it was in use. A weekly one asks
+ * for an even part of its days in a week that isn't whole, and more than that in one week doesn't make up for
+ * another.
  */
-export function habitShare({ tracker, entries }: Tracked, weeks: Week[]): number | null {
+export function habitShare({ tracker, entries }: Tracked, span: Span): number | null {
 	let done = 0;
 	let asked = 0;
-	for (const week of weeks) {
-		const days = daysFrom(...week).filter((day) => isActive(tracker, day));
+	for (const piece of tracker.period === 'week' ? split(span, 'week') : [span]) {
+		const days = daysIn(piece).filter((day) => isActive(tracker, day));
 		if (days.length === 0) continue;
 		const doneDays = days.filter((day) => isDone(tracker, entries, day)).length;
-		// In a week it started or was archived in, a habit can't ask for more days than there were.
 		const wanted =
-			tracker.period === 'week'
-				? Math.min(targetOn(tracker, days.at(-1)!), days.length)
-				: days.length;
+			tracker.period === 'week' ? (targetOn(tracker, days.at(-1)!) * days.length) / 7 : days.length;
 		done += Math.min(doneDays, wanted);
 		asked += wanted;
 	}
@@ -55,8 +88,7 @@ export function habitShare({ tracker, entries }: Tracked, weeks: Week[]): number
 
 /**
  * How well a habit has kept up over the 4 weeks up to and including `day`, or since it started. It's the days it was
- * done, divided by the days it asked for. Unlike `habitShare` it doesn't wait for full weeks, so a weekly
- * habit asks for an even part of its days each day.
+ * done, divided by the days it asked for. Unlike in `habitShare`, extra days make up for others.
  */
 export function onTrack({ tracker, entries }: Tracked, day: string): number {
 	const first = [addDays(day, -27), tracker.startDay].sort()[1];
@@ -66,51 +98,89 @@ export function onTrack({ tracker, entries }: Tracked, day: string): number {
 }
 
 /** The average over habits, so each one counts the same. */
-export const habitsDone = (habits: Tracked[], weeks: Week[]) =>
-	average(habits.map((habit) => habitShare(habit, weeks)).filter((share) => share !== null));
+export const habitsDone = (habits: Tracked[], span: Span) =>
+	average(habits.map((habit) => habitShare(habit, span)).filter((share) => share !== null));
 
-/** How many days a limit is for. */
-export const daysPer = { day: 1, week: 7, month: 30.4 } as const;
+const sizes = ['day', 'week', 'month', 'year'];
+
+/** Whether a span is too short to compare with the budget's limit, such as a day of a weekly budget. */
+const isShorter = (span: Span, { period }: Tracker) =>
+	sizes.indexOf(span.size) < sizes.indexOf(period ?? 'day');
+
+const hasEntry = (entries: Entries, days: string[]) => days.some((day) => entries.has(day));
 
 /**
- * A budget's average per day, and the average limit per day on the same days. Days without an entry
- * are left out, unless the budget counts them as zero.
+ * The budget's own days, weeks or months in the span, with what was used and the limit. One without any entry is
+ * left out, unless the budget counts missing days as zero. One that's cut off has an even part of the limit.
  */
-export function budgetAverage(
-	{ tracker, entries }: Tracked,
-	weeks: Week[]
-): { used: number; limit: number } | null {
-	const days = daysIn(weeks).filter(
-		(day) => isActive(tracker, day) && (tracker.missingIsZero || entries.has(day))
-	);
-	const used = average(days.map((day) => entries.get(day) ?? 0));
-	const limit = average(
-		days.map((day) => targetOn(tracker, day) / daysPer[tracker.period ?? 'day'])
-	);
-	return used === null || limit === null ? null : { used, limit };
+function budgetPieces({ tracker, entries }: Tracked, span: Span) {
+	const period = tracker.period ?? 'day';
+	return split(span, period)
+		.filter(
+			(piece) =>
+				tracker.startDay <= piece.until &&
+				(!tracker.archivedDay || tracker.archivedDay > piece.first) &&
+				piece.first <= piece.until &&
+				(tracker.missingIsZero || hasEntry(entries, daysIn(piece)))
+		)
+		.map((piece) => {
+			const [first, last] = periodAround(piece.first, period);
+			const share = lengthOf(piece.first, piece.last) / lengthOf(first, last);
+			return {
+				share,
+				used: total(entries, piece.first, piece.until),
+				limit: targetOn(tracker, last) * share
+			};
+		});
+}
+
+export interface BudgetAverage {
+	used: number;
+	/** Null when the span is shorter than the budget's own period. `used` is then only what was logged. */
+	limit: number | null;
+}
+
+/** What was used on average in each of the budget's own days, weeks or months, and the limit for one. */
+export function budgetAverage(budget: Tracked, span: Span): BudgetAverage | null {
+	const { tracker, entries } = budget;
+	if (isShorter(span, tracker)) {
+		return hasEntry(entries, daysIn(span))
+			? { used: total(entries, span.first, span.until), limit: null }
+			: null;
+	}
+	const pieces = budgetPieces(budget, span);
+	const sum = (key: 'share' | 'used' | 'limit') =>
+		pieces.reduce((sum, piece) => sum + piece[key], 0);
+	return pieces.length
+		? { used: sum('used') / sum('share'), limit: sum('limit') / sum('share') }
+		: null;
 }
 
 /** The small allowance is for the errors of dividing, not for the person. */
-export const isWithin = ({ used, limit }: { used: number; limit: number }) => used <= limit + 1e-9;
+export const isWithin = ({ used, limit }: BudgetAverage) => limit === null || used <= limit + 1e-9;
 
-/** The share of weeks, over all budgets, whose average was within the limit, from 0 to 1. */
-export function weeksInBudget(budgets: Tracked[], weeks: Week[]): number | null {
-	const results = budgets
-		.flatMap((budget) => weeks.map((week) => budgetAverage(budget, [week])))
-		.filter((result) => result !== null);
-	return average(results.map((result) => Number(isWithin(result))));
-}
+/**
+ * The share of a budget's own days, weeks or months that were within the limit, from 0 to 1. It's the average over
+ * budgets, so each one counts the same.
+ */
+export const withinBudget = (budgets: Tracked[], span: Span) =>
+	average(
+		budgets
+			.filter(({ tracker }) => !isShorter(span, tracker))
+			.map((budget) => average(budgetPieces(budget, span).map((piece) => Number(isWithin(piece)))))
+			.filter((share) => share !== null)
+	);
 
 const averageOn = (moods: Moods, days: string[]) =>
 	average(days.flatMap((day) => moods.get(day)?.value ?? []));
 
 /** From 1 to 10, over the days that have a mood. */
-export const averageMood = (moods: Moods, weeks: Week[]) => averageOn(moods, daysIn(weeks));
+export const averageMood = (moods: Moods, span: Span) => averageOn(moods, daysIn(span));
 
 /** How many days had each mood, from 1 to 10. */
-export function moodCounts(moods: Moods, weeks: Week[]): number[] {
+export function moodCounts(moods: Moods, span: Span): number[] {
 	const counts = scale.map(() => 0);
-	for (const day of daysIn(weeks)) {
+	for (const day of daysIn(span)) {
 		const mood = moods.get(day);
 		if (mood) counts[mood.value - 1]++;
 	}
@@ -118,27 +188,27 @@ export function moodCounts(moods: Moods, weeks: Week[]): number[] {
 }
 
 /** The average mood on each day of the week, from Monday to Sunday. */
-export const moodByWeekday = (moods: Moods, weeks: Week[]) =>
+export const moodByWeekday = (moods: Moods, span: Span) =>
 	[0, 1, 2, 3, 4, 5, 6].map((index) =>
 		averageOn(
 			moods,
-			weeks.map(([monday]) => addDays(monday, index))
+			daysIn(span).filter((day) => daysBetween(periodAround(day, 'week')[0], day) === index)
 		)
 	);
 
 /** The share of days that have a mood, from 0 to 1. Days before `firstDay`, the first mood ever, don't count. */
 export function daysCheckedIn(
 	moods: Moods,
-	weeks: Week[],
+	span: Span,
 	firstDay: string | undefined
 ): number | null {
-	const days = daysIn(weeks).filter((day) => firstDay && day >= firstDay);
+	const days = daysIn(span).filter((day) => firstDay && day >= firstDay);
 	const logged = days.filter((day) => moods.has(day)).length;
 	return logged ? logged / days.length : null;
 }
 
 /** How many days with a mood there must be on both sides before a difference is shown. */
-const neededDays = (weeks: Week[]) => (weeks.length > 4 ? 8 : 5);
+export const neededDays = (span: Span) => (span.size === 'year' ? 8 : 5);
 
 export interface MoodDifference {
 	name: string;
@@ -149,13 +219,13 @@ export interface MoodDifference {
 }
 
 /** For each habit and tag with enough days on both sides. The largest differences come first. */
-export function moodDifferences(habits: Tracked[], moods: Moods, weeks: Week[]): MoodDifference[] {
-	const days = daysIn(weeks).filter((day) => moods.has(day));
+export function moodDifferences(habits: Tracked[], moods: Moods, span: Span): MoodDifference[] {
+	const days = daysIn(span).filter((day) => moods.has(day));
 	const tags = new Set(days.flatMap((day) => moods.get(day)!.tags));
 	const compare = (name: string, among: string[], isWith: (day: string) => boolean) => {
 		const on = among.filter(isWith);
 		const off = among.filter((day) => !isWith(day));
-		if (Math.min(on.length, off.length) < neededDays(weeks)) return [];
+		if (Math.min(on.length, off.length) < neededDays(span)) return [];
 		const difference = averageOn(moods, on)! - averageOn(moods, off)!;
 		return [{ name, difference, daysWith: on.length, daysWithout: off.length }];
 	};
