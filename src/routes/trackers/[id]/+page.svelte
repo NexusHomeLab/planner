@@ -11,7 +11,7 @@
 </script>
 
 <svelte:head>
-	<title>{tracker.name} · Our days</title>
+	<title>{tracker.name} · Pillar</title>
 </svelte:head>
 
 <main class="page">

@@ -34,7 +34,7 @@
 </script>
 
 <svelte:head>
-	<title>{formatMonth(data.day)} · Our days</title>
+	<title>{formatMonth(data.day)} · Pillar</title>
 </svelte:head>
 
 <main class="page">

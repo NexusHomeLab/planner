@@ -1,7 +1,7 @@
-# planner
+# Pillar
 
 A self-hosted tracker for habits, goals, budgets and mood. Everything runs in one container, with your
-data in one SQLite file.
+data in one SQLite file. The repo, the image and the commands are called `planner`.
 
 Early development. The plan is in the [epics](https://github.com/NexusHomeLab/planner/issues?q=is%3Aissue+label%3Aepic),
 and [`docs/design/mockup.html`](docs/design/mockup.html) shows where it's going (open it in a browser).

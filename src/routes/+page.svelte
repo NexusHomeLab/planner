@@ -37,7 +37,7 @@
 </script>
 
 <svelte:head>
-	<title>{isToday ? 'Today' : formatWeekday(data.day)} · Our days</title>
+	<title>{isToday ? 'Today' : formatWeekday(data.day)} · Pillar</title>
 </svelte:head>
 
 <!-- A phone keeps pages open for days, so look again at what day it is. -->
