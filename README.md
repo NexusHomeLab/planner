@@ -20,6 +20,16 @@ npm run dev
 `npm run verify` runs everything CI does. The database is `data/planner.db`, or the file that the
 environment variable `DATABASE_PATH` names.
 
+## Backups
+
+This saves a copy of the database, and is safe while the app is running:
+
+```bash
+node src/commands/backup.ts backups/2026-07-06.db
+```
+
+The folder must exist and the file must be new.
+
 ## Licence
 
 [MIT](LICENSE)
