@@ -89,4 +89,13 @@ test.describe('without JavaScript', () => {
 		await page.getByRole('button', { name: 'Remove mood' }).click();
 		await expect(page.getByText('0 of')).toBeVisible();
 	});
+
+	test('saving tags stays on the same day', async ({ page }) => {
+		await logIn(page, addPerson());
+		await page.getByRole('link', { name: 'Open yesterday' }).click();
+		await page.getByText('Edit tags').click();
+		await page.getByRole('button', { name: 'Save tags' }).click();
+		await expect(page.getByRole('status')).toContainText('Tags saved.');
+		await expect(page.getByRole('heading', { name: 'How was this day?' })).toBeVisible();
+	});
 });

@@ -73,6 +73,7 @@
 	</div>
 	<details>
 		<summary>Edit tags</summary>
+		<!-- Tags belong to no day, but the day keeps this page open without JavaScript. -->
 		<form method="POST" action="?/setTags&day={data.day}" {@attach enhance()}>
 			<label for="tags">One tag per line</label>
 			<textarea id="tags" name="tags" rows="6">{data.ownTags.join('\n')}</textarea>
