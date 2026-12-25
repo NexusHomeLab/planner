@@ -17,7 +17,8 @@ npx playwright install chromium
 npm run dev
 ```
 
-`npm run verify` runs everything CI does.
+`npm run verify` runs everything CI does. The database is `data/planner.db`, or the file that the
+environment variable `DATABASE_PATH` names.
 
 ## Licence
 

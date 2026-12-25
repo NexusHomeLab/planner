@@ -1,0 +1,100 @@
+/**
+ * Numbered migrations: the first one takes the database from version 0 to version 1, and so on.
+ * Never edit one that is already on main. Add a new one to the end.
+ */
+export const migrations = [
+	/* 1: every table. A `CHECK (day IS date(day))` accepts only real dates written as YYYY-MM-DD. */ `
+	CREATE TABLE user (
+		id INTEGER PRIMARY KEY,
+		username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		password_hash TEXT NOT NULL,
+		time_zone TEXT NOT NULL
+	) STRICT;
+
+	CREATE TABLE session (
+		token_hash TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		expires_at INTEGER NOT NULL -- milliseconds since 1970
+	) STRICT;
+	CREATE INDEX session_user ON session (user_id);
+
+	CREATE TABLE api_key (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		key_hash TEXT NOT NULL UNIQUE
+	) STRICT;
+	CREATE INDEX api_key_user ON api_key (user_id);
+
+	CREATE TABLE tracker (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		unit TEXT NOT NULL,
+		rule TEXT NOT NULL CHECK (rule IN ('at_least', 'under', 'reach')),
+		period TEXT CHECK (period IN ('day', 'week', 'month')), -- only "reach" has none
+		start_day TEXT NOT NULL CHECK (start_day IS date(start_day)),
+		due_day TEXT CHECK (due_day IS date(due_day)),
+		archived_day TEXT CHECK (archived_day IS date(archived_day)),
+		missing_is_zero INTEGER NOT NULL DEFAULT 0 CHECK (missing_is_zero IN (0, 1)),
+		CHECK ((rule = 'reach') = (period IS NULL))
+	) STRICT;
+	CREATE INDEX tracker_user ON tracker (user_id);
+
+	CREATE TABLE tracker_target (
+		tracker_id INTEGER NOT NULL REFERENCES tracker ON DELETE CASCADE,
+		from_day TEXT NOT NULL CHECK (from_day IS date(from_day)),
+		amount REAL NOT NULL CHECK (amount > 0),
+		PRIMARY KEY (tracker_id, from_day)
+	) STRICT;
+
+	CREATE TABLE tracker_step (
+		id INTEGER PRIMARY KEY,
+		tracker_id INTEGER NOT NULL REFERENCES tracker ON DELETE CASCADE,
+		position INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		finished_day TEXT CHECK (finished_day IS date(finished_day)),
+		UNIQUE (tracker_id, position)
+	) STRICT;
+
+	-- One total per tracker and day. No row means nothing was logged, which is not the same as 0.
+	CREATE TABLE entry (
+		tracker_id INTEGER NOT NULL REFERENCES tracker ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		amount REAL NOT NULL CHECK (amount >= 0),
+		PRIMARY KEY (tracker_id, day)
+	) STRICT;
+
+	CREATE TABLE mood (
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		value INTEGER NOT NULL CHECK (value BETWEEN 1 AND 5), -- 1 rough, 5 great
+		note TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (user_id, day)
+	) STRICT;
+
+	CREATE TABLE mood_tag (
+		user_id INTEGER NOT NULL,
+		day TEXT NOT NULL,
+		tag TEXT NOT NULL,
+		PRIMARY KEY (user_id, day, tag),
+		FOREIGN KEY (user_id, day) REFERENCES mood ON DELETE CASCADE
+	) STRICT;
+
+	CREATE TABLE event (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		time TEXT CHECK (time IS strftime('%H:%M', time)), -- none for the whole day
+		title TEXT NOT NULL
+	) STRICT;
+	CREATE INDEX event_user_day ON event (user_id, day);
+
+	CREATE TABLE weekly_change (
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		week_start TEXT NOT NULL CHECK (week_start IS date(week_start)), -- a Monday
+		text TEXT NOT NULL,
+		PRIMARY KEY (user_id, week_start)
+	) STRICT;
+	`
+];
