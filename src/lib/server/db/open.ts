@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { migrations } from './migrations.ts';
+import { transaction } from './transaction.ts';
 
 /** Opens the database file, creating it if needed, and brings it up to the newest version. */
 export function openDatabase(file: string, steps = migrations): DatabaseSync {
@@ -25,9 +26,8 @@ function version(db: DatabaseSync): number {
 function migrate(db: DatabaseSync, steps: string[]): void {
 	if (version(db) === steps.length) return;
 
-	// All or nothing. The lock is taken first, so two processes can't both migrate.
-	db.exec('BEGIN IMMEDIATE');
-	try {
+	// The version is read again inside, so two processes can't both migrate.
+	transaction(db, () => {
 		const current = version(db);
 		if (current > steps.length) {
 			throw new Error(
@@ -37,10 +37,5 @@ function migrate(db: DatabaseSync, steps: string[]): void {
 		}
 		for (const sql of steps.slice(current)) db.exec(sql);
 		db.exec(`PRAGMA user_version = ${steps.length}`);
-		db.exec('COMMIT');
-	} catch (error) {
-		// Some errors, such as a full disk, already end the transaction.
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw error;
-	}
+	});
 }

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from './transaction.ts';
 
 export interface User {
 	id: number;
@@ -31,13 +32,8 @@ export function findLogin(
 
 /** Also logs the person out everywhere, in case someone else knew the old password. */
 export function setPassword(db: DatabaseSync, userId: number, passwordHash: string): void {
-	db.exec('BEGIN IMMEDIATE');
-	try {
+	transaction(db, () => {
 		db.prepare('UPDATE user SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
 		db.prepare('DELETE FROM session WHERE user_id = ?').run(userId);
-		db.exec('COMMIT');
-	} catch (error) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw error;
-	}
+	});
 }
