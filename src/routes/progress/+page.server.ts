@@ -1,3 +1,4 @@
+import { parseDay, periodAround } from '#lib/day.ts';
 import { listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listMoods } from '#lib/server/db/mood.ts';
@@ -15,6 +16,9 @@ import {
 	habitsDone,
 	habitShare,
 	isWithin,
+	moodByWeekday,
+	moodCounts,
+	moodDifferences,
 	weeksInBudget,
 	type Tracked,
 	type Week
@@ -47,7 +51,12 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const budgets = trackers.filter(({ tracker }) => tracker.rule === 'under');
 	const moods = listMoods(db(), userId, weeksBefore[0][0], today);
 
+	const monthParam = parseDay(`${url.searchParams.get('month')}-01`);
+	const month = monthParam && monthParam >= '2000' && monthParam <= today ? monthParam : today;
+	const inMonth = listMoods(db(), userId, ...periodAround(month, 'month'));
+
 	return {
+		today,
 		count,
 		weeks,
 		summary: {
@@ -65,6 +74,11 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				byWeek: weeks.map((week) => habitShare(habit, [week])),
 				bricks: bricks(habit, today)
 			})),
+		month,
+		monthMoods: Object.fromEntries([...inMonth].map(([day, { value }]) => [day, value])),
+		moodCounts: moodCounts(moods, weeks),
+		moodByWeekday: moodByWeekday(moods, weeks),
+		moodDifferences: moodDifferences(habits, moods, weeks).slice(0, 6),
 		per,
 		budgets: budgets
 			.filter(({ tracker }) => isActive(tracker, today))

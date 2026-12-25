@@ -4,6 +4,7 @@
 	import { goalStatus } from '#lib/format.ts';
 	import BudgetAverages from './BudgetAverages.svelte';
 	import Change from './Change.svelte';
+	import MoodReview from './MoodReview.svelte';
 	import TotalRow from '../TotalRow.svelte';
 	import type { PageProps } from './$types';
 
@@ -102,6 +103,8 @@
 	{/if}
 
 	{#if data.budgets.length}<BudgetAverages {data} />{/if}
+
+	<MoodReview {data} />
 
 	{#if data.goals.length}
 		<section class="card">
