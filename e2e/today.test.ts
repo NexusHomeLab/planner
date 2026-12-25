@@ -166,7 +166,9 @@ test('a total from yesterday can be corrected or removed', async ({ page }) => {
 	addTrackers(username, [{ ...water, amount: 8 }]);
 	await logIn(page, username);
 	await page.getByRole('link', { name: 'Open yesterday' }).click();
-	await page.getByText('Correct a total').click();
+	const correct = page.getByText('Correct a total');
+	expect((await correct.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await correct.click();
 	await page.getByLabel('Total for the day').fill('6');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Drink water 6 of 8' })).toBeVisible();

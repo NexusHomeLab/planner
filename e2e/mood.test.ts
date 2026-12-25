@@ -51,6 +51,7 @@ test('a bad mood, a day to come and too long tags are refused', async ({ page, b
 		(await page.request.post(path, { form, headers: { origin: baseURL! } })).status();
 	expect(await send('/?/setMood', { mood: '6' })).toBe(400);
 	expect(await send('/?/setMood&day=2999-01-01', { mood: '3' })).toBe(404);
+	expect(await send('/?/removeMood&day=2999-01-01', {})).toBe(404);
 	expect(await send('/?/setTags', { tags: 'x'.repeat(31) })).toBe(400);
 	await page.reload();
 	await expect(page.getByText('0 of')).toBeVisible();
@@ -64,7 +65,9 @@ test('tags can be edited, and a day keeps the ones it has', async ({ page }) => 
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByRole('status')).toContainText('Mood saved.');
 
-	await page.getByText('Edit tags').click();
+	const editTags = page.getByText('Edit tags');
+	expect((await editTags.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await editTags.click();
 	await page.getByLabel('One tag per line').fill('Garden\nFamily');
 	await page.getByRole('button', { name: 'Save tags' }).click();
 	await expect(page.getByRole('checkbox')).toHaveCount(3);
