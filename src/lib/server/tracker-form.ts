@@ -24,6 +24,15 @@ export function parseAmount(value: string): number {
 	return amount;
 }
 
+/** A total sent back by an undo button. It must not be rounded, so undo is exact. */
+export function parseTotal(value: string): number | null {
+	if (value === '') return null;
+	const total = Number(value);
+	if (!(total >= 0 && total <= Number.MAX_SAFE_INTEGER))
+		throw new FormError('That can’t be undone.');
+	return total;
+}
+
 export function parseNewTracker(form: FormData): NewTracker {
 	const kind = text(form, 'kind');
 	if (!isKind(kind)) throw new FormError('Choose a habit, a budget or a goal.');

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPerson, logIn } from './person.ts';
+import { addPerson, addTrackers, logIn } from './person.ts';
 
 test('today is the date where the person is', async ({ page }) => {
 	// These two are never on the same date.
@@ -26,4 +26,63 @@ test('yesterday can be opened, but not a day that hasn’t come', async ({ page 
 	for (const day of ['2999-01-01', '2026-02-30', 'soon']) {
 		expect((await page.goto(`/?day=${day}`))?.status()).toBe(404);
 	}
+});
+
+const common = { unit: '', dueDay: null, missingIsZero: false };
+const water = { ...common, name: 'Drink water', unit: 'glasses', rule: 'at_least', period: 'day' };
+
+test('one tap logs a habit, and undo restores it exactly', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{ ...water, amount: 3 },
+		{ ...common, name: 'Move', unit: 'min', rule: 'at_least', period: 'day', amount: 30 },
+		{ ...common, name: 'Swim', rule: 'at_least', period: 'week', amount: 3 }
+	]);
+	await logIn(page, username);
+	const status = page.getByRole('status');
+	const undo = page.getByRole('button', { name: 'Undo' });
+
+	await page.getByRole('button', { name: 'Move 30 min' }).click();
+	await expect(page.getByRole('button', { name: 'Move Done', pressed: true })).toBeVisible();
+	await expect(status).toContainText('Move: 30 min');
+	await expect(page.getByText('1 of 3 habits done.')).toBeVisible();
+	await undo.click();
+	await expect(page.getByRole('button', { name: 'Move 30 min', pressed: false })).toBeVisible();
+
+	for (const count of ['1 of 3', '2 of 3']) {
+		await page.getByRole('button', { name: /^Drink water/ }).click();
+		await expect(page.getByRole('button', { name: `Drink water ${count}` })).toBeVisible();
+	}
+	await page.getByRole('button', { name: /^Drink water/ }).click();
+	await page.getByRole('button', { name: 'Drink water Done' }).click();
+	await expect(status).toContainText('Drink water: cleared');
+	await undo.click();
+	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Swim 0 of 3 days' }).click();
+	await expect(page.getByRole('button', { name: 'Swim 1 of 3 days', pressed: true })).toBeVisible();
+});
+
+test('logging yesterday doesn’t change today', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [{ ...water, amount: 1 }]);
+	await logIn(page, username);
+	await page.getByRole('link', { name: 'Open yesterday' }).click();
+	await page.getByRole('button', { name: 'Drink water 0 of 1' }).click();
+	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
+	await page.getByRole('link', { name: 'Back to today' }).click();
+	await expect(page.getByRole('button', { name: 'Drink water 0 of 1' })).toBeVisible();
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+	test('a habit can be logged and undone', async ({ page }) => {
+		const username = addPerson();
+		addTrackers(username, [{ ...water, amount: 1 }]);
+		await logIn(page, username);
+		await page.getByRole('button', { name: 'Mark done' }).click();
+		await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(page.getByRole('button', { name: 'Drink water 0 of 1' })).toBeVisible();
+	});
 });

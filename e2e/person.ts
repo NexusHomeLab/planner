@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import { openDatabase } from '../src/lib/server/db/open.ts';
+import { createTracker, type NewTracker } from '../src/lib/server/db/tracker.ts';
+import { findLogin } from '../src/lib/server/db/user.ts';
 
 /** The browser tests have their own database, which is emptied before each run. */
 export const databasePath = 'data/e2e.db';
@@ -23,4 +26,11 @@ export async function logIn(page: Page, username: string): Promise<void> {
 	await page.getByLabel('Password').fill(password);
 	await page.getByRole('button', { name: 'Log in' }).click();
 	await page.waitForURL('/');
+}
+
+/** Gives the person trackers that started on 6 July 2026, so earlier days can be tested too. */
+export function addTrackers(username: string, trackers: object[]): void {
+	using db = openDatabase(databasePath);
+	const { id } = findLogin(db, username)!;
+	for (const tracker of trackers) createTracker(db, id, tracker as NewTracker, '2026-07-06');
 }
