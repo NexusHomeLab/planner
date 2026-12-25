@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Tracker } from '#lib/tracker.ts';
-import { parseAmount, parseChanges, parseNewTracker } from './tracker-form.ts';
+import { parseAmount, parseChanges, parseNewTracker, parseTotal } from './tracker-form.ts';
 
 function form(fields: Record<string, string>): FormData {
 	const data = new FormData();
@@ -124,4 +124,10 @@ test('changes with a mistake are refused', () => {
 	};
 	expect(() => parseChanges(form({ name: ' ', amount: '8' }), water)).toThrow('Enter a name');
 	expect(() => parseChanges(form({ name: 'Water', amount: 'lots' }), water)).toThrow('as a number');
+});
+
+test('a total to undo to isn’t rounded, and nothing isn’t zero', () => {
+	expect(parseTotal(String(0.1 + 0.2))).toBe(0.1 + 0.2);
+	expect([parseTotal(''), parseTotal('0')]).toEqual([null, 0]);
+	for (const value of ['-1', 'x', 'Infinity']) expect(() => parseTotal(value)).toThrow('undone');
 });
