@@ -75,6 +75,46 @@ test('a tracker can be changed, archived and brought back', async ({ page }) => 
 	await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible();
 });
 
+test('a goal’s name, due day and steps can be changed', async ({ page }) => {
+	await logIn(page, addPerson());
+	await add(page, 'Goal', { Name: 'Run', 'Or named steps, one per line': 'Run 2K\nRun 4K' });
+	await page.getByRole('link', { name: 'Run' }).click();
+	await expect(page.getByRole('heading', { name: 'Run' })).toBeVisible();
+	await page.getByLabel('Name', { exact: true }).fill('Run a 10K');
+	await page.getByLabel('By (optional)').fill('2030-03-28');
+	await page.getByLabel('Step 1').fill('Walk 2K');
+	await page.getByLabel('Step 2').fill('');
+	await page.getByLabel('More steps, one per line').fill('Run 8K\nRun 10K');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('Reach 3 steps by 28 March 2030')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Run a 10K' }).click();
+	await expect(page.getByRole('heading', { name: 'Run a 10K' })).toBeVisible();
+	for (const [index, name] of ['Walk 2K', 'Run 8K', 'Run 10K'].entries()) {
+		await expect(page.getByLabel(`Step ${index + 1}`)).toHaveValue(name);
+		await page.getByLabel(`Step ${index + 1}`).fill('');
+	}
+	// Nothing is saved when there's a mistake.
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('alert')).toHaveText('Keep at least one step.');
+	await page.reload();
+	await expect(page.getByLabel('Step 3')).toHaveValue('Run 10K');
+});
+
+test('a budget can start counting missing days as zero', async ({ page }) => {
+	await logIn(page, addPerson());
+	await add(page, 'Budget', { Name: 'Coffees', 'Stay under': '2' });
+	await page.getByRole('link', { name: 'Coffees' }).click();
+	await expect(page.getByRole('heading', { name: 'Coffees' })).toBeVisible();
+	await expect(page.getByRole('checkbox')).not.toBeChecked();
+	await page.getByRole('checkbox').check();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.waitForURL('/trackers');
+	await page.getByRole('link', { name: 'Coffees' }).click();
+	await expect(page.getByRole('heading', { name: 'Coffees' })).toBeVisible();
+	await expect(page.getByRole('checkbox')).toBeChecked();
+});
+
 test('another person’s tracker looks the same as a missing one', async ({ page, browser }) => {
 	await logIn(page, addPerson());
 	await add(page, 'Habit', { Name: 'Private thing', Amount: '1' });
@@ -84,10 +124,11 @@ test('another person’s tracker looks the same as a missing one', async ({ page
 	const other = await (await browser.newContext()).newPage();
 	await logIn(other, addPerson());
 	const answers = [];
-	for (const address of [page.url(), '/trackers/999999999']) {
+	for (const address of [page.url(), '/trackers/999999999', '/trackers/nonsense']) {
 		const response = await other.goto(address);
 		answers.push([response?.status(), await other.locator('body').innerText()]);
 	}
 	expect(answers[0]).toEqual(answers[1]);
+	expect(answers[2]).toEqual(answers[1]);
 	expect(answers[0][0]).toBe(404);
 });
