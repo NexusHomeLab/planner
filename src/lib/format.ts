@@ -86,3 +86,29 @@ export function goalStatus(
 				: `due ${days} ago`;
 	return { headline, detail: `${amounts}, ${due}` };
 }
+
+/** The whole week, month or year from `first` to `last`, such as `21 to 27 December 2026` or `2026`. */
+export function formatPeriod(
+	first: string,
+	last: string,
+	period: 'week' | 'month' | 'year'
+): string {
+	if (period === 'year') return first.slice(0, 4);
+	if (period === 'month') return formatMonth(first);
+	const start =
+		first.slice(0, 7) === last.slice(0, 7) ? Number(first.slice(8)) : formatShortDay(first);
+	return `${start} to ${formatDay(last)}`;
+}
+
+/** A short name for a bar: `Mon` for a day, `7–13` for a week and `Dec` for a month. */
+export function formatPart(first: string, last: string, size: 'day' | 'week' | 'month'): string {
+	if (size === 'week') {
+		return first === last
+			? `${Number(first.slice(8))}`
+			: `${Number(first.slice(8))}–${Number(last.slice(8))}`;
+	}
+	return new Intl.DateTimeFormat('en-GB', {
+		...(size === 'day' ? { weekday: 'short' } : { month: 'short' }),
+		timeZone: 'UTC'
+	}).format(new Date(first));
+}

@@ -24,9 +24,13 @@ export function daysBetween(from: string, to: string): number {
 	return (Date.parse(to) - Date.parse(from)) / msPerDay;
 }
 
-/** The first and last day of the day, week or month that `day` is in. Weeks start on Monday. */
-export function periodAround(day: string, period: 'day' | 'week' | 'month'): [string, string] {
+/** The first and last day of the day, week, month or year that `day` is in. Weeks start on Monday. */
+export function periodAround(
+	day: string,
+	period: 'day' | 'week' | 'month' | 'year'
+): [string, string] {
 	if (period === 'day') return [day, day];
+	if (period === 'year') return [`${day.slice(0, 4)}-01-01`, `${day.slice(0, 4)}-12-31`];
 	const date = new Date(day);
 	if (period === 'week') {
 		const monday = addDays(day, -((date.getUTCDay() + 6) % 7));

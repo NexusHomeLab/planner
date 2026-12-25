@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import { formatAmount, formatShortDay } from '#lib/format.ts';
+	import { formatAmount } from '#lib/format.ts';
 	import Change from './Change.svelte';
+	import PartLabels from './PartLabels.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-
-	const first = $derived(formatShortDay(data.weeks[0][0]));
-	const last = $derived(formatShortDay(data.weeks.at(-1)![1]));
 
 	/** Averages of 10 and more don't need decimals. */
 	const amount = (value: number, unit: string) =>
@@ -15,51 +12,51 @@
 </script>
 
 <section class="card">
-	<div class="head">
-		<h2>Budget averages</h2>
-		<div class="segments" role="group" aria-label="Average per">
-			{#each ['day', 'week', 'month'] as per (per)}
-				<a
-					href={resolve(`/progress?weeks=${data.count}&per=${per}`)}
-					aria-current={data.per === per ? 'true' : undefined}
-					data-sveltekit-noscroll
-				>
-					Per {per}
-				</a>
-			{/each}
-		</div>
-	</div>
+	<h2>Budgets</h2>
 	<ul>
-		{#each data.budgets as { id, name, unit, average, change, byWeek, top } (id)}
+		{#each data.budgets as { id, name, unit, period, average, total, change, byPart, top } (id)}
 			<li>
 				<h3>{name}</h3>
 				{#if average === null}
 					<p>Not enough yet</p>
 				{:else}
 					<p>
-						<strong>{amount(average.used, unit)}</strong>
+						<strong>
+							{amount(average.used, unit)}
+							{#if average.limit !== null}<small>a {period}</small>{/if}
+						</strong>
 						<Change {change} text={(size) => `${Math.round(size * 100)}%`} />
 					</p>
-					<small>limit {amount(average.limit, unit)}</small>
+					<small>
+						{#if average.limit === null}
+							logged. The limit is for a {period}.
+						{:else}
+							limit {amount(average.limit, unit)}, {formatAmount(total, unit)} in total
+						{/if}
+					</small>
 					<div
 						class="bars"
 						role="img"
-						aria-label="By week, from {first}: {byWeek
-							.map((week) =>
-								week ? `${amount(week.used, unit)}${week.within ? '' : ', over limit'}` : 'none'
-							)
-							.join('; ')}"
+						aria-label={byPart
+							.flatMap((part, i) => {
+								if (data.parts[i].later) return [];
+								const value = part ? amount(part.used, unit) : 'none';
+								return `${data.parts[i].label} ${value}${part && !part.within ? ', over limit' : ''}`;
+							})
+							.join('; ')}
 					>
-						{#each byWeek as week, i (i)}
+						{#each byPart as part, i (i)}
 							<span>
-								{#if week}
-									<i class={{ over: !week.within }} style:height="{(week.used / top) * 100}%"></i>
-									<u style:bottom="{(week.limit / top) * 100}%"></u>
+								{#if part}
+									<i class={{ over: !part.within }} style:height="{(part.used / top) * 100}%"></i>
+									{#if part.limit !== null}
+										<u style:bottom="{(part.limit / top) * 100}%"></u>
+									{/if}
 								{/if}
 							</span>
 						{/each}
 					</div>
-					<div class="ends"><small>{first}</small><small>{last}</small></div>
+					<PartLabels parts={data.parts} />
 				{/if}
 			</li>
 		{/each}
@@ -72,14 +69,6 @@
 </section>
 
 <style>
-	.head {
-		align-items: center;
-	}
-
-	.segments {
-		background: var(--soft);
-	}
-
 	ul {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
@@ -105,6 +94,10 @@
 
 	strong {
 		font: 400 32px/1.1 var(--head);
+	}
+
+	strong small {
+		font-family: var(--body);
 	}
 
 	.bars {
@@ -135,11 +128,6 @@
 	.bars .over,
 	.legend .over {
 		background: var(--over);
-	}
-
-	.ends {
-		display: flex;
-		justify-content: space-between;
 	}
 
 	.legend {

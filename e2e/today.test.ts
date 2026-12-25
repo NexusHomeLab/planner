@@ -18,7 +18,7 @@ test('today is the date where the person is', async ({ page }) => {
 
 test('a day that hasn’t come can’t be opened or changed', async ({ page, baseURL }) => {
 	await logIn(page, addPerson());
-	for (const day of ['2999-01-01', '2026-02-30', 'soon']) {
+	for (const day of ['2999-01-01', '2026-02-30', 'soon', '0000-01-01', '1999-12-31']) {
 		expect((await page.goto(`/?day=${day}`))?.status()).toBe(404);
 		expect((await page.goto(`/progress?day=${day}`))?.status()).toBe(404);
 	}

@@ -7,7 +7,6 @@ import {
 	budgetAverage,
 	change,
 	daysCheckedIn,
-	fullWeeks,
 	habitsDone,
 	habitShare,
 	isWithin,
@@ -15,14 +14,25 @@ import {
 	moodCounts,
 	moodDifferences,
 	onTrack,
-	weeksInBudget,
+	partsOf,
+	spanAround,
+	spanBefore,
+	withinBudget,
+	type Span,
 	type Tracked
 } from './review.ts';
 import type { Tracker } from './tracker.ts';
 
 const today = '2026-07-22'; // a Wednesday
-const weeks = fullWeeks(today, 2);
-const [firstWeek, secondWeek] = weeks.map((week) => [week]);
+const span = (first: string, last: string, size: Span['size'], until = last): Span => ({
+	first,
+	last,
+	until,
+	size
+});
+const firstWeek = span('2026-07-06', '2026-07-12', 'week');
+const secondWeek = span('2026-07-13', '2026-07-19', 'week');
+const both = span('2026-07-06', '2026-07-19', 'month');
 
 /** A tracker from Monday 6 July, with entries as July's dates and amounts. */
 function tracked(
@@ -60,59 +70,71 @@ const moods = (...days: [string, number, ...string[]][]) =>
  *
  * Water, 8 a day   | 8 8 5 8 - 9 8 | 8 8 8 - - - - | done 5 of 7, then 3 of 7: 8 of 14
  * Swim, 3 a week   | 1 1 1 1 - - - | 1 - - - - - - | done 3 of 3 (not 4), then 1 of 3: 4 of 6
- * Screen, 420 min  | 30 60 90      | 70 80         | 180 / 3 = 60 a day, then 150 / 2 = 75. The limit is
- *   a week         |               |               | 420 / 7 = 60. Both weeks: 330 / 5 = 66
- * Coffees, 2 a day | 7             | 21            | missing is zero: 7 / 7 = 1 a day, then 21 / 7 = 3
- * Weeks in budget: Screen 1 of 2, Coffees 1 of 2: 2 of 4
+ * Screen, 170 min  | 30 60 90      | 70 80         | 180, then 150: 330 / 2 = 165 a week. Within in 1 of 2
+ *   a week         |               |               |
+ * Coffees, 2 a day | 7             | 21            | missing is zero: 28 / 14 = 2 a day. Within on 12 of 14
  * Mood             | 4 2           | 3             | average 9 / 3 = 3, on 3 of 14 days
  */
 const water = tracked({ amount: 8 }, { 6: 8, 7: 8, 8: 5, 9: 8, 11: 9, 12: 8, 13: 8, 14: 8, 15: 8 });
 const swim = tracked({ amount: 3, period: 'week' }, { 6: 1, 7: 1, 8: 1, 9: 1, 13: 1 });
 const screen = tracked(
-	{ amount: 420, rule: 'under', period: 'week' },
+	{ amount: 170, rule: 'under', period: 'week' },
 	{ 6: 30, 7: 60, 8: 90, 13: 70, 14: 80 }
 );
 const coffees = tracked({ amount: 2, rule: 'under', missingIsZero: true }, { 6: 7, 13: 21 });
 
 test('the example worked out by hand', () => {
-	expect(habitShare(water, weeks)).toBeCloseTo(8 / 14);
-	expect(habitShare(swim, weeks)).toBeCloseTo(4 / 6);
-	expect(habitsDone([water, swim], weeks)).toBeCloseTo((8 / 14 + 4 / 6) / 2);
-	expect(budgetAverage(screen, weeks)).toEqual({ used: 66, limit: 60 });
-	expect(budgetAverage(coffees, weeks)).toEqual({ used: 2, limit: 2 });
-	expect(weeksInBudget([screen, coffees], weeks)).toBe(0.5);
+	expect(habitShare(water, both)).toBeCloseTo(8 / 14);
+	expect(habitShare(swim, both)).toBeCloseTo(4 / 6);
+	expect(habitsDone([water, swim], both)).toBeCloseTo((8 / 14 + 4 / 6) / 2);
+	expect(budgetAverage(screen, both)).toEqual({ used: 165, limit: 170 });
+	expect(budgetAverage(coffees, both)).toEqual({ used: 2, limit: 2 });
+	expect(withinBudget([screen, coffees], both)).toBeCloseTo((1 / 2 + 12 / 14) / 2);
 	const logged = moods(['2026-07-06', 4], ['2026-07-07', 2], ['2026-07-13', 3]);
-	expect(averageMood(logged, weeks)).toBe(3);
-	expect(daysCheckedIn(logged, weeks, '2026-07-01')).toBeCloseTo(3 / 14);
-	expect(moodCounts(logged, weeks)).toEqual([0, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+	expect(averageMood(logged, both)).toBe(3);
+	expect(daysCheckedIn(logged, both, '2026-07-01')).toBeCloseTo(3 / 14);
+	expect(moodCounts(logged, both)).toEqual([0, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
 	// Mondays had 4 and 3, Tuesday had 2.
-	expect(moodByWeekday(logged, weeks)).toEqual([3.5, 2, null, null, null, null, null]);
+	expect(moodByWeekday(logged, both)).toEqual([3.5, 2, null, null, null, null, null]);
 	expect(bricks(water, today).total).toBe(8);
 });
 
 test('days before the first mood don’t count as missed', () => {
-	const range = fullWeeks(today, 4);
-	const [monday] = range[3];
-	const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-	expect(
-		daysCheckedIn(moods(...week.map((day): [string, number] => [day, 4])), range, monday)
-	).toBe(1);
-	expect(daysCheckedIn(moods([week[2], 4]), range, week[2])).toBeCloseTo(1 / 5);
+	const week = Array.from({ length: 7 }, (_, i) => addDays('2026-07-13', i));
+	const every = moods(...week.map((day): [string, number] => [day, 4]));
+	expect(daysCheckedIn(every, both, week[0])).toBe(1);
+	expect(daysCheckedIn(moods([week[2], 4]), both, week[2])).toBeCloseTo(1 / 5);
 	// There's nothing to compare with before that.
-	expect(daysCheckedIn(moods([monday, 4]), fullWeeks(today, 4, true), monday)).toBeNull();
+	expect(daysCheckedIn(every, firstWeek, week[0])).toBeNull();
 });
 
-test('rules 1 and 2: only weeks that are over count, from Monday to Sunday', () => {
-	expect(weeks).toEqual([
-		['2026-07-06', '2026-07-12'],
-		['2026-07-13', '2026-07-19']
+test('rule 1: a period counts up to today', () => {
+	expect(spanAround(today, 'week', today)).toEqual(span('2026-07-20', '2026-07-26', 'week', today));
+	expect(spanAround('2026-07-14', 'week', today)).toEqual(secondWeek);
+	expect(spanAround(today, 'year', today)).toEqual(span('2026-01-01', '2026-12-31', 'year', today));
+	const parts = partsOf(spanAround(today, 'month', today), 'month');
+	expect(
+		parts.map(({ first, last, until }) => [first, last, until].map((day) => day.slice(8)))
+	).toEqual([
+		['01', '05', '05'],
+		['06', '12', '12'],
+		['13', '19', '19'],
+		['20', '26', '22'],
+		['27', '31', '22'] // hasn't come yet
 	]);
-	expect(fullWeeks('2026-07-19', 1)).toEqual([['2026-07-06', '2026-07-12']]); // still Sunday
-	expect(fullWeeks('2026-07-20', 1)).toEqual([['2026-07-13', '2026-07-19']]);
-	expect(fullWeeks(today, 2, true)).toEqual([
-		['2026-06-22', '2026-06-28'],
-		['2026-06-29', '2026-07-05']
-	]);
+	expect(habitShare(water, parts[4])).toBeNull();
+	expect(budgetAverage(coffees, parts[4])).toBeNull();
+});
+
+test('rule 2: it’s compared with as many days of the period before', () => {
+	const before = (day: string, view: 'week' | 'month' | 'year', now = today) =>
+		spanBefore(spanAround(day, view, now), view);
+	expect(before(today, 'week')).toEqual(span('2026-07-13', '2026-07-19', 'week', '2026-07-15'));
+	expect(before(today, 'month')).toEqual(span('2026-06-01', '2026-06-30', 'month', '2026-06-22'));
+	expect(before(today, 'year')).toEqual(span('2025-01-01', '2025-12-31', 'year', '2025-07-22'));
+	expect(before('2026-03-30', 'month', '2026-03-30').until).toBe('2026-02-28');
+	// One that's over is compared with all of the one before, also when that's longer.
+	expect(before('2026-06-10', 'month')).toEqual(span('2026-05-01', '2026-05-31', 'month'));
 });
 
 test('rule 3: days without an entry are left out, or count as zero', () => {
@@ -130,9 +152,9 @@ test('rule 4: a budget is judged by the limit of that time', () => {
 		{ fromDay: '2026-07-13', amount: 20 }
 	];
 	const budget = tracked({ amount: 0, rule: 'under', targets }, { 6: 15, 13: 15 });
-	expect(weeksInBudget([budget], firstWeek)).toBe(0);
-	expect(weeksInBudget([budget], secondWeek)).toBe(1);
-	expect(budgetAverage(budget, weeks)).toEqual({ used: 15, limit: 15 });
+	expect(withinBudget([budget], firstWeek)).toBe(0);
+	expect(withinBudget([budget], secondWeek)).toBe(1);
+	expect(budgetAverage(budget, both)).toEqual({ used: 15, limit: 15 });
 });
 
 test('rule 5: only days between the start and archiving count', () => {
@@ -140,9 +162,9 @@ test('rule 5: only days between the start and archiving count', () => {
 		{ amount: 1, startDay: '2026-07-09', archivedDay: '2026-07-14' },
 		{ 9: 1, 10: 1, 13: 1 }
 	);
-	expect(habitShare(habit, weeks)).toBeCloseTo(3 / 5); // 9 to 13 July
+	expect(habitShare(habit, both)).toBeCloseTo(3 / 5); // 9 to 13 July
 	const weekly = tracked({ amount: 5, period: 'week', startDay: '2026-07-11' }, { 11: 1 });
-	expect(habitShare(weekly, firstWeek)).toBeCloseTo(1 / 2); // only two days were left
+	expect(habitShare(weekly, firstWeek)).toBeCloseTo(1 / ((5 * 2) / 7)); // only two days were left
 	const budget = tracked(
 		{ amount: 1, rule: 'under', missingIsZero: true, startDay: '2026-07-11' },
 		{ 11: 4 }
@@ -153,17 +175,32 @@ test('rule 5: only days between the start and archiving count', () => {
 test('rule 6: a week never counts for more than all of it', () => {
 	const every = tracked({ amount: 3, period: 'week' }, { 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1 });
 	expect(habitShare(every, firstWeek)).toBe(1);
-	expect(habitShare(every, weeks)).toBe(0.5); // three extra days don't make up for the next week
+	expect(habitShare(every, both)).toBe(0.5); // three extra days don't make up for the next week
+	// By Wednesday it asks for 3 of the 7 days' share.
+	expect(habitShare(swim, { ...secondWeek, until: '2026-07-15' })).toBeCloseTo(1 / (9 / 7));
 });
 
-test('rule 7: weekly limits are divided by 7 and monthly ones by 30.4', () => {
-	const monthly = tracked({ amount: 304, rule: 'under', period: 'month' }, { 6: 10, 13: 10.01 });
-	expect(budgetAverage(monthly, firstWeek)?.limit).toBeCloseTo(10);
-	expect(weeksInBudget([monthly], firstWeek)).toBe(1); // exactly on the limit is within it
-	expect(weeksInBudget([monthly], secondWeek)).toBe(0);
+test('rule 7: a budget is compared over its own days, weeks or months', () => {
+	const weekly = tracked({ amount: 70, rule: 'under', period: 'week' }, { 6: 50, 20: 60 });
+	// Halfway through a week the limit is for all of it, as on Today.
+	expect(budgetAverage(weekly, spanAround(today, 'week', today))).toEqual({ used: 60, limit: 70 });
+	const late = tracked({ amount: 70, rule: 'under', period: 'week', startDay: today }, { 22: 60 });
+	expect(budgetAverage(late, spanAround(today, 'week', today))).toEqual({ used: 60, limit: 70 });
+	// The first week of July has 5 days, so its limit is 50. Exactly on the limit is within it.
+	const july = spanAround('2026-07-01', 'month', '2026-07-05');
+	const early = { rule: 'under', period: 'week', startDay: '2026-07-01' } as const;
+	expect(withinBudget([tracked({ ...early, amount: 70 }, { 1: 50 })], july)).toBe(1);
+	expect(withinBudget([tracked({ ...early, amount: 70 }, { 1: 51 })], july)).toBe(0);
+	// A week says nothing about a limit for a month.
+	const monthly = tracked({ amount: 300, rule: 'under', period: 'month' }, { 6: 200 });
+	expect(budgetAverage(monthly, firstWeek)).toEqual({ used: 200, limit: null });
+	expect(budgetAverage(monthly, secondWeek)).toBeNull();
+	expect(withinBudget([monthly], firstWeek)).toBeNull();
+	expect(budgetAverage(monthly, spanAround(today, 'month', today))).toEqual({
+		used: 200,
+		limit: 300
+	});
 	expect(isWithin({ used: (100 / 7) * 7, limit: 100 })).toBe(true);
-	// The week without data doesn't count.
-	expect(weeksInBudget([tracked({ amount: 5, rule: 'under' }, { 6: 1 })], weeks)).toBe(1);
 });
 
 test('rule 9: 24 bricks finish a building and 12 more extend it', () => {
@@ -185,11 +222,11 @@ test('rule 9: 24 bricks finish a building and 12 more extend it', () => {
 });
 
 test.each([
-	[4, 5],
-	[12, 8]
-])('rule 10: over %d weeks a mood difference needs %d days on both sides', (count, needed) => {
-	const range = fullWeeks(today, count);
-	const start = range[0][0];
+	['month', 5],
+	['year', 8]
+] as const)('rule 10: over a %s a mood difference needs %d days on both sides', (view, needed) => {
+	const range = spanAround('2025-01-01', view, today);
+	const start = range.first;
 	const days = (from: number, length: number, value: number, ...tags: string[]) =>
 		Array.from({ length }, (_, i): [string, number, ...string[]] => [
 			addDays(start, from + i),
@@ -207,7 +244,7 @@ test.each([
 });
 
 test('mood differences compare days a habit was in use, largest first', () => {
-	const range = fullWeeks(today, 4); // 22 June to 19 July
+	const range = span('2026-06-22', '2026-07-19', 'month');
 	const dates = Array.from({ length: 28 }, (_, i) => addDays('2026-06-22', i));
 	const logged = moods(
 		// The habit starts on 6 July. It's done on the first 7 days, with mood 2, and then mood 5.
@@ -235,16 +272,16 @@ test('on track compares each habit with its own target', () => {
 });
 
 test('with too few entries there is no number', () => {
-	const before = fullWeeks(today, 2, true);
+	const before = span('2026-06-22', '2026-07-05', 'month');
 	expect(habitShare(water, before)).toBeNull();
 	expect(habitsDone([water, swim], before)).toBeNull();
-	expect(habitsDone([], weeks)).toBeNull();
+	expect(habitsDone([], both)).toBeNull();
 	expect(budgetAverage(screen, before)).toBeNull();
 	expect(budgetAverage(coffees, before)).toBeNull();
-	expect(weeksInBudget([screen, coffees], before)).toBeNull();
-	expect(weeksInBudget([], weeks)).toBeNull();
-	expect(averageMood(moods(), weeks)).toBeNull();
-	expect(daysCheckedIn(moods(), weeks, undefined)).toBeNull();
+	expect(withinBudget([screen, coffees], before)).toBeNull();
+	expect(withinBudget([], both)).toBeNull();
+	expect(averageMood(moods(), both)).toBeNull();
+	expect(daysCheckedIn(moods(), both, undefined)).toBeNull();
 	expect(change(0.5, null)).toBeNull();
 	expect(change(null, 0.5)).toBeNull();
 	expect(change(0.75, 0.5)).toBe(0.25);
