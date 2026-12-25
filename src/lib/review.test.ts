@@ -14,6 +14,7 @@ import {
 	moodByWeekday,
 	moodCounts,
 	moodDifferences,
+	onTrack,
 	weeksInBudget,
 	type Tracked
 } from './review.ts';
@@ -206,6 +207,17 @@ test('mood differences compare days a habit was in use, largest first', () => {
 		{ name: 'Sample', difference: -3, daysWith: 7, daysWithout: 7 },
 		{ name: 'Work', difference: -2.5, daysWith: 14, daysWithout: 14 }
 	]);
+});
+
+test('on track compares each habit with its own target', () => {
+	// The 17 days from 6 to 22 July. Water was done on 8. Swim was done on 5, and asks for 3 in 7 days.
+	expect(onTrack(water, today)).toBeCloseTo(8 / 17);
+	expect(onTrack(swim, today)).toBeCloseTo(5 / ((17 * 3) / 7));
+	expect(onTrack(swim, today)).toBeGreaterThan(onTrack(water, today));
+	// Only the last 4 weeks count: from 8 July to 4 August water was done on 6 days.
+	expect(onTrack(water, '2026-08-04')).toBeCloseTo(6 / 28);
+	// On its first day a habit has asked for one day.
+	expect(onTrack(water, '2026-07-06')).toBe(1);
 });
 
 test('with too few entries there is no number', () => {

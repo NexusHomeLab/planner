@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { addPerson, addTrackers, logIn } from './person.ts';
+import { addDays } from '#lib/day.ts';
+import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
 
 test('today is the date where the person is', async ({ page }) => {
 	// These two are never on the same date.
@@ -36,6 +37,27 @@ const water = {
 	rule: 'at_least',
 	period: 'day'
 } as const;
+
+test('the habit to start with is the one least on track for its own target', async ({ page }) => {
+	const username = addPerson();
+	const today = new Date().toISOString().slice(0, 10);
+	const start = addDays(today, -14);
+	addTrackers(
+		username,
+		[
+			{ ...common, name: 'Swim', rule: 'at_least', period: 'week', amount: 2 },
+			{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 }
+		],
+		start
+	);
+	// Swim was done on fewer days, but that's all it asks for. Stretch was done on half of its days.
+	const on = (...days: number[]) => days.map((day): [string, number] => [addDays(start, day), 1]);
+	addEntries(username, 'Swim', on(0, 1, 2, 3, 4));
+	addEntries(username, 'Stretch', on(0, 1, 2, 3, 4, 5, 6));
+	await logIn(page, username);
+	await expect(page.getByRole('heading', { name: 'Start with: Stretch' })).toBeVisible();
+	await expect(page.getByText('Least on track over the last 4 weeks.')).toBeVisible();
+});
 
 test('one tap logs a habit, and undo restores it exactly', async ({ page }) => {
 	const username = addPerson();

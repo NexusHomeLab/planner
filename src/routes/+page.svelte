@@ -14,11 +14,11 @@
 
 	const isToday = $derived(data.day === data.today);
 	const doneCount = $derived(data.habits.filter((habit) => habit.done).length);
-	/** The habit done least often so far, of those still to do. */
+	/** The habit that's least on track for its own target, of those still to do. */
 	const focus = $derived(
 		data.habits
 			.filter((habit) => !habit.done && !(habit.weekly && habit.doneThisWeek >= habit.target))
-			.sort((a, b) => a.doneEver - b.doneEver)
+			.sort((a, b) => a.onTrack - b.onTrack)
 			.at(0)
 	);
 
@@ -86,7 +86,7 @@
 					<form method="POST" action="?/set&day={data.day}" class="first" {@attach enhance()}>
 						<div>
 							<h3>Start with: {focus.name}</h3>
-							<small>Done least often so far.</small>
+							<small>Least on track over the last 4 weeks.</small>
 						</div>
 						<input type="hidden" name="tracker" value={focus.id} />
 						<input type="hidden" name="amount" value={focus.weekly ? 1 : focus.target} />
