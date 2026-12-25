@@ -1,0 +1,105 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { isActive } from '#lib/progress.ts';
+import { getTracker } from './tracker.ts';
+import { transaction } from './transaction.ts';
+
+/** What a day's total was and became. Null means there's no entry, which isn't the same as 0. */
+export interface EntryChange {
+	trackerId: number;
+	day: string;
+	before: number | null;
+	after: number | null;
+}
+
+/** All the person's totals up to `lastDay`, by tracker and then by day. */
+export function listEntries(
+	db: DatabaseSync,
+	userId: number,
+	lastDay: string
+): Map<number, Map<string, number>> {
+	const rows = db
+		.prepare(
+			`SELECT tracker_id, day, amount FROM entry JOIN tracker ON tracker.id = tracker_id
+			WHERE tracker.user_id = ? AND day <= ? ORDER BY day`
+		)
+		.all(userId, lastDay) as { tracker_id: number; day: string; amount: number }[];
+	const entries = new Map<number, Map<string, number>>();
+	for (const { tracker_id, day, amount } of rows) {
+		const days = entries.get(tracker_id) ?? new Map<string, number>();
+		entries.set(tracker_id, days.set(day, amount));
+	}
+	return entries;
+}
+
+/**
+ * Replaces a day's total with what `change` makes of it. Returns nothing if the person has no such
+ * tracker, or it wasn't in use that day.
+ */
+export function changeEntry(
+	db: DatabaseSync,
+	userId: number,
+	trackerId: number,
+	day: string,
+	change: (before: number | null) => number | null
+): EntryChange | undefined {
+	return transaction(db, () => {
+		const tracker = getTracker(db, userId, trackerId);
+		if (!tracker || !isActive(tracker, day)) return undefined;
+		const before = read(db, trackerId, day);
+		const after = change(before);
+		write(db, trackerId, day, after);
+		return { trackerId, day, before, after };
+	});
+}
+
+/** Puts the old total back, unless it has been changed again since. Returns whether it did. */
+export function undoEntry(db: DatabaseSync, userId: number, change: EntryChange): boolean {
+	return transaction(db, () => {
+		const { trackerId, day, before, after } = change;
+		if (!getTracker(db, userId, trackerId)) return false;
+		if (read(db, trackerId, day) !== after) return false;
+		write(db, trackerId, day, before);
+		return true;
+	});
+}
+
+/**
+ * Marks a step as finished on the day `after`, or as not finished if that's null. Does nothing
+ * unless it still is as it was in `before`. Returns whether it did.
+ */
+export function changeStep(
+	db: DatabaseSync,
+	userId: number,
+	stepId: number,
+	before: string | null,
+	after: string | null
+): boolean {
+	const { changes } = db
+		.prepare(
+			`UPDATE tracker_step SET finished_day = ?1
+			WHERE id = ?2 AND finished_day IS ?3 AND tracker_id IN (
+				SELECT id FROM tracker WHERE user_id = ?4
+					AND (?1 IS NULL OR (start_day <= ?1 AND (archived_day IS NULL OR ?1 < archived_day)))
+			)`
+		)
+		.run(after, stepId, before, userId);
+	return changes === 1;
+}
+
+function read(db: DatabaseSync, trackerId: number, day: string): number | null {
+	const row = db
+		.prepare('SELECT amount FROM entry WHERE tracker_id = ? AND day = ?')
+		.get(trackerId, day);
+	return (row?.amount as number | undefined) ?? null;
+}
+
+function write(db: DatabaseSync, trackerId: number, day: string, amount: number | null): void {
+	if (amount === null) {
+		db.prepare('DELETE FROM entry WHERE tracker_id = ? AND day = ?').run(trackerId, day);
+	} else {
+		db.prepare(
+			`INSERT INTO entry (tracker_id, day, amount) VALUES (?, ?, ?)
+			ON CONFLICT DO UPDATE SET amount = excluded.amount`
+		).run(trackerId, day, amount);
+	}
+}
