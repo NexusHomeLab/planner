@@ -131,6 +131,6 @@ export const actions: Actions = {
 		const change = text(await request.formData(), 'change').replace(/\s+/g, ' ');
 		if (change.length > 90) return fail(400, { message: 'Use at most 90 characters.' });
 		setWeeklyChange(db(), userId, periodAround(today, 'week')[0], change);
-		return { message: change ? 'Saved for this week.' : 'Removed.' };
+		return { message: change ? 'Saved.' : 'Removed.' };
 	}
 };

@@ -6,6 +6,7 @@ import { setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { createTracker, listTrackers, type NewTracker } from '../src/lib/server/db/tracker.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
+import { setWeeklyChange } from '../src/lib/server/db/weekly-change.ts';
 
 /** The browser tests have their own database, which is emptied before each run. */
 export const databasePath = 'data/e2e.db';
@@ -59,4 +60,9 @@ export function addMoods(username: string, moods: [string, number, ...string[]][
 	using db = openQuickly();
 	const { id } = findLogin(db, username)!;
 	for (const [day, value, ...tags] of moods) setMood(db, id, day, { value, tags, note: '' });
+}
+
+export function addWeeklyChange(username: string, monday: string, text: string): void {
+	using db = openDatabase(databasePath);
+	setWeeklyChange(db, findLogin(db, username)!.id, monday, text);
 }

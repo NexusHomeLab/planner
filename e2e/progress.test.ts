@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { addDays } from '#lib/day.ts';
+import { addDays, periodAround } from '#lib/day.ts';
 import { formatMonth, formatWeekday } from '#lib/format.ts';
 import { fullWeeks } from '#lib/review.ts';
-import { addEntries, addMoods, addPerson, addTrackers, logIn } from './person.ts';
+import { addEntries, addMoods, addPerson, addTrackers, addWeeklyChange, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const common = { unit: '', dueDay: null, missingIsZero: false };
@@ -214,7 +214,7 @@ test('one change for this week is shown on Today', async ({ page, baseURL }) => 
 	await page.goto('/progress');
 	await page.getByLabel('One change this week').fill('An invented change');
 	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('status')).toContainText('Saved for this week.');
+	await expect(page.getByRole('status')).toContainText('Saved.');
 	await expect(page.getByLabel('One change this week')).toHaveValue('An invented change');
 	await page.getByRole('link', { name: 'Today', exact: true }).click();
 	await expect(page.getByText('This week: An invented change')).toBeVisible();
@@ -234,6 +234,23 @@ test('one change for this week is shown on Today', async ({ page, baseURL }) => 
 	await expect(page.getByRole('status')).toContainText('Removed.');
 	await page.goto('/');
 	await expect(page.getByText('An invented change')).toHaveCount(0);
+});
+
+test('a change from an earlier week stays until it’s cleared', async ({ page }) => {
+	const username = addPerson();
+	addWeeklyChange(username, addDays(periodAround(today, 'week')[0], -14), 'An older change');
+	await logIn(page, username);
+	await expect(page.getByText('This week: An older change')).toBeVisible();
+
+	await page.goto('/progress');
+	await expect(page.getByLabel('One change this week')).toHaveValue('An older change');
+	await page.getByLabel('One change this week').fill('');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('status')).toContainText('Removed.');
+	await page.goto('/');
+	await expect(page.getByText('An older change')).toHaveCount(0);
+	await page.goto(`/?day=${addDays(today, -7)}`);
+	await expect(page.getByText('That week: An older change')).toBeVisible();
 });
 
 test('a year of data takes less than a second', async ({ page }) => {
