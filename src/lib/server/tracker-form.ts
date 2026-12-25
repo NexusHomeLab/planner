@@ -1,3 +1,4 @@
+import { parseDay } from '#lib/day.ts';
 import type { Period, Tracker } from '#lib/tracker.ts';
 import type { NewTracker, TrackerChanges } from './db/tracker.ts';
 
@@ -93,12 +94,10 @@ function parseName(form: FormData): string {
 const parseUnit = (form: FormData) => limit(text(form, 'unit'), 14, 'A unit');
 
 function parseDueDay(form: FormData): string | null {
-	const day = text(form, 'dueDay');
-	if (!day) return null;
-	const date = new Date(`${day}T00:00:00Z`);
-	if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) {
-		throw new FormError('Enter the date as a real day.');
-	}
+	const value = text(form, 'dueDay');
+	if (!value) return null;
+	const day = parseDay(value);
+	if (!day) throw new FormError('Enter the date as a real day.');
 	return day;
 }
 
