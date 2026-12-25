@@ -3,9 +3,30 @@
 A self-hosted tracker for habits, goals, budgets and mood. Everything runs in one container, with your
 data in one SQLite file.
 
-Early development: there is nothing to install yet. The plan is in the
-[epics](https://github.com/NexusHomeLab/planner/issues?q=is%3Aissue+label%3Aepic), and
-[`docs/design/mockup.html`](docs/design/mockup.html) shows where it's going (open it in a browser).
+Early development. The plan is in the [epics](https://github.com/NexusHomeLab/planner/issues?q=is%3Aissue+label%3Aepic),
+and [`docs/design/mockup.html`](docs/design/mockup.html) shows where it's going (open it in a browser).
+
+## Run it
+
+Needs Docker with Compose. Download [`compose.yaml`](compose.yaml), and in its folder:
+
+```bash
+docker compose up -d
+docker compose exec planner node src/commands/user.ts add robin Europe/Paris
+```
+
+The second command adds a person and asks for their password. Then open <http://localhost:3000>.
+
+To open it from other devices, change two lines in `compose.yaml`: `ORIGIN` to the exact address people open, and
+the port to `'3000:3000'`. On plain HTTP, others on the network can read passwords, so use HTTPS if you can.
+
+To update, [make a backup](#backups) first, because an older version can't open a newer database. Then:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+`latest` is the newest release. To choose when to update, put a version there instead, such as `0.1.0`.
 
 ## Development
 
@@ -17,32 +38,34 @@ npx playwright install chromium
 npm run dev
 ```
 
-`npm run verify` runs everything CI does. The database is `data/planner.db`, or the file that the
-environment variable `DATABASE_PATH` names.
+`npm run verify` runs what CI does, except for building and trying the container image, which `scripts/check-image.sh`
+does. The database is `data/planner.db`, or the file that the environment variable `DATABASE_PATH` names.
 
 ## People
 
 There is no sign-up page. These commands ask for the password:
 
 ```bash
-node src/commands/user.ts add robin Europe/Paris
-node src/commands/user.ts password robin
+docker compose exec planner node src/commands/user.ts add robin Europe/Paris
+docker compose exec planner node src/commands/user.ts password robin
 ```
 
-A new password logs that person out everywhere.
-
-Set the environment variable `ORIGIN` to the address people open, such as `http://192.0.2.10:3000`. Without it the
-app expects HTTPS, and logging in over plain HTTP fails.
+A new password logs that person out everywhere. In development, leave out `docker compose exec planner`.
 
 ## Backups
 
-This saves a copy of the database, and is safe while the app is running:
+This saves a copy of the database, and is safe while the app is running. The second command takes it out of the container:
 
 ```bash
-node src/commands/backup.ts backups/2026-07-06.db
+docker compose exec planner node src/commands/backup.ts /data/2026-07-06.db
+docker compose cp planner:/data/2026-07-06.db .
 ```
 
-The folder must exist and the file must be new.
+The file must be new.
+
+## Releases
+
+Pushing a tag such as `v0.1.0` on `main` publishes the image and writes the release notes.
 
 ## Licence
 

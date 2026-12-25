@@ -1,0 +1,12 @@
+# Only what the build needs. Nobody's data or settings may end up in the image.
+*
+!src
+!static
+!package.json
+!package-lock.json
+!.npmrc
+!tsconfig.json
+!vite.config.ts
+**/*.test.ts
+**/.DS_Store
+**/.env*

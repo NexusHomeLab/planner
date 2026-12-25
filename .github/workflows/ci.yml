@@ -1,6 +1,6 @@
 name: ci
 
-# Lint, types, unit tests and browser tests. `ci` is a required check.
+# Lint, types, unit tests, browser tests and the container image. `ci` is a required check.
 on:
   pull_request:
   push:
@@ -32,3 +32,4 @@ jobs:
       - run: npm run test:unit -- --run
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: ./scripts/check-image.sh

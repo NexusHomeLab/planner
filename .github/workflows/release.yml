@@ -1,0 +1,56 @@
+name: release
+
+# Pushing a tag such as v0.1.0 publishes the image for Intel/AMD and ARM, then a release with notes.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # The published image is for both kinds of processor, so both are tried first.
+  check:
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/check-image.sh
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the release
+      packages: write # the image
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/nexushomelab/planner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Only release what was merged
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Publish the image
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --tag "$IMAGE:${GITHUB_REF_NAME#v}" --tag "$IMAGE:latest" --metadata-file image.json .
+      - name: Write the release
+        run: |
+          digest=$(jq --exit-status --raw-output '."containerimage.digest"' image.json)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --notes "Image: \`$IMAGE:${GITHUB_REF_NAME#v}@$digest\`"
