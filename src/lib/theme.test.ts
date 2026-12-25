@@ -60,6 +60,11 @@ test.each(['light', 'dark'] as const)('text is readable in %s mode', (mode) => {
 			expect(contrast(ink, sky), `ink between ${from} and ${to}`).toBeGreaterThanOrEqual(4.5);
 		}
 	}
+	// The calendar tints a day with a third of its mood's colour.
+	for (const mood of [1, 2, 3, 4, 5]) {
+		const tint = mix(color('card', mode), color(`glass-${mood}`, mode), 0.35);
+		expect(contrast(ink, tint), `ink on a day with mood ${mood}`).toBeGreaterThanOrEqual(4.5);
+	}
 	// The chosen mood is on a mix of the card and the accent.
 	const chosen = mix(color('card', mode), color('accent', mode), 0.26);
 	expect(contrast(ink, chosen), 'ink on the chosen mood').toBeGreaterThanOrEqual(4.5);

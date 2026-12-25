@@ -41,7 +41,14 @@ export function weeksOfMonth(day: string): string[] {
 	const [first, last] = periodAround(day, 'month');
 	const [monday] = periodAround(first, 'week');
 	const [, sunday] = periodAround(last, 'week');
-	return Array.from({ length: daysBetween(monday, sunday) + 1 }, (_, i) => addDays(monday, i));
+	return daysFrom(monday, sunday);
+}
+
+/** Every day from `first` to `last`. None if `last` is before `first`. */
+export function daysFrom(first: string, last: string): string[] {
+	return Array.from({ length: Math.max(0, daysBetween(first, last) + 1) }, (_, i) =>
+		addDays(first, i)
+	);
 }
 
 /** `value` if it's a real date written as YYYY-MM-DD. */
