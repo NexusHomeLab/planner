@@ -47,6 +47,15 @@
 	--glass-shine: #ffffff59;
 }
 
+/* Someone's own choice, from the button in the header. */
+[data-theme='light'] {
+	color-scheme: light;
+}
+
+[data-theme='dark'] {
+	color-scheme: dark;
+}
+
 * {
 	box-sizing: border-box;
 }
@@ -214,4 +223,13 @@ summary {
 :focus-visible {
 	outline: 3px solid var(--focus);
 	outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation: none !important;
+		transition: none !important;
+	}
 }
