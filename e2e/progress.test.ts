@@ -42,6 +42,13 @@ test('the 4 and 12 week views show what the rules work out', async ({ page }) =>
 	await expect(page.getByRole('img', { name: 'By week: 100%, 100%, 0%, 0%' })).toBeVisible();
 	await expect(page.getByText('14 of 24 bricks')).toBeVisible();
 
+	const byWeek = page.getByRole('img', { name: /over limit/ });
+	await expect(byWeek).toHaveAttribute('aria-label', /: 35, over limit; 7; none; none$/);
+	await expect(card('Budget averages')).toContainText('21');
+	await expect(card('Budget averages')).toContainText('limit 14');
+	await page.getByRole('link', { name: 'Per day' }).click();
+	await expect(byWeek).toHaveAttribute('aria-label', /: 5, over limit; 1; none; none$/);
+
 	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
 	await expect(card('Habits done')).toContainText('17%');
 	await expect(card('Weeks in budget')).toContainText('50%');
@@ -77,6 +84,41 @@ test('a habit without data, or with finished buildings, says so', async ({ page 
 	);
 	await expect(row('One')).toContainText('2 of 12 bricks, 1 building finished');
 	await expect(row('Two')).toContainText('1 of 12 bricks, 2 buildings finished');
+});
+
+test('a budget without data says so, and goals are only shown', async ({ page }) => {
+	const username = addPerson();
+	const [monday] = fullWeeks(today, 1)[0];
+	addTrackers(
+		username,
+		[
+			{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'week', amount: 70 },
+			{ ...common, name: 'Savings', unit: '$', rule: 'reach', period: null, amount: 200 },
+			{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['Run 2K', 'Run 5K'] }
+		],
+		monday
+	);
+	addEntries(username, 'Savings', [[monday, 50]]);
+	await logIn(page, username);
+	await page.goto('/progress?per=nonsense');
+	await expect(page.getByRole('listitem').filter({ hasText: 'Snacks' })).toContainText(
+		'Not enough yet'
+	);
+	await expect(page.getByRole('link', { name: 'Per week' })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
+	await expect(page.getByText('$50 of $200')).toBeVisible();
+	await expect(page.getByText('0 of 2 steps')).toBeVisible();
+	await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+
+	// Its only entry is in the last week, so the weeks before have none.
+	addEntries(username, 'Snacks', [[monday, 20]]);
+	await page.goto('/progress?per=month');
+	await expect(
+		page.getByRole('img', { name: /none; none; none; \$608, over limit$/ })
+	).toBeVisible();
+	await expect(page.getByText('limit $304')).toBeVisible();
 });
 
 test('an archived habit counts for its weeks, but isn’t listed', async ({ page }) => {

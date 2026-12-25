@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { describe, formatAmount, formatWeekday, formatTime } from './format.ts';
+import { describe, formatAmount, formatWeekday, formatTime, goalStatus } from './format.ts';
 import type { Tracker } from './tracker.ts';
 
 test.each([
@@ -58,4 +58,26 @@ test.each<[Partial<Tracker>, string]>([
 test('a time is written with AM or PM', () => {
 	expect(formatTime('13:00')).toBe('1:00 PM');
 	expect(formatTime('00:05')).toBe('12:05 AM');
+});
+
+test.each([
+	[
+		{ value: 3, target: 5, unit: '', daysLeft: 93, hasSteps: true },
+		'60%',
+		'3 of 5 steps, 93 days left'
+	],
+	[{ value: 0, target: 1, unit: '', daysLeft: 1, hasSteps: true }, '0%', '0 of 1 step, 1 day left'],
+	[
+		{ value: 2500, target: 2000, unit: '$', daysLeft: 0, hasSteps: false },
+		'100%',
+		'$2,500 of $2,000, due today'
+	],
+	[
+		{ value: 4.99, target: 5, unit: 'books', daysLeft: -2, hasSteps: false },
+		'99%',
+		'4.99 of 5 books, due 2 days ago'
+	],
+	[{ value: 1, target: 3, unit: 'trips', daysLeft: null, hasSteps: false }, '33%', '1 of 3 trips']
+])('%j is %s, %s', (goal, headline, detail) => {
+	expect(goalStatus(goal)).toEqual({ headline, detail });
 });

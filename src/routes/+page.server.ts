@@ -68,6 +68,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 					target,
 					pace,
 					daysLeft,
+					hasSteps: steps.length > 0,
 					steps: steps.length
 						? { next: nextStep, finishedThatDay: steps.filter((step) => step.finishedDay === day) }
 						: undefined

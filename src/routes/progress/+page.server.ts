@@ -3,15 +3,18 @@ import { db } from '#lib/server/db/index.ts';
 import { listMoods } from '#lib/server/db/mood.ts';
 import { listTrackers } from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import { isActive } from '#lib/progress.ts';
+import { goalProgress, isActive } from '#lib/progress.ts';
 import {
 	averageMood,
 	bricks,
+	budgetAverage,
 	change,
 	daysCheckedIn,
+	daysPer,
 	fullWeeks,
 	habitsDone,
 	habitShare,
+	isWithin,
 	weeksInBudget,
 	type Tracked,
 	type Week
@@ -26,6 +29,13 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const compared = (rule: (weeks: Week[]) => number | null) => {
 		const value = rule(weeks);
 		return { value, change: change(value, rule(weeksBefore)) };
+	};
+
+	const perParam = url.searchParams.get('per');
+	const per = perParam === 'day' || perParam === 'month' ? perParam : 'week';
+	const averagePer = (budget: Tracked, weeks: Week[]) => {
+		const result = budgetAverage(budget, weeks);
+		return result && { used: result.used * daysPer[per], limit: result.limit * daysPer[per] };
 	};
 
 	const entries = listEntries(db(), userId, today);
@@ -54,6 +64,45 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				...compared((weeks) => habitShare(habit, weeks)),
 				byWeek: weeks.map((week) => habitShare(habit, [week])),
 				bricks: bricks(habit, today)
-			}))
+			})),
+		per,
+		budgets: budgets
+			.filter(({ tracker }) => isActive(tracker, today))
+			.map((budget) => {
+				const average = averagePer(budget, weeks);
+				const before = averagePer(budget, weeksBefore);
+				const byWeek = weeks.map((week) => {
+					const result = averagePer(budget, [week]);
+					return result && { ...result, within: isWithin(result) };
+				});
+				const { id, name, unit } = budget.tracker;
+				return {
+					id,
+					name,
+					unit,
+					average,
+					change: average && before?.used ? average.used / before.used - 1 : null,
+					byWeek,
+					/** The top of the chart. */
+					top:
+						Math.max(...byWeek.map((week) => (week ? Math.max(week.used, week.limit) : 0))) * 1.05
+				};
+			}),
+		goals: trackers
+			.filter(({ tracker }) => tracker.rule === 'reach' && isActive(tracker, today))
+			.map(({ tracker, entries }) => {
+				const { reached, target, pace, daysLeft } = goalProgress(tracker, entries, today);
+				const { id, name, unit, steps } = tracker;
+				return {
+					id,
+					name,
+					unit,
+					value: reached,
+					target,
+					pace,
+					daysLeft,
+					hasSteps: steps.length > 0
+				};
+			})
 	};
 };

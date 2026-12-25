@@ -3,7 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { addDays } from '#lib/day.ts';
-	import { formatAmount, formatTime, formatWeekday } from '#lib/format.ts';
+	import { formatAmount, formatTime, formatWeekday, goalStatus } from '#lib/format.ts';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
@@ -23,7 +23,6 @@
 	);
 
 	type Budget = PageProps['data']['budgets'][number];
-	type Goal = PageProps['data']['goals'][number];
 
 	function left({ value, target, unit }: Budget): string {
 		// Rounding avoids the tiny errors of subtracting decimals.
@@ -34,16 +33,6 @@
 	function spent({ value, target, unit, period }: Budget): string {
 		const when = isToday ? (period === 'day' ? 'today' : `this ${period}`) : `that ${period}`;
 		return `${formatAmount(value, unit)} of ${formatAmount(target, unit)} ${when}`;
-	}
-
-	function reached({ value, target, unit, steps, daysLeft }: Goal): string {
-		const amounts = steps
-			? `${value} of ${target} ${target === 1 ? 'step' : 'steps'}`
-			: `${formatAmount(value, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
-		if (daysLeft === null) return amounts;
-		const days = `${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'day' : 'days'}`;
-		if (daysLeft === 0) return `${amounts}, due ${isToday ? 'today' : 'that day'}`;
-		return `${amounts}, ${daysLeft > 0 ? `${days} left` : `due ${days} ago`}`;
 	}
 </script>
 
@@ -134,12 +123,7 @@
 						<small>The mark is an even pace</small>
 					</div>
 					{#each data.goals as goal (goal.id)}
-						<TotalRow
-							row={goal}
-							day={data.day}
-							headline="{Math.min(100, Math.floor((goal.value / goal.target) * 100))}%"
-							detail={reached(goal)}
-						/>
+						<TotalRow row={goal} day={data.day} {...goalStatus(goal, isToday)} />
 					{/each}
 				</section>
 			{/if}
