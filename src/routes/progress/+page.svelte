@@ -57,6 +57,44 @@
 			</section>
 		{/each}
 	</div>
+
+	{#if data.habits.length}
+		<section class="card">
+			<div class="head">
+				<h2>Habits</h2>
+				<small>One square per week</small>
+			</div>
+			<ul>
+				{#each data.habits as { id, name, value, change, byWeek, bricks } (id)}
+					<li>
+						<h3>{name}</h3>
+						{#if value === null}
+							<p>Not enough yet</p>
+						{:else}
+							<p>
+								<strong>{percent(value)}</strong>
+								<Change {change} text={points} />
+							</p>
+							<div
+								class="weeks"
+								role="img"
+								aria-label="By week: {byWeek
+									.map((share) => (share === null ? 'none' : percent(share)))
+									.join(', ')}"
+							>
+								{#each byWeek as share, i (i)}<i style:--share={percent(share ?? 0)}></i>{/each}
+							</div>
+						{/if}
+						<small>
+							{bricks.laid} of {bricks.needed} bricks{bricks.finished
+								? `, ${bricks.finished} ${bricks.finished === 1 ? 'building' : 'buildings'} finished`
+								: ''}
+						</small>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 </main>
 
 <style>
@@ -78,7 +116,8 @@
 		padding: 18px 20px;
 	}
 
-	.summary h2 {
+	.summary h2,
+	h3 {
 		font: 600 16px/1.3 var(--body);
 		overflow-wrap: anywhere;
 	}
@@ -94,6 +133,34 @@
 
 	strong {
 		font: 400 32px/1.2 var(--head);
+	}
+
+	ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+		gap: 16px;
+		margin: 16px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		padding: 14px 16px;
+		border-radius: 16px;
+		background: var(--soft);
+	}
+
+	.weeks {
+		display: flex;
+		gap: 3px;
+		margin: 8px 0 6px;
+	}
+
+	.weeks i {
+		flex: 1;
+		height: 22px;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--accent) var(--share), var(--line));
 	}
 
 	@media (max-width: 820px) {

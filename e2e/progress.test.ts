@@ -39,6 +39,8 @@ test('the 4 and 12 week views show what the rules work out', async ({ page }) =>
 	await expect(card('Habits done')).toContainText('up 50 pts');
 	await expect(card('Weeks in budget')).toContainText('50%');
 	await expect(card('Average mood')).toContainText('Not enough yet');
+	await expect(page.getByRole('img', { name: 'By week: 100%, 100%, 0%, 0%' })).toBeVisible();
+	await expect(page.getByText('14 of 24 bricks')).toBeVisible();
 
 	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
 	await expect(card('Habits done')).toContainText('17%');
