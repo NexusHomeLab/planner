@@ -13,8 +13,11 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const username = form.get('username');
 		const password = form.get('password');
-		if (typeof username !== 'string' || typeof password !== 'string') return fail(400);
-		if (username.length > 100 || password.length > 1000) return fail(400);
+		const message = 'That username and password don’t match.';
+		if (typeof username !== 'string' || typeof password !== 'string') {
+			return fail(400, { username: '', message });
+		}
+		if (username.length > 100 || password.length > 1000) return fail(400, { username, message });
 
 		// Phone keyboards like to add a space after a word.
 		const result = await logIn(db(), username.trim(), password);
@@ -25,9 +28,7 @@ export const actions: Actions = {
 				message: `Too many wrong passwords. Try again in ${waitSeconds} ${waitSeconds === 1 ? 'second' : 'seconds'}.`
 			});
 		}
-		if ('wrong' in result) {
-			return fail(400, { username, message: 'That username and password don’t match.' });
-		}
+		if ('wrong' in result) return fail(400, { username, message });
 		setSessionCookie(cookies, url, result.token);
 		redirect(303, '/');
 	}

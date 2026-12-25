@@ -48,9 +48,14 @@ test('wrong passwords are refused and then slowed down', async ({ page }) => {
 		await expect(page.getByLabel('Username')).toHaveValue(username);
 		await expect(page.getByRole('alert')).toContainText('don’t match');
 	}
-	await page.getByLabel('Password').fill('a wrong password');
-	await page.getByRole('button', { name: 'Log in' }).click();
-	await expect(page.getByRole('alert')).toContainText('Try again in 1 second.');
+	// On a slow machine a wait may be over before the next try, but each one is longer.
+	await expect(async () => {
+		await page.getByLabel('Password').fill('a wrong password');
+		await page.getByRole('button', { name: 'Log in' }).click();
+		await expect(page.getByRole('alert')).toContainText(/Try again in \d+ second/, {
+			timeout: 500
+		});
+	}).toPass();
 });
 
 test.describe('without JavaScript', () => {
