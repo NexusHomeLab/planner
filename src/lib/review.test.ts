@@ -11,6 +11,8 @@ import {
 	habitsDone,
 	habitShare,
 	isWithin,
+	moodByWeekday,
+	moodCounts,
 	moodDifferences,
 	weeksInBudget,
 	type Tracked
@@ -79,6 +81,9 @@ test('the example worked out by hand', () => {
 	const logged = moods(['2026-07-06', 4], ['2026-07-07', 2], ['2026-07-13', 3]);
 	expect(averageMood(logged, weeks)).toBe(3);
 	expect(daysCheckedIn(logged, weeks)).toBeCloseTo(3 / 14);
+	expect(moodCounts(logged, weeks)).toEqual([0, 1, 1, 1, 0]);
+	// Mondays had 4 and 3, Tuesday had 2.
+	expect(moodByWeekday(logged, weeks)).toEqual([3.5, 2, null, null, null, null, null]);
 	expect(bricks(water, today).total).toBe(8);
 });
 

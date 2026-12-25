@@ -41,10 +41,14 @@
 	<section class="card">
 		<div class="top">
 			<h1>{formatMonth(data.day)}</h1>
-			<a href={link(addDays(month[0], -1).slice(0, 8) + '01')} aria-label="Previous month">
+			<a
+				href={link(addDays(month[0], -1).slice(0, 8) + '01')}
+				class="arrow"
+				aria-label="Previous month"
+			>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 			</a>
-			<a href={link(addDays(month[1], 1))} aria-label="Next month">
+			<a href={link(addDays(month[1], 1))} class="arrow" aria-label="Next month">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 			</a>
 		</div>
@@ -141,25 +145,6 @@
 		gap: 8px;
 		align-items: center;
 		margin-bottom: 16px;
-	}
-
-	.top a {
-		display: grid;
-		width: 44px;
-		height: 44px;
-		place-items: center;
-		border-radius: 50%;
-		background: var(--soft);
-		color: inherit;
-	}
-
-	.top svg {
-		width: 24px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 3;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	.grid {
