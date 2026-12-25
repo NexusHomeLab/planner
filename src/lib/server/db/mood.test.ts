@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { migrations } from './migrations.ts';
-import { listMoods, listTags, removeMood, setMood, setTags } from './mood.ts';
+import { firstMoodDay, listMoods, listTags, removeMood, setMood, setTags } from './mood.ts';
 import { openDatabase } from './open.ts';
 import { addUser } from './user.ts';
 
@@ -31,6 +31,14 @@ test('a day has one mood, which can be changed and removed', () => {
 	removeMood(db, robin, monday);
 	expect(july()).toEqual({});
 	expect(db.prepare('SELECT * FROM mood_tag').all()).toEqual([]);
+});
+
+test('the first day with a mood is the person’s own', () => {
+	setMood(db, sam, monday, { value: 3, tags: [], note: '' });
+	expect(firstMoodDay(db, robin)).toBeUndefined();
+	setMood(db, robin, '2026-07-08', { value: 3, tags: [], note: '' });
+	setMood(db, robin, tuesday, { value: 3, tags: [], note: '' });
+	expect(firstMoodDay(db, robin)).toBe(tuesday);
 });
 
 test('days without a mood are missing, not low', () => {

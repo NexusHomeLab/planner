@@ -24,6 +24,12 @@ export function listMoods(
 	return moods;
 }
 
+/** The first day the person has a mood for. */
+export function firstMoodDay(db: DatabaseSync, userId: number): string | undefined {
+	return db.prepare('SELECT day FROM mood WHERE user_id = ? ORDER BY day LIMIT 1').get(userId)
+		?.day as string | undefined;
+}
+
 /** Saves the day's only mood, in place of an earlier one. */
 export function setMood(db: DatabaseSync, userId: number, day: string, mood: Mood): void {
 	transaction(db, () => {

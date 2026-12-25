@@ -209,6 +209,23 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	await expect(page).toHaveURL(`/calendar?day=${today}`);
 });
 
+test('a first full week with a mood every day is 100% checked in', async ({ page }) => {
+	const username = addPerson();
+	const [monday] = fullWeeks(today, 1)[0];
+	addMoods(
+		username,
+		[0, 1, 2, 3, 4, 5, 6].map((i): [string, number] => [addDays(monday, i), 4])
+	);
+	await logIn(page, username);
+	await page.goto('/progress');
+	const card = page.locator('section').filter({
+		has: page.getByRole('heading', { name: 'Days checked in', exact: true })
+	});
+	await expect(card).toContainText('100%');
+	// There's nothing before it to compare with.
+	await expect(card).not.toContainText('pts');
+});
+
 test('one change for this week is shown on Today', async ({ page, baseURL }) => {
 	await logIn(page, addPerson());
 	await page.goto('/progress');
