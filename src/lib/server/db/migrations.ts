@@ -96,5 +96,17 @@ export const migrations = [
 		text TEXT NOT NULL,
 		PRIMARY KEY (user_id, week_start)
 	) STRICT;
+	`,
+	/* 2: the tags a person can choose from for a mood. */ `
+	CREATE TABLE tag (
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		position INTEGER NOT NULL,
+		name TEXT NOT NULL COLLATE NOCASE,
+		PRIMARY KEY (user_id, position),
+		UNIQUE (user_id, name)
+	) STRICT;
+	INSERT INTO tag (user_id, position, name) SELECT id, column1, column2 FROM user, (VALUES
+		(0, 'Slept well'), (1, 'Outside'), (2, 'Family'), (3, 'Work'), (4, 'Tired'), (5, 'Stressful')
+	);
 	`
 ];
