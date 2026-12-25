@@ -78,3 +78,27 @@ test('a habit without data, or with finished buildings, says so', async ({ page 
 	await expect(row('One')).toContainText('2 of 12 bricks, 1 building finished');
 	await expect(row('Two')).toContainText('1 of 12 bricks, 2 buildings finished');
 });
+
+test('an archived habit counts for its weeks, but isn’t listed', async ({ page }) => {
+	const username = addPerson();
+	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
+	const [monday] = fullWeeks(today, 4)[0];
+	addTrackers(username, [{ ...habit, name: 'Kept' }], monday);
+	addTrackers(username, [{ ...habit, name: 'Dropped' }], monday);
+	addEntries(
+		username,
+		'Kept',
+		Array.from({ length: 28 }, (_, i) => [addDays(monday, i), 1])
+	);
+	await logIn(page, username);
+	await page.goto('/trackers');
+	await page.getByRole('link', { name: 'Dropped' }).click();
+	await page.getByRole('button', { name: 'Archive' }).click();
+	await expect(page.getByText('Archived (1)')).toBeVisible();
+
+	await page.goto('/progress');
+	await expect(page.getByRole('heading', { name: 'Kept' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Dropped' })).toHaveCount(0);
+	const done = page.locator('section').filter({ hasText: 'Habits done' });
+	await expect(done).toContainText('50%');
+});
