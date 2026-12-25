@@ -50,7 +50,7 @@ test('days without a mood are missing, not low', () => {
 test('a mood that can’t be saved leaves the old one', () => {
 	const old = { value: 3, tags: ['Work'], note: 'Fine' };
 	setMood(db, robin, monday, old);
-	expect(() => setMood(db, robin, monday, { value: 6, tags: [], note: '' })).toThrow();
+	expect(() => setMood(db, robin, monday, { value: 11, tags: [], note: '' })).toThrow();
 	expect(july()).toEqual({ [monday]: old });
 });
 
@@ -82,4 +82,23 @@ test('people added before tags existed get the same ones to start with', () => {
 	old.exec(`INSERT INTO user (username, password_hash, time_zone) VALUES ('robin', 'x', 'UTC')`);
 	old.exec(migrations[1]);
 	expect(listTags(old, robin)).toEqual(firstTags);
+});
+
+test('moods from 1 to 5 are dropped, and everything else stays', () => {
+	using old = openDatabase(':memory:', migrations.slice(0, 2));
+	old.exec(`
+		INSERT INTO user (username, password_hash, time_zone) VALUES ('robin', 'x', 'UTC');
+		INSERT INTO tag VALUES (1, 0, 'Garden');
+		INSERT INTO tracker (user_id, name, unit, rule, period, start_day)
+			VALUES (1, 'Read', '', 'at_least', 'day', '2026-07-06');
+		INSERT INTO entry VALUES (1, '2026-07-06', 1);
+		INSERT INTO mood VALUES (1, '2026-07-06', 5, 'Old');
+		INSERT INTO mood_tag VALUES (1, '2026-07-06', 'Garden');
+	`);
+	old.exec(migrations[2]);
+	expect(listMoods(old, robin, monday, monday).size).toBe(0);
+	expect(listTags(old, robin)).toEqual(['Garden']);
+	expect(old.prepare('SELECT count(*) AS n FROM entry').get()).toEqual({ n: 1 });
+	setMood(old, robin, monday, { value: 10, tags: ['Garden'], note: '' });
+	expect(listMoods(old, robin, monday, monday).get(monday)?.value).toBe(10);
 });

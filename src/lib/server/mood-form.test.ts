@@ -21,7 +21,7 @@ test('a mood has a value, known tags and one line', () => {
 	});
 });
 
-test.each(['', '0', '6', '2.5', 'Good'])('%j is not a mood', (mood) => {
+test.each(['', '0', '11', '2.5', 'Good'])('%j is not a mood', (mood) => {
 	expect(() => parseMood(form(['mood', mood], ['note', 'Kept?']), [])).toThrow('Choose a mood');
 });
 

@@ -93,11 +93,11 @@ test('a day shows its mood and habits', async ({ page }) => {
 	]);
 	await logIn(page, username);
 	await page.getByRole('button', { name: 'Stretch Not yet' }).click();
-	await page.getByText('Good', { exact: true }).click();
+	await page.locator('.moods').getByText('8', { exact: true }).click();
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByText('Mood saved.')).toBeVisible();
 	await page.getByRole('link', { name: 'Calendar' }).click();
-	const name = `${formatWeekday(today)}, Good, 1 of 2 habits done`;
+	const name = `${formatWeekday(today)}, Mood 8 of 10, 1 of 2 habits done`;
 	await expect(page.getByRole('link', { name })).toHaveAttribute('aria-current', 'date');
 	await expect(page.getByText('Stretch, done')).toBeVisible();
 	await expect(page.getByText('Read, not done')).toBeVisible();

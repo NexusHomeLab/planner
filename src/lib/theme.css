@@ -25,7 +25,7 @@
 	--sky-middle: light-dark(#f8c3c3, #6f467f);
 	--sky-bottom: light-dark(#ffddb0, #8f5488);
 
-	/* The weather and the stained glass for moods, the same day and night. */
+	/* The weather and the stained glass for moods, from 1 to 10. The same day and night. */
 	--cloud-dark: #54648f;
 	--cloud-grey: #7f92b8;
 	--cloud: #c3d3e8;
@@ -34,11 +34,16 @@
 	--sun: #fbb73a;
 	--rainbow-1: #e8604c;
 	--rainbow-3: #3f8fd8;
-	--glass-1: #3d50cf;
-	--glass-2: #17899c;
-	--glass-3: #8455c6;
-	--glass-4: #f4b92f;
-	--glass-5: #d9452d;
+	--glass-1: #45203c;
+	--glass-2: #75233f;
+	--glass-3: #a52f45;
+	--glass-4: #d0452f;
+	--glass-5: #e4703a;
+	--glass-6: #ee9a3d;
+	--glass-7: #f5bf3f;
+	--glass-8: #f0dc55;
+	--glass-9: #c9e265;
+	--glass-10: #9fe07f;
 	--glass-empty: #edf4fa;
 	--glass-later: #4a527e;
 	--glass-outside: #39406a;

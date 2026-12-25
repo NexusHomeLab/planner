@@ -32,15 +32,29 @@
 		)}
 	>
 		<fieldset class="moods">
-			<legend>Mood</legend>
+			<legend>Mood from 1, worst, to 10, best</legend>
 			{#each moods as name, i (name)}
-				<label>
-					<input type="radio" name="mood" value={i + 1} bind:group={value} required />
-					<MoodIcon value={i + 1} />
-					{name}
+				<label style:--glass="var(--glass-{i + 1})">
+					<input
+						type="radio"
+						name="mood"
+						value={i + 1}
+						aria-label={name}
+						bind:group={value}
+						required
+					/>
+					<b>{i + 1}</b>
 				</label>
 			{/each}
 		</fieldset>
+		<p class="chosen">
+			{#if value}
+				<MoodIcon {value} />
+				{moods[value - 1]}
+			{:else}
+				1 is the worst, 10 is the best.
+			{/if}
+		</p>
 		{#if data.tags.length}
 			<fieldset class="tags">
 				<legend>What shaped the day</legend>
@@ -116,24 +130,42 @@
 	.moods {
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: 4px;
+		gap: 10px;
 	}
 
 	.moods label {
-		padding: 10px 4px;
-		border-radius: var(--radius);
-		font-size: 14px;
-		text-align: center;
-	}
-
-	.moods label > :global(svg) {
-		max-width: 54px;
-		margin: 0 auto 6px;
+		display: grid;
+		place-items: center;
+		min-height: 48px;
+		border-radius: 6px;
+		background: linear-gradient(118deg, var(--glass-shine) 0 34%, transparent 34.5%), var(--glass);
 	}
 
 	.moods label:has(:checked) {
-		background: color-mix(in srgb, var(--accent) 26%, transparent);
-		box-shadow: inset 0 0 0 2px var(--ink);
+		box-shadow:
+			0 0 0 3px var(--card),
+			0 0 0 6px var(--ink);
+	}
+
+	/* The number has its own dark back, so it can be read on every colour. */
+	.moods b {
+		min-width: 28px;
+		border-radius: 6px;
+		background: var(--glass-lead);
+		color: var(--glass-empty);
+		text-align: center;
+	}
+
+	.chosen {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		min-height: 44px;
+		margin: 0;
+	}
+
+	.chosen > :global(svg) {
+		width: 44px;
 	}
 
 	.tags {

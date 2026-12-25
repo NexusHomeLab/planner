@@ -184,8 +184,8 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	const review = page
 		.locator('section')
 		.filter({ has: page.getByRole('heading', { name: /^Mood in/ }) });
-	await expect(review.getByRole('listitem').filter({ hasText: 'Good' })).toContainText('50%');
-	await expect(review.getByRole('listitem').filter({ hasText: 'Rough' })).toContainText(/\b0%/);
+	await expect(review.getByRole('listitem', { name: 'Mood 4: 5 days' })).toBeVisible();
+	await expect(review.getByRole('listitem', { name: 'Mood 1: 0 days' })).toBeVisible();
 	await expect(review.getByRole('listitem').filter({ hasText: 'Mon' })).toContainText('3.5');
 	await expect(review.getByRole('listitem').filter({ hasText: 'Sun' })).toContainText('–');
 	await expect(review.getByRole('listitem').filter({ hasText: 'Family' })).toContainText([
@@ -205,7 +205,7 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	const lastMonth = formatMonth(addDays(`${today.slice(0, 7)}-01`, -1));
 	await expect(page.getByRole('heading', { name: `Mood in ${lastMonth}` })).toBeVisible();
 	await page.getByRole('link', { name: 'Next month' }).click();
-	await page.getByRole('link', { name: `${formatWeekday(today)}, Rough` }).click();
+	await page.getByRole('link', { name: `${formatWeekday(today)}, Mood 1 of 10` }).click();
 	await expect(page).toHaveURL(`/calendar?day=${today}`);
 });
 

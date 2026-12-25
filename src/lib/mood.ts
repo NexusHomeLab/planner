@@ -1,8 +1,8 @@
-/** A mood's value is its place in this list, counted from 1. */
-export const moods = ['Rough', 'Low', 'Okay', 'Good', 'Great'] as const;
+/** What each mood is called, from 1 to 10. A mood's value is its place in this list, counted from 1. */
+export const moods = Array.from({ length: 10 }, (_, i) => `Mood ${i + 1} of 10`);
 
 export interface Mood {
-	/** From 1, rough, to 5, great. */
+	/** From 1, worst, to 10, best. */
 	value: number;
 	tags: string[];
 	/** One line about the day, or ''. */
