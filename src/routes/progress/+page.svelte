@@ -25,7 +25,7 @@
 </script>
 
 <svelte:head>
-	<title>Progress · Our days</title>
+	<title>Progress · Pillar</title>
 </svelte:head>
 
 <main class="page">

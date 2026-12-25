@@ -24,7 +24,7 @@
 </script>
 
 <svelte:head>
-	<title>Trackers · Our days</title>
+	<title>Trackers · Pillar</title>
 </svelte:head>
 
 {#snippet list(trackers: Tracker[])}

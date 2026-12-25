@@ -5,12 +5,12 @@
 </script>
 
 <svelte:head>
-	<title>Log in · Our days</title>
+	<title>Log in · Pillar</title>
 </svelte:head>
 
 <main>
 	<form method="POST" class="card">
-		<h1>Our days</h1>
+		<h1>Pillar</h1>
 		{#if form?.message}
 			<p class="notice" role="alert">{form.message}</p>
 		{/if}

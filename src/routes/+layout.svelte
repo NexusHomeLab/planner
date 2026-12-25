@@ -24,7 +24,7 @@
 
 {#if data.username}
 	<header>
-		<a class="brand" href={resolve('/')}>Our days</a>
+		<a class="brand" href={resolve('/')}>Pillar</a>
 		<nav aria-label="Pages">
 			{#each pages as { path, title } (path)}
 				<a href={resolve(path)} aria-current={page.url.pathname === path ? 'page' : undefined}>
