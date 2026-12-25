@@ -7,17 +7,22 @@ export interface User {
 	timeZone: string;
 }
 
+/** The tags everyone starts with. They can change their own. */
+const firstTags = ['Slept well', 'Outside', 'Family', 'Work', 'Tired', 'Stressful'];
+
 export function addUser(
 	db: DatabaseSync,
 	username: string,
 	passwordHash: string,
 	timeZone: string
 ): void {
-	db.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)').run(
-		username,
-		passwordHash,
-		timeZone
-	);
+	transaction(db, () => {
+		const { lastInsertRowid } = db
+			.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)')
+			.run(username, passwordHash, timeZone);
+		const add = db.prepare('INSERT INTO tag (user_id, position, name) VALUES (?, ?, ?)');
+		firstTags.forEach((name, position) => add.run(lastInsertRowid, position, name));
+	});
 }
 
 /** What login needs to know. Upper and lower case don't matter in usernames. */
