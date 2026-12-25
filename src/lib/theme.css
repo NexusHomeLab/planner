@@ -19,6 +19,11 @@
 	--focus: light-dark(#8a3fb0, #ffd08a);
 	--within: light-dark(#8874cf, #a294e6);
 	--over: light-dark(#e4572e, #ff7148);
+	--toast: #2b1738;
+	--on-toast: #ffeadb;
+	--sky-top: light-dark(#cdbfe9, #4b3c7e);
+	--sky-middle: light-dark(#f8c3c3, #6f467f);
+	--sky-bottom: light-dark(#ffddb0, #8f5488);
 }
 
 * {

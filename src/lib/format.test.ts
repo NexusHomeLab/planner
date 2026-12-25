@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { describe, formatAmount } from './format.ts';
+import { describe, formatAmount, formatWeekday } from './format.ts';
 import type { Tracker } from './tracker.ts';
 
 test.each([
@@ -14,6 +14,10 @@ test.each([
 	[1, '', '1']
 ])('%d in %j is %s', (amount, unit, text) => {
 	expect(formatAmount(amount, unit)).toBe(text);
+});
+
+test('a day is written with its weekday', () => {
+	expect(formatWeekday('2026-12-25')).toBe('Friday 25 December');
 });
 
 const tracker: Tracker = {
