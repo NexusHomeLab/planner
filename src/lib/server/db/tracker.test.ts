@@ -151,6 +151,8 @@ test('archiving keeps the history, and can be undone', () => {
 	expect(archiveTracker(db, robin, id, '2026-07-20')).toBe(true);
 	expect(getTracker(db, robin, id)?.archivedDay).toBe('2026-07-20');
 	expect(db.prepare('SELECT count(*) AS n FROM entry').get()).toEqual({ n: 1 });
+	archiveTracker(db, robin, id, '2026-07-25');
+	expect(getTracker(db, robin, id)!.archivedDay).toBe('2026-07-20');
 	archiveTracker(db, robin, id, null);
 	expect(getTracker(db, robin, id)?.archivedDay).toBeNull();
 });

@@ -98,7 +98,10 @@ export function updateTracker(
 	});
 }
 
-/** `day` is null to bring it back. Returns false if the person has no such tracker. */
+/**
+ * `day` is null to bring it back. Archiving twice keeps the first day. Returns false if the person has no such
+ * tracker.
+ */
 export function archiveTracker(
 	db: DatabaseSync,
 	userId: number,
@@ -106,7 +109,10 @@ export function archiveTracker(
 	day: string | null
 ): boolean {
 	const { changes } = db
-		.prepare('UPDATE tracker SET archived_day = ? WHERE id = ? AND user_id = ?')
+		.prepare(
+			`UPDATE tracker SET archived_day = iif(?1 IS NULL, NULL, coalesce(archived_day, ?1))
+			WHERE id = ?2 AND user_id = ?3`
+		)
 		.run(day, id, userId);
 	return changes === 1;
 }

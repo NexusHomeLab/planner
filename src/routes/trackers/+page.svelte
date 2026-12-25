@@ -15,6 +15,7 @@
 	type Kind = keyof typeof kinds;
 
 	const active = $derived(data.trackers.filter((tracker) => !tracker.archivedDay));
+	const archived = $derived(data.trackers.filter((tracker) => tracker.archivedDay));
 	const groups = $derived([
 		{ title: 'Habits', trackers: active.filter((tracker) => tracker.rule === 'at_least') },
 		{ title: 'Budgets', trackers: active.filter((tracker) => tracker.rule === 'under') },
@@ -30,7 +31,7 @@
 	<ul>
 		{#each trackers as tracker (tracker.id)}
 			<li>
-				<b>{tracker.name}</b>
+				<a href={resolve('/trackers/[id]', { id: String(tracker.id) })}>{tracker.name}</a>
 				<small>{describe(tracker, data.today)}</small>
 			</li>
 		{/each}
@@ -133,6 +134,13 @@
 			</section>
 		{/if}
 	{/each}
+
+	{#if archived.length}
+		<details class="card">
+			<summary>Archived ({archived.length})</summary>
+			{@render list(archived)}
+		</details>
+	{/if}
 </main>
 
 <style>
@@ -175,7 +183,17 @@
 		border: 0;
 	}
 
-	li b {
+	li a {
+		padding: 6px 0;
+		color: inherit;
+		font-weight: 600;
 		overflow-wrap: anywhere;
+	}
+
+	summary {
+		min-height: 44px;
+		align-content: center;
+		font-weight: 600;
+		cursor: pointer;
 	}
 </style>
