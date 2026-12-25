@@ -6,6 +6,7 @@
 	import { formatAmount, formatWeekday } from '#lib/format.ts';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
+	import MoodCard from './MoodCard.svelte';
 	import TotalRow from './TotalRow.svelte';
 	import type { PageProps } from './$types';
 
@@ -72,25 +73,28 @@
 </div>
 
 <main class="page">
-	{#if data.habits.length}
-		<section class="card">
-			<h2>{isToday ? 'Today’s focus' : 'Habits'}</h2>
-			{#if isToday && focus}
-				<form method="POST" action="?/set&day={data.day}" class="first" {@attach enhance()}>
-					<div>
-						<h3>Start with: {focus.name}</h3>
-						<small>Done least often so far.</small>
-					</div>
-					<input type="hidden" name="tracker" value={focus.id} />
-					<input type="hidden" name="amount" value={focus.weekly ? 1 : focus.target} />
-					<button class="button">Mark done</button>
-				</form>
-			{/if}
-			{#each data.habits as habit (habit.id)}
-				<HabitRow {habit} day={data.day} />
-			{/each}
-		</section>
-	{/if}
+	<div class="pair">
+		{#if data.habits.length}
+			<section class="card">
+				<h2>{isToday ? 'Today’s focus' : 'Habits'}</h2>
+				{#if isToday && focus}
+					<form method="POST" action="?/set&day={data.day}" class="first" {@attach enhance()}>
+						<div>
+							<h3>Start with: {focus.name}</h3>
+							<small>Done least often so far.</small>
+						</div>
+						<input type="hidden" name="tracker" value={focus.id} />
+						<input type="hidden" name="amount" value={focus.weekly ? 1 : focus.target} />
+						<button class="button">Mark done</button>
+					</form>
+				{/if}
+				{#each data.habits as habit (habit.id)}
+					<HabitRow {habit} day={data.day} />
+				{/each}
+			</section>
+		{/if}
+		{#key data.day}<MoodCard {data} />{/key}
+	</div>
 
 	{#if data.budgets.length || data.goals.length}
 		<div class="pair">
@@ -228,12 +232,5 @@
 
 	h3 {
 		font-size: 19px;
-	}
-
-	summary {
-		min-height: 44px;
-		align-content: center;
-		font-weight: 600;
-		cursor: pointer;
 	}
 </style>

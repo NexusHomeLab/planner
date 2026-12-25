@@ -168,9 +168,9 @@ test('a total from yesterday can be corrected or removed', async ({ page }) => {
 	await page.getByRole('link', { name: 'Open yesterday' }).click();
 	await page.getByText('Correct a total').click();
 	await page.getByLabel('Total for the day').fill('6');
-	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Drink water 6 of 8' })).toBeVisible();
-	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Drink water 0 of 8' })).toBeVisible();
 	await expect(page.getByLabel('Tracker', { exact: true })).toContainText('nothing logged');
 });
