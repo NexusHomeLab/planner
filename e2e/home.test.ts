@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { addPerson, logIn } from './person.ts';
 
 test('the page loads without outside requests or sideways scrolling', async ({ page, baseURL }) => {
 	const outside: string[] = [];
@@ -7,8 +8,8 @@ test('the page loads without outside requests or sideways scrolling', async ({ p
 		if (!url.startsWith('data:') && new URL(url).origin !== baseURL) outside.push(url);
 	});
 
-	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Planner' })).toBeVisible();
+	await logIn(page, addPerson());
+	await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
 
 	expect(outside).toEqual([]);

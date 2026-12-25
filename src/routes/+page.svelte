@@ -1,9 +1,9 @@
 <svelte:head>
-	<title>Planner</title>
+	<title>Our days</title>
 </svelte:head>
 
 <main>
-	<h1>Planner</h1>
+	<h1>Today</h1>
 	<p>Habits, goals, budgets and mood. Nothing to log yet.</p>
 </main>
 
