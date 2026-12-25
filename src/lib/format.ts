@@ -35,6 +35,15 @@ export function formatWeekday(day: string): string {
 	}).format(new Date(day));
 }
 
+/** The month of a day such as 2026-12-25, as `December 2026`. */
+export function formatMonth(day: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'UTC'
+	}).format(new Date(day));
+}
+
 /** A time such as 13:00 as `1:00 PM`. */
 export function formatTime(time: string): string {
 	return new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'UTC' })
