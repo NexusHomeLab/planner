@@ -3,9 +3,10 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { addDays } from '#lib/day.ts';
-	import { formatWeekday } from '#lib/format.ts';
+	import { formatAmount, formatWeekday } from '#lib/format.ts';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
+	import TotalRow from './TotalRow.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -19,6 +20,19 @@
 			.sort((a, b) => a.doneEver - b.doneEver)
 			.at(0)
 	);
+
+	type Budget = PageProps['data']['budgets'][number];
+
+	function left({ value, target, unit }: Budget): string {
+		// Rounding avoids the tiny errors of subtracting decimals.
+		const amount = Math.round((target - value) * 100) / 100;
+		return `${formatAmount(Math.abs(amount), unit)} ${amount < 0 ? 'over' : 'left'}`;
+	}
+
+	function spent({ value, target, unit, period }: Budget): string {
+		const when = isToday ? (period === 'day' ? 'today' : `this ${period}`) : `that ${period}`;
+		return `${formatAmount(value, unit)} of ${formatAmount(target, unit)} ${when}`;
+	}
 </script>
 
 <svelte:head>
@@ -67,9 +81,27 @@
 		</section>
 	{/if}
 
-	{#if data.habits.length === 0}
+	{#if data.budgets.length}
+		<section class="card">
+			<div class="head">
+				<h2>Budgets</h2>
+				<small>The mark is an even pace</small>
+			</div>
+			{#each data.budgets as budget (budget.id)}
+				<TotalRow
+					row={budget}
+					day={data.day}
+					headline={left(budget)}
+					detail={spent(budget)}
+					over={budget.value > budget.target}
+				/>
+			{/each}
+		</section>
+	{/if}
+
+	{#if !data.habits.length && !data.budgets.length}
 		<p class="card">
-			No habits to log {isToday ? 'yet' : 'on this day'}.
+			Nothing to log {isToday ? 'yet' : 'on this day'}.
 			<a href={resolve('/trackers')}>Set up your trackers</a>
 		</p>
 	{/if}

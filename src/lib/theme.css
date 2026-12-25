@@ -111,6 +111,14 @@ small {
 	font-size: 26px;
 }
 
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
 .fields {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
@@ -156,6 +164,15 @@ small {
 	background: var(--accent);
 	color: var(--on-accent);
 	font-weight: 700;
+}
+
+.pill {
+	padding: 0 14px;
+	border: 1.5px solid var(--line);
+	border-radius: 22px;
+	background: var(--card);
+	font-weight: 600;
+	white-space: nowrap;
 }
 
 .quiet {

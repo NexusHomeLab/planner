@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { periodAround } from '#lib/day.ts';
-import { daysDone, isActive, isDone } from '#lib/progress.ts';
+import { budgetProgress, daysDone, isActive, isDone } from '#lib/progress.ts';
 import { targetOn } from '#lib/tracker.ts';
 import { changeEntry, listEntries, undoEntry, type EntryChange } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -34,41 +34,50 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				done: isDone(tracker, days, day),
 				doneThisWeek: daysDone(tracker, days, periodAround(day, 'week')[0], day),
 				doneEver: daysDone(tracker, days, tracker.startDay, day)
-			}))
+			})),
+		budgets: active
+			.filter(({ tracker }) => tracker.rule === 'under')
+			.map(({ tracker, days }) => {
+				const { id, name, unit, period } = tracker;
+				const { used, limit, pace } = budgetProgress(tracker, days, day);
+				return { id, name, unit, period, value: used, target: limit, pace };
+			})
 	};
 };
 
-/** Changes one total and tells the page what happened and how to undo it. */
-async function change(
-	{ locals, request, url }: RequestEvent,
-	to: (before: number | null, amount: number | null) => number | null
-) {
+/** Changes the day's total, and tells the page what happened and how to undo it. */
+async function change({ locals, request, url }: RequestEvent, adding: boolean) {
 	const { id: userId, today } = signedIn(locals);
+	const day = chosenDay(url, today);
 	const form = await request.formData();
-	const trackerId = Number(text(form, 'tracker'));
+	const typed = text(form, 'amount');
 	let amount: number | null;
 	try {
-		amount = text(form, 'amount') === '' ? null : parseAmount(text(form, 'amount'));
+		amount = typed === '' && !adding ? null : parseAmount(typed);
 	} catch (error) {
 		if (error instanceof FormError) return fail(400, { message: error.message });
 		throw error;
 	}
-	const day = chosenDay(url, today);
-	const undo = changeEntry(db(), userId, trackerId, day, (before) => to(before, amount));
+	const trackerId = Number(text(form, 'tracker'));
+	const undo = changeEntry(db(), userId, trackerId, day, (before) =>
+		adding && amount !== null ? Math.round(((before ?? 0) + amount) * 100) / 100 : amount
+	);
 	if (!undo) error(404, 'There is no such tracker on that day.');
-	const { name, unit } = getTracker(db(), userId, trackerId)!;
-	const total = undo.after === null ? 'cleared' : formatAmount(undo.after, unit);
-	return { message: `${name}: ${total}`, undo };
+
+	const { name, unit, rule } = getTracker(db(), userId, trackerId)!;
+	if (undo.after === null) return { message: `${name}: cleared`, undo };
+	if (adding && amount !== null && rule !== 'at_least') {
+		return { message: `${name}: added ${formatAmount(amount, unit)}`, undo };
+	}
+	const done = rule === 'at_least' && !unit && undo.after > 0;
+	return { message: `${name}: ${done ? 'done' : formatAmount(undo.after, unit)}`, undo };
 }
 
 export const actions: Actions = {
 	/** Adds to the day's total. */
-	add: (event) =>
-		change(event, (before, amount) =>
-			amount === null ? before : Math.round(((before ?? 0) + amount) * 100) / 100
-		),
+	add: (event) => change(event, true),
 	/** Replaces the day's total. Without an amount it removes the entry. */
-	set: (event) => change(event, (_before, amount) => amount),
+	set: (event) => change(event, false),
 	undo: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
 		const form = await request.formData();
