@@ -111,7 +111,11 @@ test('a budget without data says so, and goals are only shown', async ({ page })
 	);
 	await expect(page.getByText('$50 of $200')).toBeVisible();
 	await expect(page.getByText('0 of 2 steps')).toBeVisible();
-	await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+	const goals = page
+		.locator('section')
+		.filter({ has: page.getByRole('heading', { name: 'Goals', exact: true }) });
+	await expect(goals).toContainText('Savings');
+	await expect(goals.getByRole('button')).toHaveCount(0);
 
 	// Its only entry is in the last week, so the weeks before have none.
 	addEntries(username, 'Snacks', [[monday, 20]]);
@@ -170,6 +174,13 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	);
 	await logIn(page, username);
 	await page.goto('/progress');
+	// A month that hasn't come, or isn't one, gives the current month.
+	for (const month of ['2999-01', 'abc']) {
+		await page.goto(`/progress?month=${month}`);
+		await expect(
+			page.getByRole('heading', { name: `Mood in ${formatMonth(today)}` })
+		).toBeVisible();
+	}
 	const review = page
 		.locator('section')
 		.filter({ has: page.getByRole('heading', { name: /^Mood in/ }) });
@@ -196,4 +207,64 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	await page.getByRole('link', { name: 'Next month' }).click();
 	await page.getByRole('link', { name: `${formatWeekday(today)}, Rough` }).click();
 	await expect(page).toHaveURL(`/calendar?day=${today}`);
+});
+
+test('one change for this week is shown on Today', async ({ page, baseURL }) => {
+	await logIn(page, addPerson());
+	await page.goto('/progress');
+	await page.getByLabel('One change this week').fill('An invented change');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('status')).toContainText('Saved for this week.');
+	await expect(page.getByLabel('One change this week')).toHaveValue('An invented change');
+	await page.getByRole('link', { name: 'Today', exact: true }).click();
+	await expect(page.getByText('This week: An invented change')).toBeVisible();
+	const tooLong = await page.request.post('/progress', {
+		form: { change: 'x'.repeat(91) },
+		headers: { origin: baseURL! }
+	});
+	expect(tooLong.status()).toBe(400);
+	await page.reload();
+	await expect(page.getByText('This week: An invented change')).toBeVisible();
+	await page.goto(`/?day=${addDays(today, -7)}`);
+	await expect(page.getByText('An invented change')).toHaveCount(0);
+
+	await page.goto('/progress');
+	await page.getByLabel('One change this week').fill('');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('status')).toContainText('Removed.');
+	await page.goto('/');
+	await expect(page.getByText('An invented change')).toHaveCount(0);
+});
+
+test('a year of data takes less than a second', async ({ page }) => {
+	const username = addPerson();
+	const names = Array.from({ length: 12 }, (_, i) => `Tracker ${i}`);
+	const days = Array.from({ length: 365 }, (_, i) => addDays(today, -i));
+	addTrackers(
+		username,
+		names.map((name, i) => ({
+			...common,
+			name,
+			rule: i < 8 ? 'at_least' : 'under',
+			period: 'day',
+			amount: 1
+		})),
+		days.at(-1)
+	);
+	for (const name of names)
+		addEntries(
+			username,
+			name,
+			days.map((day, i) => [day, i % 3])
+		);
+	addMoods(
+		username,
+		days.map((day, i) => [day, 1 + (i % 5), i % 2 ? 'Work' : 'Family'])
+	);
+	await logIn(page, username);
+
+	const start = performance.now();
+	await page.goto('/progress?weeks=12');
+	await expect(page.getByRole('heading', { name: 'Tracker 11' })).toBeVisible();
+	expect(performance.now() - start).toBeLessThan(1000);
 });

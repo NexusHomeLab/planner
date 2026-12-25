@@ -62,6 +62,10 @@
 </div>
 
 <main class="page">
+	{#if data.weeklyChange}
+		<p class="notice"><b>{isToday ? 'This week' : 'That week'}:</b> {data.weeklyChange}</p>
+	{/if}
+
 	{#if data.events.length}
 		<section class="card">
 			<h2>{isToday ? 'Coming up' : 'Events'}</h2>

@@ -16,6 +16,7 @@ import { db } from '#lib/server/db/index.ts';
 import { listMoods, listTags, removeMood, setMood, setTags } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, parseTags } from '#lib/server/mood-form.ts';
+import { getWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay } from '#lib/server/chosen-day.ts';
 import { FormError, parseAmount, parseTotal, text } from '#lib/server/tracker-form.ts';
@@ -74,6 +75,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 						: undefined
 				};
 			}),
+		weeklyChange: getWeeklyChange(db(), userId, periodAround(day, 'week')[0]),
 		events: listEvents(db(), userId, day, day),
 		mood: moods.get(day) ?? null,
 		tags: tagsFor(ownTags, moods.get(day)),
