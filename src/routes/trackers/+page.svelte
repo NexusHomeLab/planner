@@ -1,0 +1,181 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { describe } from '#lib/format.ts';
+	import type { Tracker } from '#lib/tracker.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const kinds = {
+		habit: { title: 'Habit', rule: 'Do at least an amount', example: 'Stretch' },
+		budget: { title: 'Budget', rule: 'Stay under an amount', example: 'Coffees' },
+		goal: { title: 'Goal', rule: 'Reach an amount', example: 'Practise guitar' }
+	} as const;
+	type Kind = keyof typeof kinds;
+
+	const active = $derived(data.trackers.filter((tracker) => !tracker.archivedDay));
+	const groups = $derived([
+		{ title: 'Habits', trackers: active.filter((tracker) => tracker.rule === 'at_least') },
+		{ title: 'Budgets', trackers: active.filter((tracker) => tracker.rule === 'under') },
+		{ title: 'Goals', trackers: active.filter((tracker) => tracker.rule === 'reach') }
+	]);
+</script>
+
+<svelte:head>
+	<title>Trackers · Our days</title>
+</svelte:head>
+
+{#snippet list(trackers: Tracker[])}
+	<ul>
+		{#each trackers as tracker (tracker.id)}
+			<li>
+				<b>{tracker.name}</b>
+				<small>{describe(tracker, data.today)}</small>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+<main class="page">
+	<h1>Trackers</h1>
+
+	<section class="card">
+		<h2>Track something new</h2>
+		<nav aria-label="Kind">
+			{#each Object.entries(kinds) as [kind, { title, rule }] (kind)}
+				<a
+					href={resolve(`/trackers?kind=${kind as Kind}`)}
+					aria-current={kind === data.kind ? 'true' : undefined}
+					data-sveltekit-noscroll
+				>
+					<b>{title}</b>
+					<small>{rule}</small>
+				</a>
+			{/each}
+		</nav>
+		{#if form?.message}
+			<p class="notice" role="alert">{form.message}</p>
+		{/if}
+		{#key data.kind}
+			<form method="POST" action="?kind={data.kind}" class="fields" {@attach enhance()}>
+				<input type="hidden" name="kind" value={data.kind} />
+				<div class="wide">
+					<label for="name">Name</label>
+					<input
+						id="name"
+						name="name"
+						maxlength="30"
+						placeholder={kinds[data.kind].example}
+						required
+					/>
+				</div>
+				<div>
+					<label for="amount">{data.kind === 'budget' ? 'Stay under' : 'Amount'}</label>
+					<input
+						id="amount"
+						name="amount"
+						type="number"
+						inputmode="decimal"
+						min="0.01"
+						step="any"
+						required={data.kind !== 'goal'}
+					/>
+				</div>
+				<div>
+					<label for="unit">Unit</label>
+					<input id="unit" name="unit" maxlength="14" placeholder="Any word" list="units" />
+					<datalist id="units">
+						{#each ['$', 'min', 'cal', 'pages', 'glasses'] as unit (unit)}
+							<option value={unit}></option>
+						{/each}
+					</datalist>
+				</div>
+				{#if data.kind === 'goal'}
+					<div>
+						<label for="dueDay">By (optional)</label>
+						<input id="dueDay" name="dueDay" type="date" min={data.today} />
+					</div>
+					<div class="wide">
+						<label for="steps">Or named steps, one per line</label>
+						<textarea id="steps" name="steps" rows="3" aria-describedby="hint"></textarea>
+						<small id="hint">
+							With steps, the goal is to finish them all. Leave the amount empty.
+						</small>
+					</div>
+				{:else}
+					<div>
+						<label for="period">Every</label>
+						<select id="period" name="period">
+							<option>day</option>
+							<option>week</option>
+							{#if data.kind === 'budget'}<option>month</option>{/if}
+						</select>
+					</div>
+				{/if}
+				{#if data.kind === 'habit'}
+					<small class="wide">For every week, the amount is the number of days, up to 7.</small>
+				{:else if data.kind === 'budget'}
+					<label class="check wide">
+						<input type="checkbox" name="missingIsZero" /> Count days without an entry as zero
+					</label>
+				{/if}
+				<button class="button">Start</button>
+			</form>
+		{/key}
+	</section>
+
+	{#each groups as { title, trackers } (title)}
+		{#if trackers.length}
+			<section class="card">
+				<h2>{title}</h2>
+				{@render list(trackers)}
+			</section>
+		{/if}
+	{/each}
+</main>
+
+<style>
+	nav {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px;
+		margin: 16px 0;
+	}
+
+	nav a {
+		display: grid;
+		align-content: start;
+		padding: 12px;
+		border: 2px solid transparent;
+		border-radius: 16px;
+		background: var(--soft);
+		color: inherit;
+		text-decoration: none;
+	}
+
+	nav a[aria-current] {
+		border-color: var(--ink);
+		background: var(--card);
+	}
+
+	ul {
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: grid;
+		padding: 8px 0;
+		border-top: 1px solid var(--line);
+	}
+
+	li:first-child {
+		border: 0;
+	}
+
+	li b {
+		overflow-wrap: anywhere;
+	}
+</style>
