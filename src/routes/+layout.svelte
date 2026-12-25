@@ -13,6 +13,7 @@
 	const pages = [
 		{ path: '/', title: 'Today' },
 		{ path: '/calendar', title: 'Calendar' },
+		{ path: '/progress', title: 'Progress' },
 		{ path: '/trackers', title: 'Trackers' }
 	] as const;
 </script>
@@ -32,7 +33,7 @@
 			{/each}
 		</nav>
 		<!-- Not enhanced: the page has to load again to get the other colours. -->
-		<form method="POST" action="/theme" class="themes" role="group" aria-label="Colours">
+		<form method="POST" action="/theme" class="segments" role="group" aria-label="Colours">
 			<input type="hidden" name="page" value={page.url.pathname + page.url.search} />
 			{#each themes as theme (theme)}
 				<button name="theme" value={theme} aria-pressed={data.theme === theme}>
@@ -88,31 +89,12 @@
 		color: var(--on-ink);
 	}
 
-	.themes {
-		display: flex;
-		padding: 3px;
-		border-radius: 25px;
-		background: var(--card);
-	}
-
-	.themes button {
-		padding: 0 12px;
-		border-radius: 22px;
-		font-size: 14px;
-		font-weight: 600;
-	}
-
-	.themes [aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--on-ink);
-	}
-
 	@media (max-width: 480px) {
 		header {
 			gap: 8px;
 		}
 
-		.themes button {
+		.segments button {
 			padding: 0 9px;
 		}
 
