@@ -1,10 +1,17 @@
+import { argon2 } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeAll, beforeEach, expect, test } from 'vitest';
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { endSession, sessionDays, sessionUser } from './db/session.ts';
 import { openDatabase } from './db/open.ts';
 import { addUser } from './db/user.ts';
 import { logIn } from './login.ts';
 import { hashPassword } from './password.ts';
+
+// The real thing, but it can be asked how it was called.
+vi.mock('node:crypto', async (original) => {
+	const crypto = await original<typeof import('node:crypto')>();
+	return { ...crypto, argon2: vi.fn(crypto.argon2) };
+});
 
 let hash: string;
 let db: DatabaseSync;
@@ -95,14 +102,24 @@ test('a right password clears the count', async () => {
 	}
 });
 
-test('an unknown username takes about as long as a wrong password', async () => {
-	const time = async (username: string) => {
-		const began = performance.now();
+test('an unknown username costs exactly the same hashing as a wrong password', async () => {
+	/** What argon2 was asked to do, without the random salt and the password itself. */
+	const work = async (username: string) => {
+		vi.mocked(argon2).mockClear();
 		await logIn(db, username, 'wrong password', start);
-		return performance.now() - began;
+		return vi.mocked(argon2).mock.calls.map(([algorithm, options]) => {
+			const { memory, passes, parallelism, tagLength, nonce } = options;
+			return {
+				algorithm,
+				memory,
+				passes,
+				parallelism,
+				tagLength,
+				salt: (nonce as Buffer).byteLength
+			};
+		});
 	};
-	const known = [await time(name), await time(name), await time(name)];
-	const other = `nobody${number}`;
-	const unknown = [await time(other), await time(other), await time(other)];
-	expect(Math.min(...unknown)).toBeGreaterThan(Math.min(...known) / 2);
+	const known = await work(name);
+	expect(known).toHaveLength(1);
+	expect(await work(`nobody${number}`)).toEqual(known);
 });
