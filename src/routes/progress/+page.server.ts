@@ -1,9 +1,12 @@
+import { fail } from '@sveltejs/kit';
 import { parseDay, periodAround } from '#lib/day.ts';
 import { listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listMoods } from '#lib/server/db/mood.ts';
 import { listTrackers } from '#lib/server/db/tracker.ts';
+import { getWeeklyChange, setWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
+import { text } from '#lib/server/tracker-form.ts';
 import { goalProgress, isActive } from '#lib/progress.ts';
 import {
 	averageMood,
@@ -23,7 +26,7 @@ import {
 	type Tracked,
 	type Week
 } from '#lib/review.ts';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const { id: userId, today } = signedIn(locals);
@@ -57,6 +60,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 
 	return {
 		today,
+		weeklyChange: getWeeklyChange(db(), userId, periodAround(today, 'week')[0]),
 		count,
 		weeks,
 		summary: {
@@ -119,4 +123,14 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				};
 			})
 	};
+};
+
+export const actions: Actions = {
+	default: async ({ locals, request }) => {
+		const { id: userId, today } = signedIn(locals);
+		const change = text(await request.formData(), 'change').replace(/\s+/g, ' ');
+		if (change.length > 90) return fail(400, { message: 'Use at most 90 characters.' });
+		setWeeklyChange(db(), userId, periodAround(today, 'week')[0], change);
+		return { message: change ? 'Saved for this week.' : 'Removed.' };
+	}
 };

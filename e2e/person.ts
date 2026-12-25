@@ -41,15 +41,22 @@ export function addTrackers(
 	for (const tracker of trackers) createTracker(db, id, tracker, startDay);
 }
 
+/** Doesn't wait for the disk, so a year of test data doesn't keep other tests from saving. */
+function openQuickly() {
+	const db = openDatabase(databasePath);
+	db.exec('PRAGMA synchronous = OFF');
+	return db;
+}
+
 export function addEntries(username: string, name: string, days: [string, number][]): void {
-	using db = openDatabase(databasePath);
+	using db = openQuickly();
 	const { id: userId } = findLogin(db, username)!;
 	const { id } = listTrackers(db, userId).find((tracker) => tracker.name === name)!;
 	for (const [day, amount] of days) changeEntry(db, userId, id, day, () => amount);
 }
 
 export function addMoods(username: string, moods: [string, number, ...string[]][]): void {
-	using db = openDatabase(databasePath);
+	using db = openQuickly();
 	const { id } = findLogin(db, username)!;
 	for (const [day, value, ...tags] of moods) setMood(db, id, day, { value, tags, note: '' });
 }
