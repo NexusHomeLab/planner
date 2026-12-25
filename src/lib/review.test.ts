@@ -8,6 +8,7 @@ import {
 	change,
 	daysCheckedIn,
 	fullWeeks,
+	habitsDone,
 	habitShare,
 	isWithin,
 	moodDifferences,
@@ -71,6 +72,7 @@ const coffees = tracked({ amount: 2, rule: 'under', missingIsZero: true }, { 6: 
 test('the example worked out by hand', () => {
 	expect(habitShare(water, weeks)).toBeCloseTo(8 / 14);
 	expect(habitShare(swim, weeks)).toBeCloseTo(4 / 6);
+	expect(habitsDone([water, swim], weeks)).toBeCloseTo((8 / 14 + 4 / 6) / 2);
 	expect(budgetAverage(screen, weeks)).toEqual({ used: 66, limit: 60 });
 	expect(budgetAverage(coffees, weeks)).toEqual({ used: 2, limit: 2 });
 	expect(weeksInBudget([screen, coffees], weeks)).toBe(0.5);
@@ -204,6 +206,8 @@ test('mood differences compare days a habit was in use, largest first', () => {
 test('with too few entries there is no number', () => {
 	const before = fullWeeks(today, 2, true);
 	expect(habitShare(water, before)).toBeNull();
+	expect(habitsDone([water, swim], before)).toBeNull();
+	expect(habitsDone([], weeks)).toBeNull();
 	expect(budgetAverage(screen, before)).toBeNull();
 	expect(budgetAverage(coffees, before)).toBeNull();
 	expect(weeksInBudget([screen, coffees], before)).toBeNull();

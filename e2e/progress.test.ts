@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+import { addDays } from '#lib/day.ts';
+import { fullWeeks } from '#lib/review.ts';
+import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
+
+const today = new Date().toISOString().slice(0, 10);
+const common = { unit: '', dueDay: null, missingIsZero: false };
+
+test('the 4 and 12 week views show what the rules work out', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(
+		username,
+		[
+			{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
+			{ ...common, name: 'Coffees', rule: 'under', period: 'day', amount: 2 }
+		],
+		'2020-01-01'
+	);
+	// In the last 4 full weeks: 14 of 28 days. In the 12: 14 of 84. In the 4 before: none.
+	const [monday] = fullWeeks(today, 4)[0];
+	const days = Array.from({ length: 14 }, (_, i) => addDays(monday, i));
+	addEntries(
+		username,
+		'Stretch',
+		days.map((day) => [day, 1])
+	);
+	// One week over the limit and one within it. The entry for today doesn't count.
+	addEntries(username, 'Coffees', [
+		[monday, 5],
+		[addDays(monday, 7), 1],
+		[today, 50]
+	]);
+
+	await logIn(page, username);
+	await page.getByRole('link', { name: 'Progress' }).click();
+	const card = (name: string) =>
+		page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+	await expect(card('Habits done')).toContainText('50%');
+	await expect(card('Habits done')).toContainText('up 50 pts');
+	await expect(card('Weeks in budget')).toContainText('50%');
+	await expect(card('Average mood')).toContainText('Not enough yet');
+
+	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
+	await expect(card('Habits done')).toContainText('17%');
+	await expect(card('Weeks in budget')).toContainText('50%');
+
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBe(0);
+});

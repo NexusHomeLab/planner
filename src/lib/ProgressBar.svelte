@@ -5,13 +5,13 @@
 		/** Where the even-pace mark goes, from 0 to 1. */
 		pace?: number | null;
 		over?: boolean;
-		/** What the bar shows, for screen readers. */
-		label: string;
+		/** What the bar shows, for screen readers. Leave it out if the text next to it says the same. */
+		label?: string;
 	}
 	let { value, pace = null, over = false, label }: Props = $props();
 </script>
 
-<div class={['bar', { over }]} role="img" aria-label={label}>
+<div class={['bar', { over }]} role={label && 'img'} aria-label={label}>
 	<i style:width="{Math.min(value, 1) * 100}%"></i>
 	{#if pace !== null}<u style:left="{pace * 100}%"></u>{/if}
 </div>

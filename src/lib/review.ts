@@ -53,6 +53,10 @@ export function habitShare({ tracker, entries }: Tracked, weeks: Week[]): number
 	return asked ? done / asked : null;
 }
 
+/** The average over habits, so each one counts the same. */
+export const habitsDone = (habits: Tracked[], weeks: Week[]) =>
+	average(habits.map((habit) => habitShare(habit, weeks)).filter((share) => share !== null));
+
 /** How many days a limit is for. */
 export const daysPer = { day: 1, week: 7, month: 30.4 } as const;
 

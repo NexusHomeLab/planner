@@ -205,6 +205,33 @@ small {
 	white-space: nowrap;
 }
 
+/* A choice between a few things, as buttons or links. */
+.segments {
+	display: flex;
+	padding: 3px;
+	border-radius: 25px;
+	background: var(--card);
+}
+
+.segments > :is(a, button) {
+	display: grid;
+	flex: auto;
+	min-height: 44px;
+	padding: 0 12px;
+	place-items: center;
+	border-radius: 22px;
+	color: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.segments > :is([aria-pressed='true'], [aria-current]) {
+	background: var(--ink);
+	color: var(--on-ink);
+}
+
 summary {
 	min-height: 44px;
 	align-content: center;
