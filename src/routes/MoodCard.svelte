@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { moods, type Mood } from '#lib/mood.ts';
+	import { moods, type LabelKind, type Mood } from '#lib/mood.ts';
 	import MoodIcon from '#lib/MoodIcon.svelte';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import type { PageData } from './$types';
@@ -12,6 +12,7 @@
 	const saved = $derived(JSON.stringify(data.mood));
 	const mood = $derived(JSON.parse(saved) as Mood | null);
 	let value = $derived(mood?.value);
+	let feelings = $derived(mood?.feelings ?? []);
 	let tags = $derived(mood?.tags ?? []);
 	let note = $derived(mood?.note ?? '');
 
@@ -19,6 +20,25 @@
 		Number((data.today < data.monthEnd ? data.today : data.monthEnd).slice(8))
 	);
 </script>
+
+{#snippet edit(kind: LabelKind, title: string)}
+	<details>
+		<summary>{title}</summary>
+		<!-- The lists belong to no day, but the day keeps this page open without JavaScript. -->
+		<form method="POST" action="?/setLabels&day={data.day}" {@attach enhance()}>
+			<input type="hidden" name="kind" value={kind} />
+			<div class="names">
+				{#each data.labels[kind] as { id, name } (id)}
+					<input name="label-{id}" aria-label="Name of {name}" maxlength="30" value={name} />
+				{/each}
+			</div>
+			<small>A new name shows on past days too. Empty one to remove it. Past days keep it.</small>
+			<label for="added-{kind}">Add more, one per line</label>
+			<textarea id="added-{kind}" name="added" rows="2"></textarea>
+			<div class="buttons"><button class="button">Save</button></div>
+		</form>
+	</details>
+{/snippet}
 
 <section class="card">
 	<h2>{isToday ? 'How was today?' : 'How was this day?'}</h2>
@@ -55,13 +75,24 @@
 				1 is the worst, 10 is the best.
 			{/if}
 		</p>
-		{#if data.tags.length}
-			<fieldset class="tags">
-				<legend>What shaped the day</legend>
-				{#each data.tags as tag (tag)}
+		{#if data.choices.feelings.length}
+			<fieldset class="labels">
+				<legend>Feelings</legend>
+				{#each data.choices.feelings as name (name)}
 					<label class="pill">
-						<input type="checkbox" name="tag" value={tag} bind:group={tags} />
-						{tag}
+						<input type="checkbox" name="feeling" value={name} bind:group={feelings} />
+						{name}
+					</label>
+				{/each}
+			</fieldset>
+		{/if}
+		{#if data.choices.tags.length}
+			<fieldset class="labels">
+				<legend>What shaped the day</legend>
+				{#each data.choices.tags as name (name)}
+					<label class="pill">
+						<input type="checkbox" name="tag" value={name} bind:group={tags} />
+						{name}
 					</label>
 				{/each}
 			</fieldset>
@@ -85,16 +116,8 @@
 			{isToday ? 'this' : 'that'} month have a mood.
 		</small>
 	</div>
-	<details>
-		<summary>Edit tags</summary>
-		<!-- Tags belong to no day, but the day keeps this page open without JavaScript. -->
-		<form method="POST" action="?/setTags&day={data.day}" {@attach enhance()}>
-			<label for="tags">One tag per line</label>
-			<textarea id="tags" name="tags" rows="6">{data.ownTags.join('\n')}</textarea>
-			<small>Days that already have a tag keep it.</small>
-			<div class="buttons"><button class="button">Save tags</button></div>
-		</form>
-	</details>
+	{@render edit('feeling', 'Edit feelings')}
+	{@render edit('tag', 'Edit tags')}
 </section>
 
 <style>
@@ -106,7 +129,7 @@
 		border: 0;
 	}
 
-	legend,
+	.moods legend,
 	fieldset input {
 		position: absolute;
 		width: 1px;
@@ -168,19 +191,25 @@
 		width: 44px;
 	}
 
-	.tags {
+	.labels legend {
+		padding: 0;
+		margin-bottom: 8px;
+		font-weight: 600;
+	}
+
+	.labels {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
 	}
 
-	.tags label {
+	.labels label {
 		min-height: 44px;
 		align-content: center;
 		font-weight: 400;
 	}
 
-	.tags label:has(:checked) {
+	.labels label:has(:checked) {
 		border-color: var(--ink);
 		background: var(--ink);
 		color: var(--on-ink);
@@ -201,6 +230,13 @@
 		padding: 16px;
 		border-radius: 18px;
 		background: var(--soft);
+	}
+
+	.names {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+		gap: 8px;
+		margin: 6px 0;
 	}
 
 	details {

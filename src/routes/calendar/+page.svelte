@@ -91,7 +91,9 @@
 		<h2 id="day">{formatWeekday(data.day)}</h2>
 		{#if data.day <= data.today}
 			<p class="mute">
-				{mood ? [moods[mood.value - 1], ...mood.tags].join(', ') : 'No mood logged'}
+				{mood
+					? [moods[mood.value - 1], ...mood.feelings, ...mood.tags].join(', ')
+					: 'No mood logged'}
 			</p>
 			{#if mood?.note}<p class="notice">{mood.note}</p>{/if}
 			<ul>

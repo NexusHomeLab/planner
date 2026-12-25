@@ -7,6 +7,8 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Remove mood' })).toBeHidden();
 
 	await page.locator('.moods').getByText('3', { exact: true }).click();
+	await page.getByText('Anxious', { exact: true }).click();
+	await page.getByText('Lonely', { exact: true }).click();
 	await page.getByText('Tired', { exact: true }).click();
 	await page.getByLabel('One line about today').fill('An invented line');
 	await page.getByRole('button', { name: 'Save mood' }).click();
@@ -15,7 +17,8 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 
 	await page.reload();
 	await expect(page.getByRole('radio', { name: 'Mood 3 of 10' })).toBeChecked();
-	await expect(page.getByRole('checkbox', { name: 'Tired' })).toBeChecked();
+	await expect(page.locator('input[type=checkbox]:checked')).toHaveCount(3);
+	await expect(page.getByRole('checkbox', { name: 'Anxious' })).toBeChecked();
 	await expect(page.getByLabel('One line about today')).toHaveValue('An invented line');
 
 	await page.locator('.moods').getByText('8', { exact: true }).click();
@@ -52,28 +55,46 @@ test('a bad mood, a day to come and too long tags are refused', async ({ page, b
 	expect(await send('/?/setMood', { mood: '11' })).toBe(400);
 	expect(await send('/?/setMood&day=2999-01-01', { mood: '3' })).toBe(404);
 	expect(await send('/?/removeMood&day=2999-01-01', {})).toBe(404);
-	expect(await send('/?/setTags', { tags: 'x'.repeat(31) })).toBe(400);
+	expect(await send('/?/setLabels', { kind: 'tag', added: 'x'.repeat(31) })).toBe(400);
 	await page.reload();
 	await expect(page.getByText('0 of')).toBeVisible();
-	await expect(page.getByRole('checkbox')).toHaveCount(6);
+	await expect(page.getByRole('checkbox')).toHaveCount(18);
 });
 
-test('tags can be edited, and a day keeps the ones it has', async ({ page }) => {
+test('a feeling can be renamed, removed and brought back', async ({ page }) => {
 	await logIn(page, addPerson());
 	await page.locator('.moods').getByText('5', { exact: true }).click();
-	await page.getByText('Work', { exact: true }).click();
+	await page.getByText('Sad', { exact: true }).click();
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByRole('status')).toContainText('Mood saved.');
 
-	const editTags = page.getByText('Edit tags');
-	expect((await editTags.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-	await editTags.click();
-	await page.getByLabel('One tag per line').fill('Garden\nFamily');
-	await page.getByRole('button', { name: 'Save tags' }).click();
-	await expect(page.getByRole('checkbox')).toHaveCount(3);
-	await expect(page.getByRole('checkbox', { name: 'Garden' })).not.toBeChecked();
-	await expect(page.getByRole('checkbox', { name: 'Work' })).toBeChecked();
-	await expect(page.getByLabel('One tag per line')).toHaveValue('Garden\nFamily');
+	const edit = page.getByText('Edit feelings');
+	expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await edit.click();
+	const form = page.locator('details[open] form');
+	const save = async () => {
+		await form.getByRole('button', { name: 'Save' }).click();
+		await expect(form.getByLabel('Add more, one per line')).toHaveValue('');
+	};
+	await form.getByLabel('Name of Sad').fill('Down');
+	await form.getByLabel('Name of Happy').fill('');
+	await form.getByLabel('Add more, one per line').fill('Bored\nProud');
+	await save();
+	await expect(page.getByRole('checkbox', { name: 'Down' })).toBeChecked();
+	await expect(page.getByRole('checkbox', { name: 'Happy' })).toHaveCount(0);
+	await expect(page.getByRole('checkbox', { name: 'Proud' })).not.toBeChecked();
+
+	// Taken off the list, it's still on the day that has it.
+	await form.getByLabel('Name of Down').fill('');
+	await save();
+	await expect(form.getByLabel('Name of Down')).toHaveCount(0);
+	await expect(page.getByRole('checkbox', { name: 'Down' })).toBeChecked();
+	await form.getByLabel('Name of Bored').fill('Down');
+	await form.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('Past days already use “Down”.')).toBeVisible();
+
+	await page.goto('/calendar');
+	await expect(page.getByText('Mood 5 of 10, Down')).toBeVisible();
 });
 
 test.describe('without JavaScript', () => {
@@ -94,7 +115,7 @@ test.describe('without JavaScript', () => {
 		await logIn(page, addPerson());
 		await page.getByRole('link', { name: 'Open yesterday' }).click();
 		await page.getByText('Edit tags').click();
-		await page.getByRole('button', { name: 'Save tags' }).click();
+		await page.locator('details[open]').getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('status')).toContainText('Tags saved.');
 		await expect(page.getByRole('heading', { name: 'How was this day?' })).toBeVisible();
 	});

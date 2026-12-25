@@ -2,7 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
-import type { Mood } from '#lib/mood.ts';
+import type { Label, Mood } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
 import { targetOn } from '#lib/tracker.ts';
 import {
@@ -14,9 +14,9 @@ import {
 } from '#lib/server/db/entry.ts';
 import { listEvents } from '#lib/server/db/event.ts';
 import { db } from '#lib/server/db/index.ts';
-import { listMoods, listTags, removeMood, setMood, setTags } from '#lib/server/db/mood.ts';
+import { changeLabels, listLabels, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
-import { parseMood, parseTags } from '#lib/server/mood-form.ts';
+import { parseLabels, parseMood } from '#lib/server/mood-form.ts';
 import { getWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay } from '#lib/server/chosen-day.ts';
@@ -33,7 +33,10 @@ export const load: PageServerLoad = ({ locals, url }) => {
 
 	const [monthStart, monthEnd] = periodAround(day, 'month');
 	const moods = listMoods(db(), userId, monthStart, monthEnd);
-	const ownTags = listTags(db(), userId);
+	const labels = {
+		feeling: listLabels(db(), userId, 'feeling'),
+		tag: listLabels(db(), userId, 'tag')
+	};
 	return {
 		day,
 		today,
@@ -79,8 +82,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		weeklyChange: getWeeklyChange(db(), userId, periodAround(day, 'week')[0]),
 		events: listEvents(db(), userId, day, day),
 		mood: moods.get(day) ?? null,
-		tags: tagsFor(ownTags, moods.get(day)),
-		ownTags,
+		choices: choicesFor(labels.feeling, labels.tag, moods.get(day)),
+		labels,
 		monthEnd,
 		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value])),
 		// Goals with steps have no amounts.
@@ -94,10 +97,13 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	};
 };
 
-/** The tags to choose from, and any the day already has. */
-const tagsFor = (own: string[], mood: Mood | undefined) => [
-	...new Set([...own, ...(mood?.tags ?? [])])
-];
+/** The feelings and tags to choose from, and any the day already has. */
+function choicesFor(feelings: Label[], tags: Label[], mood: Mood | undefined) {
+	const names = (own: Label[], onDay: string[] = []) => [
+		...new Set([...own.map(({ name }) => name), ...onDay])
+	];
+	return { feelings: names(feelings, mood?.feelings), tags: names(tags, mood?.tags) };
+}
 
 /** Shows what's wrong with a form. Other errors aren't the person's to fix. */
 function explain(error: unknown) {
@@ -173,7 +179,12 @@ export const actions: Actions = {
 		const form = await request.formData();
 		try {
 			const old = listMoods(db(), userId, day, day).get(day);
-			setMood(db(), userId, day, parseMood(form, tagsFor(listTags(db(), userId), old)));
+			const choices = choicesFor(
+				listLabels(db(), userId, 'feeling'),
+				listLabels(db(), userId, 'tag'),
+				old
+			);
+			setMood(db(), userId, day, parseMood(form, choices));
 			return { message: 'Mood saved.' };
 		} catch (error) {
 			return explain(error);
@@ -184,11 +195,19 @@ export const actions: Actions = {
 		removeMood(db(), userId, chosenDay(url, today));
 		return { message: 'Mood removed.' };
 	},
-	setTags: async ({ locals, request }) => {
+	setLabels: async ({ locals, request }) => {
 		const { id: userId } = signedIn(locals);
+		const form = await request.formData();
+		const kind = text(form, 'kind') === 'feeling' ? 'feeling' : 'tag';
 		try {
-			setTags(db(), userId, parseTags(await request.formData()));
-			return { message: 'Tags saved.' };
+			const changes = parseLabels(form, listLabels(db(), userId, kind));
+			const taken = changeLabels(db(), userId, kind, changes);
+			if (taken) {
+				throw new FormError(
+					`Past days already use “${taken}”. Add it as a new name to bring it back.`
+				);
+			}
+			return { message: kind === 'feeling' ? 'Feelings saved.' : 'Tags saved.' };
 		} catch (error) {
 			return explain(error);
 		}
