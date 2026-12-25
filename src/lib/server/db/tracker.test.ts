@@ -4,7 +4,9 @@ import { targetOn } from '#lib/tracker.ts';
 import { openDatabase } from './open.ts';
 import {
 	archiveTracker,
+	countEntries,
 	createTracker,
+	deleteTracker,
 	getTracker,
 	listTrackers,
 	updateTracker,
@@ -41,6 +43,7 @@ const run: NewTracker = {
 	steps: ['Run 2K', 'Run 4K', 'Run 6K']
 };
 const changes: TrackerChanges = {
+	everyDay: false,
 	name: 'Drink water',
 	unit: 'glasses',
 	dueDay: null,
@@ -100,6 +103,13 @@ test('changing a target only affects days from then on', () => {
 	expect(targetOn(tracker, '2027-01-01')).toBe(6);
 });
 
+test('a target can also be corrected for every day', () => {
+	const id = createTracker(db, robin, water, '2026-07-06');
+	updateTracker(db, robin, id, { ...changes, amount: 10 }, '2026-07-20');
+	updateTracker(db, robin, id, { ...changes, amount: 10, everyDay: true }, '2026-07-25');
+	expect(getTracker(db, robin, id)!.targets).toEqual([{ fromDay: '2026-07-06', amount: 10 }]);
+});
+
 test('saving without changing the target doesn’t add one', () => {
 	const id = createTracker(db, robin, water, '2026-07-06');
 	updateTracker(db, robin, id, { ...changes, name: 'Water' }, '2026-07-20');
@@ -157,6 +167,25 @@ test('archiving keeps the history, and can be undone', () => {
 	expect(getTracker(db, robin, id)?.archivedDay).toBeNull();
 });
 
+test('deleting takes everything about it, and nothing else', () => {
+	const id = createTracker(db, robin, water, '2026-07-06');
+	const goal = createTracker(db, robin, run, '2026-07-06');
+	const other = createTracker(db, robin, { ...water, name: 'Kept' }, '2026-07-06');
+	db.exec(`INSERT INTO entry VALUES (${id}, '2026-07-07', 8), (${id}, '2026-07-08', 0),
+		(${other}, '2026-07-07', 8)`);
+	expect(countEntries(db, robin, id)).toBe(2);
+	expect(countEntries(db, sam, id)).toBe(0);
+	expect(deleteTracker(db, robin, id)).toBe(true);
+	expect(deleteTracker(db, robin, goal)).toBe(true);
+	expect(listTrackers(db, robin).map(({ name }) => name)).toEqual(['Kept']);
+	for (const table of ['entry', 'tracker_target']) {
+		expect(db.prepare(`SELECT DISTINCT tracker_id FROM ${table}`).all()).toEqual([
+			{ tracker_id: other }
+		]);
+	}
+	expect(db.prepare('SELECT * FROM tracker_step').all()).toEqual([]);
+});
+
 test('another person’s tracker looks the same as a missing one', () => {
 	const id = createTracker(db, robin, run, '2026-07-06');
 	const before = getTracker(db, robin, id);
@@ -164,6 +193,7 @@ test('another person’s tracker looks the same as a missing one', () => {
 		expect(getTracker(db, sam, wanted)).toBeUndefined();
 		expect(updateTracker(db, sam, wanted, changes, '2026-07-20')).toBe(false);
 		expect(archiveTracker(db, sam, wanted, '2026-07-20')).toBe(false);
+		expect(deleteTracker(db, sam, wanted)).toBe(false);
 	}
 	expect(listTrackers(db, sam)).toEqual([]);
 	expect(getTracker(db, robin, id)).toEqual(before);

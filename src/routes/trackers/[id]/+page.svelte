@@ -7,6 +7,14 @@
 	let { data, form }: PageProps = $props();
 
 	const tracker = $derived(data.tracker);
+	const finished = $derived(tracker.steps.filter((step) => step.finishedDay).length);
+	/** What's gone after deleting it. */
+	const lost = $derived([
+		...(data.daysLogged
+			? [`${data.daysLogged} logged ${data.daysLogged === 1 ? 'day' : 'days'}`]
+			: []),
+		...(finished ? [`${finished} finished ${finished === 1 ? 'step' : 'steps'}`] : [])
+	]);
 	const weeklyHabit = $derived(tracker.rule === 'at_least' && tracker.period === 'week');
 </script>
 
@@ -47,7 +55,13 @@
 					<input id="unit" name="unit" maxlength="14" value={tracker.unit} />
 				</div>
 			{/if}
-			<small class="wide">A new amount counts from today. Earlier days keep theirs.</small>
+			<label class="check wide">
+				<input type="checkbox" name="everyDay" aria-describedby="every-day" />
+				Use this amount for earlier days too
+			</label>
+			<small id="every-day" class="wide">
+				Otherwise a new amount counts from today, and earlier days keep theirs.
+			</small>
 		{/if}
 		{#if tracker.rule === 'reach'}
 			<div>
@@ -95,12 +109,38 @@
 				<button class="quiet">Archive {tracker.name}</button>
 			</form>
 		{/if}
+		<details>
+			<summary>Delete for good</summary>
+			<p>
+				This deletes {tracker.name}{lost.length ? ` with ${lost.join(' and ')}` : ''}. It can’t be
+				undone.
+			</p>
+			<form method="POST" action="?/delete" {@attach enhance()}>
+				<button class="button">Delete {tracker.name}</button>
+			</form>
+		</details>
 	</section>
 </main>
 
 <style>
 	p {
 		margin: 0;
+	}
+
+	details {
+		margin-top: 8px;
+	}
+
+	summary {
+		min-height: 44px;
+		align-content: center;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	details p {
+		margin-bottom: 12px;
+		overflow-wrap: anywhere;
 	}
 
 	fieldset {

@@ -114,6 +114,13 @@ test('a finished step is enough, so the others can be removed', () => {
 	expect(changes.newSteps).toEqual([]);
 });
 
+test('a new amount is only for earlier days when that’s ticked', () => {
+	const water: Tracker = { ...run, rule: 'at_least', period: 'day', steps: [] };
+	const fields = { name: 'Water', amount: '8' };
+	expect(parseChanges(form(fields), water).everyDay).toBe(false);
+	expect(parseChanges(form({ ...fields, everyDay: 'on' }), water).everyDay).toBe(true);
+});
+
 test('changes with a mistake are refused', () => {
 	const water: Tracker = {
 		...run,

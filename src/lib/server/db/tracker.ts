@@ -16,8 +16,9 @@ export interface TrackerChanges {
 	unit: string;
 	dueDay: string | null;
 	missingIsZero: boolean;
-	/** Applies from today. Ignored for a goal with steps. */
+	/** Applies from today, or to every day. Ignored for a goal with steps. */
 	amount: number | null;
+	everyDay: boolean;
 	/** New names by step id. An empty name removes the step, unless it's finished. */
 	stepNames: Map<number, string>;
 	newSteps: string[];
@@ -79,7 +80,10 @@ export function updateTracker(
 
 		if (tracker.steps.length === 0) {
 			const current = tracker.targets.at(-1)?.amount;
-			if (changes.amount !== null && changes.amount !== current) {
+			if (changes.amount !== null && changes.everyDay) {
+				db.prepare('DELETE FROM tracker_target WHERE tracker_id = ?').run(id);
+				setTarget(db, id, changes.amount, tracker.startDay);
+			} else if (changes.amount !== null && changes.amount !== current) {
 				setTarget(db, id, changes.amount, today);
 			}
 			return true;
@@ -115,6 +119,23 @@ export function archiveTracker(
 		)
 		.run(day, id, userId);
 	return changes === 1;
+}
+
+/** How many days have something logged for it. */
+export function countEntries(db: DatabaseSync, userId: number, id: number): number {
+	return db
+		.prepare(
+			`SELECT count(*) AS n FROM entry JOIN tracker ON tracker.id = tracker_id
+			WHERE tracker.id = ? AND user_id = ?`
+		)
+		.get(id, userId)!.n as number;
+}
+
+/** Its entries, targets and steps go too. Returns false if the person has no such tracker. */
+export function deleteTracker(db: DatabaseSync, userId: number, id: number): boolean {
+	return (
+		db.prepare('DELETE FROM tracker WHERE id = ? AND user_id = ?').run(id, userId).changes === 1
+	);
 }
 
 /** Earlier targets stay, so days before `fromDay` keep the target they had. */

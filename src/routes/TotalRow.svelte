@@ -3,6 +3,7 @@
 	import { formatAmount } from '#lib/format.ts';
 	import ProgressBar from '#lib/ProgressBar.svelte';
 	import { quickAmounts } from '#lib/quick-amounts.ts';
+	import EditLink from './EditLink.svelte';
 	import type { Step } from '#lib/tracker.ts';
 
 	/** A budget or a goal: its bar, and buttons to add to it or to finish the next step. */
@@ -36,6 +37,7 @@
 	<div class="line">
 		<h3>{row.name}</h3>
 		<b>{headline}</b>
+		{#if day}<EditLink id={row.id} name={row.name} />{/if}
 	</div>
 	<ProgressBar
 		value={share}
@@ -107,12 +109,12 @@
 
 	.line {
 		display: flex;
-		gap: 12px;
-		align-items: baseline;
-		justify-content: space-between;
+		gap: 4px 12px;
+		align-items: center;
 	}
 
 	h3 {
+		flex: 1;
 		min-width: 0;
 		font-size: 19px;
 		overflow-wrap: anywhere;

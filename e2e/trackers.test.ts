@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addPerson, logIn } from './person.ts';
+import { addDays } from '#lib/day.ts';
+import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
 
 async function add(page: Page, kind: string, fields: Record<string, string>, period?: string) {
 	await page.goto('/trackers');
@@ -62,7 +63,7 @@ test('a tracker can be changed, archived and brought back', async ({ page }) => 
 	await add(page, 'Habit', { Name: 'Read', Amount: '15', Unit: 'pages' });
 	await page.getByRole('link', { name: 'Read' }).click();
 	await expect(page.getByRole('heading', { name: 'Read' })).toBeVisible();
-	await page.getByLabel('Amount').fill('20');
+	await page.getByLabel('Amount', { exact: true }).fill('20');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('At least 20 pages a day')).toBeVisible();
 
@@ -73,6 +74,45 @@ test('a tracker can be changed, archived and brought back', async ({ page }) => 
 	await page.getByRole('link', { name: 'Read' }).click();
 	await page.getByRole('button', { name: 'Bring it back' }).click();
 	await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible();
+});
+
+test('an amount can be corrected for earlier days, and a tracker deleted', async ({ page }) => {
+	const username = addPerson();
+	const day = addDays(new Date().toISOString().slice(0, 10), -3);
+	const walk = { name: 'Walk', unit: 'min', rule: 'at_least', period: 'day', amount: 30 } as const;
+	const run = { name: 'Run', unit: '', rule: 'reach', period: null, steps: ['Run 2K'] } as const;
+	const rest = { dueDay: null, missingIsZero: false };
+	addTrackers(username, [
+		{ ...walk, ...rest },
+		{ ...run, ...rest, steps: [...run.steps] }
+	]);
+	addEntries(username, 'Walk', [[day, 20]]);
+	await logIn(page, username);
+	await page.goto(`/?day=${day}`);
+	await expect(page.getByRole('button', { name: 'Walk 20 of 30 min' })).toBeVisible();
+	const pencil = page.getByRole('link', { name: 'Edit Walk' });
+	expect((await pencil.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+	await pencil.click();
+	await page.getByLabel('Amount', { exact: true }).fill('20');
+	await page.getByLabel('Use this amount for earlier days too').check();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.waitForURL('/trackers');
+	await page.goto(`/?day=${day}`);
+	await expect(page.getByRole('button', { name: 'Walk Done' })).toBeVisible();
+
+	await page.getByRole('link', { name: 'Edit Walk' }).click();
+	await expect(page.getByRole('button', { name: 'Delete Walk' })).toBeHidden();
+	await page.getByText('Delete for good').click();
+	await expect(
+		page.getByText('This deletes Walk with 1 logged day. It can’t be undone.')
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Delete Walk' }).click();
+	await page.waitForURL('/trackers');
+	await expect(page.getByRole('link', { name: 'Walk' })).toHaveCount(0);
+	await page.getByRole('link', { name: 'Run' }).click();
+	await expect(page.getByLabel('Use this amount for earlier days too')).toHaveCount(0);
+	await page.getByText('Delete for good').click();
+	await expect(page.getByText('This deletes Run. It can’t be undone.')).toBeVisible();
 });
 
 test('a goal’s name, due day and steps can be changed', async ({ page }) => {
@@ -106,13 +146,13 @@ test('a budget can start counting missing days as zero', async ({ page }) => {
 	await add(page, 'Budget', { Name: 'Coffees', 'Stay under': '2' });
 	await page.getByRole('link', { name: 'Coffees' }).click();
 	await expect(page.getByRole('heading', { name: 'Coffees' })).toBeVisible();
-	await expect(page.getByRole('checkbox')).not.toBeChecked();
-	await page.getByRole('checkbox').check();
+	await expect(page.getByRole('checkbox', { name: 'Count days without' })).not.toBeChecked();
+	await page.getByRole('checkbox', { name: 'Count days without' }).check();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await page.waitForURL('/trackers');
 	await page.getByRole('link', { name: 'Coffees' }).click();
 	await expect(page.getByRole('heading', { name: 'Coffees' })).toBeVisible();
-	await expect(page.getByRole('checkbox')).toBeChecked();
+	await expect(page.getByRole('checkbox', { name: 'Count days without' })).toBeChecked();
 });
 
 test('another person’s tracker looks the same as a missing one', async ({ page, browser }) => {

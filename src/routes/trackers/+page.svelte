@@ -31,7 +31,10 @@
 	<ul>
 		{#each trackers as tracker (tracker.id)}
 			<li>
-				<a href={resolve('/trackers/[id]', { id: String(tracker.id) })}>{tracker.name}</a>
+				<a href={resolve('/trackers/[id]', { id: String(tracker.id) })}>
+					<span>{tracker.name}</span>
+					<span class="edit" aria-hidden="true">Edit</span>
+				</a>
 				<small>{describe(tracker, data.today)}</small>
 			</li>
 		{/each}
@@ -184,10 +187,20 @@
 	}
 
 	li a {
-		padding: 6px 0;
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 44px;
 		color: inherit;
 		font-weight: 600;
 		overflow-wrap: anywhere;
+		text-decoration: none;
+	}
+
+	.edit {
+		flex: none;
+		text-decoration: underline;
 	}
 
 	summary {
