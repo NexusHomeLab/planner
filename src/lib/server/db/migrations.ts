@@ -157,7 +157,7 @@ export const migrations = [
 	INSERT INTO label (user_id, kind, name, position, hidden)
 		SELECT DISTINCT user_id, 'tag', tag, 1000, 1 FROM mood_tag WHERE true
 		ON CONFLICT DO NOTHING;
-	INSERT INTO mood_label SELECT mood_tag.user_id, day, label.id FROM mood_tag
+	INSERT INTO mood_label SELECT DISTINCT mood_tag.user_id, day, label.id FROM mood_tag
 		JOIN label ON label.user_id = mood_tag.user_id AND kind = 'tag' AND name = tag;
 	DROP TABLE mood_tag;
 	DROP TABLE tag;

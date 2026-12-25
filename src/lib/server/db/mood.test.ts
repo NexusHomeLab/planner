@@ -135,7 +135,8 @@ test('moods from 1 to 5 are dropped, and everything else stays', () => {
 	old.exec(migrations[2]);
 	old.exec(`
 		INSERT INTO mood VALUES (1, '${tuesday}', 9, '');
-		INSERT INTO mood_tag VALUES (1, '${tuesday}', 'Garden'), (1, '${tuesday}', 'Off the list');
+		INSERT INTO mood_tag VALUES (1, '${tuesday}', 'Garden'), (1, '${tuesday}', 'garden'),
+			(1, '${tuesday}', 'Off the list');
 	`);
 	old.exec(migrations[3]);
 	expect(listMoods(old, robin, tuesday, tuesday).get(tuesday)).toEqual({
