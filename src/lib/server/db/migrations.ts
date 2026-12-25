@@ -161,5 +161,8 @@ export const migrations = [
 		JOIN label ON label.user_id = mood_tag.user_id AND kind = 'tag' AND name = tag;
 	DROP TABLE mood_tag;
 	DROP TABLE tag;
+	`,
+	/* 5: events are gone. */ `
+	DROP TABLE event;
 	`
 ];

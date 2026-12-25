@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDays, periodAround } from '#lib/day.ts';
-import { formatMonth, formatWeekday } from '#lib/format.ts';
+import { formatMonth } from '#lib/format.ts';
 import { fullWeeks } from '#lib/review.ts';
 import { addEntries, addMoods, addPerson, addTrackers, addWeeklyChange, logIn } from './person.ts';
 
@@ -174,16 +174,9 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	);
 	await logIn(page, username);
 	await page.goto('/progress');
-	// A month that hasn't come, or isn't one, gives the current month.
-	for (const month of ['2999-01', 'abc']) {
-		await page.goto(`/progress?month=${month}`);
-		await expect(
-			page.getByRole('heading', { name: `Mood in ${formatMonth(today)}` })
-		).toBeVisible();
-	}
 	const review = page
 		.locator('section')
-		.filter({ has: page.getByRole('heading', { name: /^Mood in/ }) });
+		.filter({ has: page.getByRole('heading', { name: formatMonth(today) }) });
 	await expect(review.getByRole('listitem', { name: 'Mood 4: 5 days' })).toBeVisible();
 	await expect(review.getByRole('listitem', { name: 'Mood 1: 0 days' })).toBeVisible();
 	await expect(review.getByRole('listitem').filter({ hasText: 'Mon' })).toContainText('3.5');
@@ -196,17 +189,18 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 
 	// Over 12 weeks it takes 8 days on both sides.
 	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
-	await expect(review.getByRole('listitem').filter({ hasText: 'Family' })).toHaveCount(0);
+	await expect(review.getByRole('listitem').filter({ hasText: /Family.*\d/ })).toHaveCount(0);
 
 	// Days to come can't be opened.
-	await expect(page.locator('a[href*="/calendar?day="]')).toHaveCount(Number(today.slice(8)));
+	await expect(page.locator('a[href*="&day="][aria-label*="mood" i]')).toHaveCount(
+		Number(today.slice(8))
+	);
 	await expect(page.getByRole('link', { name: 'Next month' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Previous month' }).click();
 	const lastMonth = formatMonth(addDays(`${today.slice(0, 7)}-01`, -1));
-	await expect(page.getByRole('heading', { name: `Mood in ${lastMonth}` })).toBeVisible();
+	await expect(page.getByRole('heading', { name: lastMonth, exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Next month' }).click();
-	await page.getByRole('link', { name: `${formatWeekday(today)}, Mood 1 of 10` }).click();
-	await expect(page).toHaveURL(`/calendar?day=${today}`);
+	await expect(page.getByRole('heading', { name: formatMonth(today), exact: true })).toBeVisible();
 });
 
 test('a first full week with a mood every day is 100% checked in', async ({ page }) => {

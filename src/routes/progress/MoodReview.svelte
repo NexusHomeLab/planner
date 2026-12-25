@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { addDays, periodAround } from '#lib/day.ts';
-	import { formatMonth } from '#lib/format.ts';
+	import { formatMonth, formatWeekday } from '#lib/format.ts';
+	import { moods } from '#lib/mood.ts';
+	import MoodIcon from '#lib/MoodIcon.svelte';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
-	const monthEnds = $derived(periodAround(data.month, 'month'));
-	const link = (day: string) =>
-		resolve(`/progress?weeks=${data.count}&per=${data.per}&month=${day.slice(0, 7)}`);
+	const monthEnds = $derived(periodAround(data.day, 'month'));
+	const query = $derived(`weeks=${data.count}&per=${data.per}`);
+	const link = (day: string) => resolve(`/progress?${query}&day=${day}#month`);
 
 	const logged = $derived(data.moodCounts.reduce((sum, count) => sum + count, 0));
 	const most = $derived(Math.max(...data.moodCounts));
@@ -28,10 +30,10 @@
 	};
 </script>
 
-<section class="card">
+<section class="card" id="month">
 	<div>
 		<div class="top">
-			<h2>Mood in {formatMonth(data.month)}</h2>
+			<h2>{formatMonth(data.day)}</h2>
 			<a
 				href={link(addDays(monthEnds[0], -1))}
 				class="arrow"
@@ -51,7 +53,41 @@
 				</a>
 			{/if}
 		</div>
-		<MoodMonth day={data.month} today={data.today} moods={data.monthMoods} links />
+		<MoodMonth
+			day={data.day}
+			today={data.today}
+			moods={data.monthMoods}
+			habits={data.monthHabits}
+			{query}
+		/>
+		<small>The colour is the day’s mood. A dot is a habit, filled when it was done.</small>
+
+		<div class="day">
+			<h3>{formatWeekday(data.day)}</h3>
+			{#if data.dayMood}
+				<p class="mood">
+					<MoodIcon value={data.dayMood.value} />
+					{[moods[data.dayMood.value - 1], ...data.dayMood.feelings, ...data.dayMood.tags].join(
+						', '
+					)}
+				</p>
+				{#if data.dayMood.note}<p>{data.dayMood.note}</p>{/if}
+			{:else}
+				<p>No mood logged</p>
+			{/if}
+			<ul>
+				{#each data.dayHabits as { id, name, done } (id)}
+					<li class="habit"><i class={{ done }}></i>{name}, {done ? 'done' : 'not done'}</li>
+				{/each}
+				{#each data.dayAmounts as { id, name, amount } (id)}
+					<li><b>{amount}</b> {name}</li>
+				{/each}
+				{#each data.daySteps as { id, name } (id)}
+					<li>Finished: {name}</li>
+				{/each}
+			</ul>
+			<a href={resolve(`/?day=${data.day}`)}>Change what’s logged</a>
+		</div>
 	</div>
 
 	<div>
@@ -157,6 +193,54 @@
 
 	li b {
 		text-align: right;
+	}
+
+	.day {
+		margin-top: 16px;
+		padding: 16px;
+		border-radius: 18px;
+		background: var(--soft);
+		overflow-wrap: anywhere;
+	}
+
+	.day li {
+		padding: 3px 0;
+	}
+
+	.day a {
+		display: inline-block;
+		padding: 10px 0;
+		color: inherit;
+		font-weight: 600;
+	}
+
+	.mood {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+	}
+
+	.mood > :global(svg) {
+		flex: none;
+		width: 40px;
+	}
+
+	.habit {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+	}
+
+	.habit i {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		border: 1.5px solid var(--ink);
+		border-radius: 50%;
+	}
+
+	.habit .done {
+		background: var(--ink);
 	}
 
 	.difference {

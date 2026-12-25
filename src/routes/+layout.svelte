@@ -12,7 +12,6 @@
 
 	const pages = [
 		{ path: '/', title: 'Today' },
-		{ path: '/calendar', title: 'Calendar' },
 		{ path: '/progress', title: 'Progress' },
 		{ path: '/trackers', title: 'Trackers' }
 	] as const;

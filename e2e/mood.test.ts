@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { addDays } from '#lib/day.ts';
 import { addPerson, logIn } from './person.ts';
+
+const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
 
 test('a mood can be saved, changed and removed', async ({ page }) => {
 	await logIn(page, addPerson());
@@ -37,13 +40,13 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 test('yesterday has its own mood', async ({ page }) => {
 	await logIn(page, addPerson());
 	await page.locator('.moods').getByText('10', { exact: true }).click();
-	await page.getByRole('link', { name: 'Open yesterday' }).click();
+	await page.goto(`/?day=${yesterday}`);
 	await expect(page.getByRole('heading', { name: 'How was this day?' })).toBeVisible();
 	await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
 	await page.locator('.moods').getByText('1', { exact: true }).click();
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByRole('status')).toContainText('Mood saved.');
-	await page.getByRole('link', { name: 'Back to today' }).click();
+	await page.getByRole('link', { name: 'Today', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
 	await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
 });
@@ -93,7 +96,7 @@ test('a feeling can be renamed, removed and brought back', async ({ page }) => {
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Past days already use “Down”.')).toBeVisible();
 
-	await page.goto('/calendar');
+	await page.goto('/progress');
 	await expect(page.getByText('Mood 5 of 10, Down')).toBeVisible();
 });
 
@@ -113,7 +116,7 @@ test.describe('without JavaScript', () => {
 
 	test('saving tags stays on the same day', async ({ page }) => {
 		await logIn(page, addPerson());
-		await page.getByRole('link', { name: 'Open yesterday' }).click();
+		await page.goto(`/?day=${yesterday}`);
 		await page.getByText('Edit tags').click();
 		await page.locator('details[open]').getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('status')).toContainText('Tags saved.');

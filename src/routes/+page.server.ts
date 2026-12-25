@@ -12,7 +12,6 @@ import {
 	undoEntry,
 	type EntryChange
 } from '#lib/server/db/entry.ts';
-import { listEvents } from '#lib/server/db/event.ts';
 import { db } from '#lib/server/db/index.ts';
 import { changeLabels, listLabels, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
@@ -80,7 +79,6 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				};
 			}),
 		weeklyChange: getWeeklyChange(db(), userId, periodAround(day, 'week')[0]),
-		events: listEvents(db(), userId, day, day),
 		mood: moods.get(day) ?? null,
 		choices: choicesFor(labels.feeling, labels.tag, moods.get(day)),
 		labels,

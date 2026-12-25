@@ -27,15 +27,15 @@ const runBackup = (...args: string[]) =>
 		encoding: 'utf8'
 	});
 
-// Every transaction adds two events, so an odd number would mean half of one was copied.
+// Every transaction adds two changes, so an odd number would mean half of one was copied.
 const writer = `
 	const { DatabaseSync } = require('node:sqlite');
 	const db = new DatabaseSync(process.argv[1], { timeout: 5000 });
-	const add = db.prepare("INSERT INTO event (user_id, day, title) VALUES (1, '2026-07-06', ?)");
+	const add = db.prepare("INSERT INTO weekly_change VALUES (1, date('2000-01-03', ? || ' days'), ?)");
 	for (let i = 0; ; i++) {
 		db.exec('BEGIN IMMEDIATE');
-		add.run('x'.repeat(500));
-		add.run('y'.repeat(500));
+		add.run(2 * i, 'x'.repeat(500));
+		add.run(2 * i + 1, 'y'.repeat(500));
 		db.exec('COMMIT');
 		if (i === 200) console.log('writing');
 	}
@@ -55,7 +55,7 @@ test('a copy made during writes opens, is intact and has no half-written changes
 	}
 
 	const count = (db: DatabaseSync) =>
-		db.prepare('SELECT count(*) AS n FROM event').get()!.n as number;
+		db.prepare('SELECT count(*) AS n FROM weekly_change').get()!.n as number;
 	const original = openDatabase(file);
 	const copied = openDatabase(copy);
 	expect(copied.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }]);

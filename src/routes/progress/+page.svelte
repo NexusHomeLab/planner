@@ -64,6 +64,8 @@
 		{/each}
 	</div>
 
+	<MoodReview {data} />
+
 	{#if data.habits.length}
 		<section class="card">
 			<div class="head">
@@ -105,8 +107,6 @@
 	{/if}
 
 	{#if data.budgets.length}<BudgetAverages {data} />{/if}
-
-	<MoodReview {data} />
 
 	{#if data.goals.length}
 		<section class="card">
