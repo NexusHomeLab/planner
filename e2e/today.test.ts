@@ -138,3 +138,39 @@ test('a budget is added to with a quick amount or another one', async ({ page })
 	);
 	expect(overflow).toBe(0);
 });
+
+test('a goal goes up by amounts or by finishing steps', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{ ...common, name: 'Read 5 books', unit: 'books', rule: 'reach', period: null, amount: 5 },
+		{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['Run 2K', 'Run 4K'] }
+	]);
+	await logIn(page, username);
+	await page.getByRole('button', { name: 'Add one to Read 5 books' }).click();
+	await expect(page.getByText('1 of 5 books')).toBeVisible();
+	await expect(page.getByText('20%', { exact: true })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Finish “Run 2K”' }).click();
+	await expect(page.getByText('1 of 2 steps')).toBeVisible();
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('0 of 2 steps')).toBeVisible();
+	await page.getByRole('button', { name: 'Finish “Run 2K”' }).click();
+	await page.getByRole('button', { name: 'Finish “Run 4K”' }).click();
+	await expect(page.getByText('2 of 2 steps')).toBeVisible();
+	await page.getByRole('button', { name: 'Not finished: Run 4K' }).click();
+	await expect(page.getByRole('button', { name: 'Finish “Run 4K”' })).toBeVisible();
+});
+
+test('a total from yesterday can be corrected or removed', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [{ ...water, amount: 8 }]);
+	await logIn(page, username);
+	await page.getByRole('link', { name: 'Open yesterday' }).click();
+	await page.getByText('Correct a total').click();
+	await page.getByLabel('Total for the day').fill('6');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('button', { name: 'Drink water 6 of 8' })).toBeVisible();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('button', { name: 'Drink water 0 of 8' })).toBeVisible();
+	await expect(page.getByLabel('Tracker', { exact: true })).toContainText('nothing logged');
+});

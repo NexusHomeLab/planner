@@ -1,9 +1,15 @@
 import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { periodAround } from '#lib/day.ts';
-import { budgetProgress, daysDone, isActive, isDone } from '#lib/progress.ts';
+import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import { targetOn } from '#lib/tracker.ts';
-import { changeEntry, listEntries, undoEntry, type EntryChange } from '#lib/server/db/entry.ts';
+import {
+	changeEntry,
+	changeStep,
+	listEntries,
+	undoEntry,
+	type EntryChange
+} from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
@@ -41,7 +47,33 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				const { id, name, unit, period } = tracker;
 				const { used, limit, pace } = budgetProgress(tracker, days, day);
 				return { id, name, unit, period, value: used, target: limit, pace };
-			})
+			}),
+		goals: active
+			.filter(({ tracker }) => tracker.rule === 'reach')
+			.map(({ tracker, days }) => {
+				const { id, name, unit, steps } = tracker;
+				const { reached, target, pace, daysLeft, nextStep } = goalProgress(tracker, days, day);
+				return {
+					id,
+					name,
+					unit,
+					value: reached,
+					target,
+					pace,
+					daysLeft,
+					steps: steps.length
+						? { next: nextStep, finishedThatDay: steps.filter((step) => step.finishedDay === day) }
+						: undefined
+				};
+			}),
+		// Goals with steps have no amounts.
+		totals: active
+			.filter(({ tracker }) => tracker.steps.length === 0)
+			.map(({ tracker, days }) => ({
+				id: tracker.id,
+				name: tracker.name,
+				logged: days.has(day) ? formatAmount(days.get(day)!, tracker.unit) : null
+			}))
 	};
 };
 
@@ -73,11 +105,25 @@ async function change({ locals, request, url }: RequestEvent, adding: boolean) {
 	return { message: `${name}: ${done ? 'done' : formatAmount(undo.after, unit)}`, undo };
 }
 
+/** Marks a step as finished on the day the page shows, or takes that back. */
+async function step({ locals, request, url }: RequestEvent, finish: boolean) {
+	const { id: userId, today } = signedIn(locals);
+	const day = chosenDay(url, today);
+	const stepId = Number(text(await request.formData(), 'step'));
+	const changed = changeStep(db(), userId, stepId, finish ? null : day, finish ? day : null);
+	if (!changed) return fail(409, { message: 'That step has changed since. Nothing was saved.' });
+	return finish
+		? { message: 'Step finished.', undoStep: { stepId, day } }
+		: { message: 'Step marked as not finished.' };
+}
+
 export const actions: Actions = {
 	/** Adds to the day's total. */
 	add: (event) => change(event, true),
 	/** Replaces the day's total. Without an amount it removes the entry. */
 	set: (event) => change(event, false),
+	finishStep: (event) => step(event, true),
+	reopenStep: (event) => step(event, false),
 	undo: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
 		const form = await request.formData();

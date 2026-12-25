@@ -11,7 +11,7 @@
 	let { value, pace = null, over = false, label }: Props = $props();
 </script>
 
-<div class="bar" class:over role="img" aria-label={label}>
+<div class={['bar', { over }]} role="img" aria-label={label}>
 	<i style:width="{Math.min(value, 1) * 100}%"></i>
 	{#if pace !== null}<u style:left="{pace * 100}%"></u>{/if}
 </div>

@@ -22,6 +22,7 @@
 	);
 
 	type Budget = PageProps['data']['budgets'][number];
+	type Goal = PageProps['data']['goals'][number];
 
 	function left({ value, target, unit }: Budget): string {
 		// Rounding avoids the tiny errors of subtracting decimals.
@@ -32,6 +33,16 @@
 	function spent({ value, target, unit, period }: Budget): string {
 		const when = isToday ? (period === 'day' ? 'today' : `this ${period}`) : `that ${period}`;
 		return `${formatAmount(value, unit)} of ${formatAmount(target, unit)} ${when}`;
+	}
+
+	function reached({ value, target, unit, steps, daysLeft }: Goal): string {
+		const amounts = steps
+			? `${value} of ${target} ${target === 1 ? 'step' : 'steps'}`
+			: `${formatAmount(value, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
+		if (daysLeft === null) return amounts;
+		const days = `${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'day' : 'days'}`;
+		if (daysLeft === 0) return `${amounts}, due ${isToday ? 'today' : 'that day'}`;
+		return `${amounts}, ${daysLeft > 0 ? `${days} left` : `due ${days} ago`}`;
 	}
 </script>
 
@@ -81,25 +92,67 @@
 		</section>
 	{/if}
 
-	{#if data.budgets.length}
-		<section class="card">
-			<div class="head">
-				<h2>Budgets</h2>
-				<small>The mark is an even pace</small>
-			</div>
-			{#each data.budgets as budget (budget.id)}
-				<TotalRow
-					row={budget}
-					day={data.day}
-					headline={left(budget)}
-					detail={spent(budget)}
-					over={budget.value > budget.target}
-				/>
-			{/each}
-		</section>
+	{#if data.budgets.length || data.goals.length}
+		<div class="pair">
+			{#if data.budgets.length}
+				<section class="card">
+					<div class="head">
+						<h2>Budgets</h2>
+						<small>The mark is an even pace</small>
+					</div>
+					{#each data.budgets as budget (budget.id)}
+						<TotalRow
+							row={budget}
+							day={data.day}
+							headline={left(budget)}
+							detail={spent(budget)}
+							over={budget.value > budget.target}
+						/>
+					{/each}
+				</section>
+			{/if}
+			{#if data.goals.length}
+				<section class="card">
+					<div class="head">
+						<h2>Goals</h2>
+						<small>The mark is an even pace</small>
+					</div>
+					{#each data.goals as goal (goal.id)}
+						<TotalRow
+							row={goal}
+							day={data.day}
+							headline="{Math.min(100, Math.floor((goal.value / goal.target) * 100))}%"
+							detail={reached(goal)}
+						/>
+					{/each}
+				</section>
+			{/if}
+		</div>
 	{/if}
 
-	{#if !data.habits.length && !data.budgets.length}
+	{#if data.totals.length}
+		<details class="card">
+			<summary>Correct a total</summary>
+			<form method="POST" action="?/set&day={data.day}" class="fields" {@attach enhance()}>
+				<div class="wide">
+					<label for="tracker">Tracker</label>
+					<select id="tracker" name="tracker">
+						{#each data.totals as { id, name, logged } (id)}
+							<option value={id}>{name} ({logged ?? 'nothing logged'})</option>
+						{/each}
+					</select>
+				</div>
+				<div>
+					<label for="amount">Total for the day</label>
+					<input id="amount" name="amount" type="number" inputmode="decimal" min="0" step="any" />
+				</div>
+				<button class="button">Save</button>
+				<small class="wide">Leave it empty to remove what was logged.</small>
+			</form>
+		</details>
+	{/if}
+
+	{#if !data.habits.length && !data.budgets.length && !data.goals.length}
 		<p class="card">
 			Nothing to log {isToday ? 'yet' : 'on this day'}.
 			<a href={resolve('/trackers')}>Set up your trackers</a>
@@ -113,6 +166,11 @@
 			<input type="hidden" name="tracker" value={form.undo.trackerId} />
 			<input type="hidden" name="before" value={form.undo.before ?? ''} />
 			<input type="hidden" name="after" value={form.undo.after ?? ''} />
+			<button class="quiet">Undo</button>
+		</form>
+	{:else if form && 'undoStep' in form && form.undoStep}
+		<form method="POST" action="?/reopenStep&day={form.undoStep.day}" {@attach enhance()}>
+			<input type="hidden" name="step" value={form.undoStep.stepId} />
 			<button class="quiet">Undo</button>
 		</form>
 	{/if}
@@ -158,11 +216,24 @@
 		overflow-wrap: anywhere;
 	}
 
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+		gap: 20px;
+	}
+
 	section > h2 {
 		margin-bottom: 12px;
 	}
 
 	h3 {
 		font-size: 19px;
+	}
+
+	summary {
+		min-height: 44px;
+		align-content: center;
+		font-weight: 600;
+		cursor: pointer;
 	}
 </style>
