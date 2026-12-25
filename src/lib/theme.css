@@ -24,6 +24,27 @@
 	--sky-top: light-dark(#cdbfe9, #4b3c7e);
 	--sky-middle: light-dark(#f8c3c3, #6f467f);
 	--sky-bottom: light-dark(#ffddb0, #8f5488);
+
+	/* The weather and the stained glass for moods, the same day and night. */
+	--cloud-dark: #54648f;
+	--cloud-grey: #7f92b8;
+	--cloud: #c3d3e8;
+	--cloud-light: #eef3fa;
+	--rain: #2f62d9;
+	--sun: #fbb73a;
+	--rainbow-1: #e8604c;
+	--rainbow-3: #3f8fd8;
+	--glass-1: #3d50cf;
+	--glass-2: #17899c;
+	--glass-3: #8455c6;
+	--glass-4: #f4b92f;
+	--glass-5: #d9452d;
+	--glass-empty: #edf4fa;
+	--glass-later: #4a527e;
+	--glass-outside: #39406a;
+	--glass-lead: #2b3157;
+	--glass-frame: #d9cdb8;
+	--glass-shine: #ffffff59;
 }
 
 * {
@@ -173,6 +194,13 @@ small {
 	background: var(--card);
 	font-weight: 600;
 	white-space: nowrap;
+}
+
+summary {
+	min-height: 44px;
+	align-content: center;
+	font-weight: 600;
+	cursor: pointer;
 }
 
 .quiet {
