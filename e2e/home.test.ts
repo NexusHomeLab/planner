@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test';
+
+test('the page loads without outside requests or sideways scrolling', async ({ page, baseURL }) => {
+	const outside: string[] = [];
+	page.on('request', (request) => {
+		const url = request.url();
+		if (!url.startsWith(baseURL!) && !url.startsWith('data:')) outside.push(url);
+	});
+
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'Planner' })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+
+	expect(outside).toEqual([]);
+	expect(await page.evaluate(() => document.fonts.check('16px Caprasimo'))).toBe(true);
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBe(0);
+});
