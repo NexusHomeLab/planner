@@ -11,3 +11,34 @@ export function localDay(instant: Date, timeZone: string): string {
 	const get = (type: string) => parts.find((part) => part.type === type)?.value;
 	return `${get('year')}-${get('month')}-${get('day')}`;
 }
+
+const msPerDay = 24 * 60 * 60 * 1000;
+
+/** The day `count` days after `day`, or before it if `count` is negative. */
+export function addDays(day: string, count: number): string {
+	return new Date(Date.parse(day) + count * msPerDay).toISOString().slice(0, 10);
+}
+
+/** How many days `to` is after `from`. */
+export function daysBetween(from: string, to: string): number {
+	return (Date.parse(to) - Date.parse(from)) / msPerDay;
+}
+
+/** The first and last day of the day, week or month that `day` is in. Weeks start on Monday. */
+export function periodAround(day: string, period: 'day' | 'week' | 'month'): [string, string] {
+	if (period === 'day') return [day, day];
+	const date = new Date(day);
+	if (period === 'week') {
+		const monday = addDays(day, -((date.getUTCDay() + 6) % 7));
+		return [monday, addDays(monday, 6)];
+	}
+	const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
+	return [`${day.slice(0, 7)}-01`, last.toISOString().slice(0, 10)];
+}
+
+/** `value` if it's a real date written as YYYY-MM-DD. */
+export function parseDay(value: string): string | undefined {
+	const date = new Date(`${value}T00:00:00Z`);
+	if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return undefined;
+	return value;
+}
