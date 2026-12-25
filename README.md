@@ -20,6 +20,17 @@ npm run dev
 `npm run verify` runs everything CI does. The database is `data/planner.db`, or the file that the
 environment variable `DATABASE_PATH` names.
 
+## People
+
+There is no sign-up page. These commands ask for the password:
+
+```bash
+node src/commands/user.ts add robin Europe/Paris
+node src/commands/user.ts password robin
+```
+
+A new password logs that person out everywhere.
+
 ## Backups
 
 This saves a copy of the database, and is safe while the app is running:
