@@ -12,7 +12,7 @@
 	<form method="POST" class="card">
 		<h1>Our days</h1>
 		{#if form?.message}
-			<p role="alert">{form.message}</p>
+			<p class="notice" role="alert">{form.message}</p>
 		{/if}
 		<div>
 			<label for="username">Username</label>
@@ -58,12 +58,5 @@
 
 	h1 {
 		font-size: 32px;
-	}
-
-	p {
-		margin: 0;
-		padding: 12px 16px;
-		border-radius: 14px;
-		background: var(--quote);
 	}
 </style>
