@@ -52,11 +52,15 @@ export function changeEntry(
 	});
 }
 
-/** Puts the old total back, unless it has been changed again since. Returns whether it did. */
+/**
+ * Puts the old total back, unless it has been changed again since or the tracker is no longer in use
+ * on that day. Returns whether it did.
+ */
 export function undoEntry(db: DatabaseSync, userId: number, change: EntryChange): boolean {
 	return transaction(db, () => {
 		const { trackerId, day, before, after } = change;
-		if (!getTracker(db, userId, trackerId)) return false;
+		const tracker = getTracker(db, userId, trackerId);
+		if (!tracker || !isActive(tracker, day)) return false;
 		if (read(db, trackerId, day) !== after) return false;
 		write(db, trackerId, day, before);
 		return true;
@@ -97,6 +101,7 @@ function write(db: DatabaseSync, trackerId: number, day: string, amount: number 
 	if (amount === null) {
 		db.prepare('DELETE FROM entry WHERE tracker_id = ? AND day = ?').run(trackerId, day);
 	} else {
+		if (!Number.isFinite(amount) || amount < 0) throw new Error(`${amount} can't be a total.`);
 		db.prepare(
 			`INSERT INTO entry (tracker_id, day, amount) VALUES (?, ?, ?)
 			ON CONFLICT DO UPDATE SET amount = excluded.amount`

@@ -93,3 +93,16 @@ test('another person can’t see, change or undo anything', () => {
 	expect(entries().get(water)?.get(monday)).toBe(3);
 	expect(getTracker(db, robin, run)!.steps[0].finishedDay).toBeNull();
 });
+
+test('undo can’t change a tracker after it’s archived', () => {
+	const change = changeEntry(db, robin, water, tuesday, () => 3)!;
+	archiveTracker(db, robin, water, tuesday);
+	expect(undoEntry(db, robin, change)).toBe(false);
+	expect(entries().get(water)?.get(tuesday)).toBe(3);
+});
+
+test.each([NaN, Infinity, -1])('%d can’t be a total', (amount) => {
+	changeEntry(db, robin, water, monday, () => 2);
+	expect(() => changeEntry(db, robin, water, monday, () => amount)).toThrow("can't be a total");
+	expect(entries().get(water)?.get(monday)).toBe(2);
+});
