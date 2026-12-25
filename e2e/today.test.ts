@@ -94,6 +94,7 @@ test('logging yesterday doesn’t change today', async ({ page }) => {
 	addTrackers(username, [{ ...water, amount: 1 }]);
 	await logIn(page, username);
 	await page.getByRole('link', { name: 'Open yesterday' }).click();
+	await expect(page.getByRole('link', { name: 'Back to today' })).toBeVisible();
 	await page.getByRole('button', { name: 'Drink water 0 of 1' }).click();
 	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
 	await page.getByRole('link', { name: 'Back to today' }).click();
@@ -166,11 +167,14 @@ test('a total from yesterday can be corrected or removed', async ({ page }) => {
 	addTrackers(username, [{ ...water, amount: 8 }]);
 	await logIn(page, username);
 	await page.getByRole('link', { name: 'Open yesterday' }).click();
-	await page.getByText('Correct a total').click();
+	await expect(page.getByRole('link', { name: 'Back to today' })).toBeVisible();
+	const correct = page.getByText('Correct a total');
+	expect((await correct.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await correct.click();
 	await page.getByLabel('Total for the day').fill('6');
-	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Drink water 6 of 8' })).toBeVisible();
-	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Drink water 0 of 8' })).toBeVisible();
 	await expect(page.getByLabel('Tracker', { exact: true })).toContainText('nothing logged');
 });

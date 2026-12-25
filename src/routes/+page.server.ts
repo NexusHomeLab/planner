@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
+import type { Mood } from '#lib/mood.ts';
 import { targetOn } from '#lib/tracker.ts';
 import {
 	changeEntry,
@@ -11,7 +12,9 @@ import {
 	type EntryChange
 } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
+import { listMoods, listTags, removeMood, setMood, setTags } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
+import { parseMood, parseTags } from '#lib/server/mood-form.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay } from '#lib/server/chosen-day.ts';
 import { FormError, parseAmount, parseTotal, text } from '#lib/server/tracker-form.ts';
@@ -25,6 +28,9 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		.filter((tracker) => isActive(tracker, day))
 		.map((tracker) => ({ tracker, days: entries.get(tracker.id) ?? new Map<string, number>() }));
 
+	const [monthStart, monthEnd] = periodAround(day, 'month');
+	const moods = listMoods(db(), userId, monthStart, monthEnd);
+	const ownTags = listTags(db(), userId);
 	return {
 		day,
 		today,
@@ -66,6 +72,11 @@ export const load: PageServerLoad = ({ locals, url }) => {
 						: undefined
 				};
 			}),
+		mood: moods.get(day) ?? null,
+		tags: tagsFor(ownTags, moods.get(day)),
+		ownTags,
+		monthEnd,
+		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value])),
 		// Goals with steps have no amounts.
 		totals: active
 			.filter(({ tracker }) => tracker.steps.length === 0)
@@ -77,6 +88,17 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	};
 };
 
+/** The tags to choose from, and any the day already has. */
+const tagsFor = (own: string[], mood: Mood | undefined) => [
+	...new Set([...own, ...(mood?.tags ?? [])])
+];
+
+/** Shows what's wrong with a form. Other errors aren't the person's to fix. */
+function explain(error: unknown) {
+	if (error instanceof FormError) return fail(400, { message: error.message });
+	throw error;
+}
+
 /** Changes the day's total, and tells the page what happened and how to undo it. */
 async function change({ locals, request, url }: RequestEvent, adding: boolean) {
 	const { id: userId, today } = signedIn(locals);
@@ -87,8 +109,7 @@ async function change({ locals, request, url }: RequestEvent, adding: boolean) {
 	try {
 		amount = typed === '' && !adding ? null : parseAmount(typed);
 	} catch (error) {
-		if (error instanceof FormError) return fail(400, { message: error.message });
-		throw error;
+		return explain(error);
 	}
 	const trackerId = Number(text(form, 'tracker'));
 	const undo = changeEntry(db(), userId, trackerId, day, (before) =>
@@ -137,8 +158,33 @@ export const actions: Actions = {
 			const undone = undoEntry(db(), userId, change);
 			return { message: undone ? 'Undone.' : 'It has changed since, so it wasn’t undone.' };
 		} catch (error) {
-			if (error instanceof FormError) return fail(400, { message: error.message });
-			throw error;
+			return explain(error);
+		}
+	},
+	setMood: async ({ locals, request, url }) => {
+		const { id: userId, today } = signedIn(locals);
+		const day = chosenDay(url, today);
+		const form = await request.formData();
+		try {
+			const old = listMoods(db(), userId, day, day).get(day);
+			setMood(db(), userId, day, parseMood(form, tagsFor(listTags(db(), userId), old)));
+			return { message: 'Mood saved.' };
+		} catch (error) {
+			return explain(error);
+		}
+	},
+	removeMood: ({ locals, url }) => {
+		const { id: userId, today } = signedIn(locals);
+		removeMood(db(), userId, chosenDay(url, today));
+		return { message: 'Mood removed.' };
+	},
+	setTags: async ({ locals, request }) => {
+		const { id: userId } = signedIn(locals);
+		try {
+			setTags(db(), userId, parseTags(await request.formData()));
+			return { message: 'Tags saved.' };
+		} catch (error) {
+			return explain(error);
 		}
 	}
 };
