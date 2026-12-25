@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import '#lib/theme.css';
+	import { themes } from '#lib/theme.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -29,8 +30,17 @@
 				</a>
 			{/each}
 		</nav>
+		<!-- Not enhanced: the page has to load again to get the other colours. -->
+		<form method="POST" action="/theme" class="themes" role="group" aria-label="Colours">
+			<input type="hidden" name="page" value={page.url.pathname + page.url.search} />
+			{#each themes as theme (theme)}
+				<button name="theme" value={theme} aria-pressed={data.theme === theme}>
+					{theme[0].toUpperCase() + theme.slice(1)}
+				</button>
+			{/each}
+		</form>
 		<form method="POST" action="/logout">
-			<button class="quiet">Log out {data.username}</button>
+			<button class="quiet">Log out <span>{data.username}</span></button>
 		</form>
 	</header>
 {/if}
@@ -40,9 +50,10 @@
 <style>
 	header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 16px;
+		gap: 8px 16px;
 		max-width: 1160px;
 		margin: auto;
 		padding: 12px 20px;
@@ -74,6 +85,44 @@
 	nav a[aria-current] {
 		background: var(--ink);
 		color: var(--on-ink);
+	}
+
+	.themes {
+		display: flex;
+		padding: 3px;
+		border-radius: 25px;
+		background: var(--card);
+	}
+
+	.themes button {
+		padding: 0 12px;
+		border-radius: 22px;
+		font-size: 14px;
+		font-weight: 600;
+	}
+
+	.themes [aria-pressed='true'] {
+		background: var(--ink);
+		color: var(--on-ink);
+	}
+
+	@media (max-width: 480px) {
+		header {
+			gap: 8px;
+		}
+
+		.themes button {
+			padding: 0 9px;
+		}
+
+		/* No room to show it, but screen readers still say whose session it is. */
+		.quiet span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
 	}
 
 	@media (max-width: 820px) {
