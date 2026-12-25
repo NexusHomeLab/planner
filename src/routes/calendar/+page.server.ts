@@ -1,13 +1,16 @@
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { daysFrom, parseDay, periodAround } from '#lib/day.ts';
 import { formatAmount } from '#lib/format.ts';
 import { isActive, isDone } from '#lib/progress.ts';
 import { listEntries } from '#lib/server/db/entry.ts';
+import { addEvent, listEvents, removeEvent } from '#lib/server/db/event.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listMoods } from '#lib/server/db/mood.ts';
 import { listTrackers } from '#lib/server/db/tracker.ts';
+import { parseEvent } from '#lib/server/event-form.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import type { PageServerLoad } from './$types';
+import { FormError, text } from '#lib/server/tracker-form.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 /** The day in the address, or today. Unlike on Today, it can be in the future. */
 function calendarDay(url: URL, today: string): string {
@@ -40,6 +43,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		day,
 		today,
 		moods: listMoods(db(), userId, first, last),
+		events: listEvents(db(), userId, first, last),
 		/** For each day so far, whether each habit was done. */
 		habitDots: Object.fromEntries(
 			daysFrom(first, last < today ? last : today).map((day) => [
@@ -56,4 +60,23 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				amount: formatAmount(days.get(day)!, unit)
 			}))
 	};
+};
+
+export const actions: Actions = {
+	addEvent: async ({ locals, request, url }) => {
+		const { id: userId, today } = signedIn(locals);
+		try {
+			addEvent(db(), userId, parseEvent(await request.formData(), calendarDay(url, today)));
+			return { message: 'Event added.' };
+		} catch (error) {
+			if (error instanceof FormError) return fail(400, { message: error.message });
+			throw error;
+		}
+	},
+	removeEvent: async ({ locals, request }) => {
+		const { id: userId } = signedIn(locals);
+		const eventId = Number(text(await request.formData(), 'event'));
+		if (!removeEvent(db(), userId, eventId)) error(404, 'There is no such event.');
+		return { message: 'Event removed.' };
+	}
 };

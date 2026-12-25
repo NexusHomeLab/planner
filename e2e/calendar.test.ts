@@ -44,6 +44,40 @@ test('an entry for last Tuesday changes that week’s total', async ({ page }) =
 	await expect(page.getByText('$25 Eating out')).toBeVisible();
 });
 
+test('a future day takes events but not entries', async ({ page, baseURL }) => {
+	await logIn(page, addPerson());
+	const later = addDays(today, 40);
+	await page.goto(`/calendar?day=${later}`);
+	await expect(page.getByRole('link', { name: 'Change what’s logged' })).toBeHidden();
+	await page.getByLabel('New event').fill('An invented lunch');
+	await page.getByLabel('Time, if it has one').fill('13:00');
+	await page.getByRole('button', { name: 'Add event' }).click();
+	await expect(page.getByText('1:00 PM An invented lunch')).toBeVisible();
+	await expect(page.getByRole('link', { name: `${formatWeekday(later)}, 1 event` })).toBeVisible();
+
+	for (const action of ['add', 'set', 'setMood', 'finishStep']) {
+		const response = await page.request.post(`/?/${action}&day=${later}`, {
+			form: { tracker: 1, amount: 1, mood: 3, step: 1 },
+			headers: { origin: baseURL! }
+		});
+		expect(response.status()).toBe(404);
+	}
+
+	await page.getByRole('button', { name: 'Remove An invented lunch' }).click();
+	await expect(page.getByText('None on this day.')).toBeVisible();
+});
+
+test('today’s events are on Today', async ({ page }) => {
+	await logIn(page, addPerson());
+	await page.getByRole('link', { name: 'Calendar' }).click();
+	await page.getByLabel('New event').fill('An invented walk');
+	await page.getByRole('button', { name: 'Add event' }).click();
+	await expect(page.getByRole('status')).toContainText('Event added.');
+	await page.getByRole('link', { name: 'Today', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
+	await expect(page.getByText('An invented walk')).toBeVisible();
+});
+
 test('a day shows its mood and habits', async ({ page }) => {
 	const username = addPerson();
 	const habit = {
