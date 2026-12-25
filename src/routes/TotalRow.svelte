@@ -50,7 +50,7 @@
 				<form method="POST" action="?/add&day={day}" {@attach enhance()}>
 					<input type="hidden" name="tracker" value={row.id} />
 					<button name="amount" value={amount} class="pill">
-						Add {amounts.length === 1 ? 'one' : formatAmount(amount, row.unit)}
+						Add {amounts.length === 1 && row.unit !== '$' ? 'one' : formatAmount(amount, row.unit)}
 					</button>
 				</form>
 			{/each}

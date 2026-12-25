@@ -66,6 +66,7 @@ test('one tap logs a habit, and undo restores it exactly', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Swim 0 of 3 days' }).click();
+	await expect(status).toContainText('Swim: done');
 	await expect(page.getByRole('button', { name: 'Swim 1 of 3 days', pressed: true })).toBeVisible();
 });
 
@@ -77,7 +78,9 @@ test('bad input and an undo that’s too late change nothing', async ({ page, ba
 	const send = (action: string, form: Record<string, string>) =>
 		page.request.post(`/?/${action}`, { form, headers: { origin: baseURL! } });
 
-	expect((await send('add', { tracker, amount: 'lots' })).status()).toBe(400);
+	for (const amount of ['lots', '', '-1']) {
+		expect((await send('add', { tracker, amount })).status()).toBe(400);
+	}
 	expect((await send('add', { tracker: 'x', amount: '1' })).status()).toBe(404);
 	await send('set', { tracker, amount: '2' });
 	const late = await send('undo', { tracker, before: '', after: '1' });
@@ -113,13 +116,15 @@ test.describe('without JavaScript', () => {
 test('a budget is added to with a quick amount or another one', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [
-		{ ...common, name: 'Eating out', unit: '$', rule: 'under', period: 'month', amount: 40 }
+		{ ...common, name: 'Eating out', unit: '$', rule: 'under', period: 'month', amount: 40 },
+		{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'day', amount: 5 }
 	]);
 	await logIn(page, username);
 	const status = page.getByRole('status');
 
 	await page.getByRole('button', { name: 'Add $2', exact: true }).click();
 	await expect(status).toContainText('Eating out: added $2');
+	await expect(page.getByRole('button', { name: 'Add $1', exact: true })).toBeVisible();
 	await expect(page.getByText('$38 left')).toBeVisible();
 	await page.getByLabel('Other amount for Eating out').fill('40.50');
 	await page.getByLabel('Other amount for Eating out').press('Enter');
