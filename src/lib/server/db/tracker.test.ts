@@ -129,6 +129,22 @@ test('steps can be renamed, added and removed, but a finished one can’t be rem
 	expect(targetOn(tracker, '2026-07-20')).toBe(3);
 });
 
+test('a goal with steps always keeps at least one, and never gets an amount', () => {
+	const id = createTracker(db, robin, run, '2026-07-06');
+	const before = getTracker(db, robin, id)!;
+	const stepNames = new Map(before.steps.map((step) => [step.id, '']));
+	expect(() => updateTracker(db, robin, id, { ...changes, stepNames }, '2026-07-20')).toThrow(
+		'at least one step'
+	);
+	expect(getTracker(db, robin, id)).toEqual(before);
+	expect(() => createTracker(db, robin, { ...run, steps: [] }, '2026-07-06')).toThrow();
+
+	updateTracker(db, robin, id, { ...changes, amount: 5 }, '2026-07-20');
+	expect(getTracker(db, robin, id)?.targets).toEqual([]);
+	updateTracker(db, robin, id, { ...changes, stepNames, newSteps: ['Run 10K'] }, '2026-07-20');
+	expect(getTracker(db, robin, id)?.steps.map((step) => step.name)).toEqual(['Run 10K']);
+});
+
 test('archiving keeps the history, and can be undone', () => {
 	const id = createTracker(db, robin, water, '2026-07-06');
 	db.exec(`INSERT INTO entry (tracker_id, day, amount) VALUES (${id}, '2026-07-07', 8)`);

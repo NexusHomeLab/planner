@@ -2,6 +2,9 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { Tracker } from '#lib/tracker.ts';
 import { transaction } from './transaction.ts';
 
+const needsStep = 'A goal without an amount needs at least one step.';
+
+/** Names and units are stored as they are. Whoever reads the form trims and checks them. */
 export type NewTracker = Pick<
 	Tracker,
 	'name' | 'unit' | 'rule' | 'period' | 'dueDay' | 'missingIsZero'
@@ -26,6 +29,7 @@ export function createTracker(
 	tracker: NewTracker,
 	today: string
 ): number {
+	if ('steps' in tracker && tracker.steps.length === 0) throw new Error(needsStep);
 	return transaction(db, () => {
 		const { lastInsertRowid } = db
 			.prepare(
@@ -58,7 +62,7 @@ export function getTracker(db: DatabaseSync, userId: number, id: number): Tracke
 	return read(db, 'tracker.user_id = ? AND tracker.id = ?', userId, id)[0];
 }
 
-/** Returns false if the person has no such tracker. */
+/** Returns false if the person has no such tracker. Throws if it would remove a goal's last step. */
 export function updateTracker(
 	db: DatabaseSync,
 	userId: number,
@@ -88,6 +92,8 @@ export function updateTracker(
 			}
 		}
 		addSteps(db, id, changes.newSteps);
+		// Without steps or a target there would be nothing to reach. Throwing undoes the changes above.
+		if (getTracker(db, userId, id)!.steps.length === 0) throw new Error(needsStep);
 		return true;
 	});
 }
