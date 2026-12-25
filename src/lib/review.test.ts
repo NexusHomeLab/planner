@@ -81,11 +81,23 @@ test('the example worked out by hand', () => {
 	expect(weeksInBudget([screen, coffees], weeks)).toBe(0.5);
 	const logged = moods(['2026-07-06', 4], ['2026-07-07', 2], ['2026-07-13', 3]);
 	expect(averageMood(logged, weeks)).toBe(3);
-	expect(daysCheckedIn(logged, weeks)).toBeCloseTo(3 / 14);
+	expect(daysCheckedIn(logged, weeks, '2026-07-01')).toBeCloseTo(3 / 14);
 	expect(moodCounts(logged, weeks)).toEqual([0, 1, 1, 1, 0]);
 	// Mondays had 4 and 3, Tuesday had 2.
 	expect(moodByWeekday(logged, weeks)).toEqual([3.5, 2, null, null, null, null, null]);
 	expect(bricks(water, today).total).toBe(8);
+});
+
+test('days before the first mood don’t count as missed', () => {
+	const range = fullWeeks(today, 4);
+	const [monday] = range[3];
+	const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+	expect(
+		daysCheckedIn(moods(...week.map((day): [string, number] => [day, 4])), range, monday)
+	).toBe(1);
+	expect(daysCheckedIn(moods([week[2], 4]), range, week[2])).toBeCloseTo(1 / 5);
+	// There's nothing to compare with before that.
+	expect(daysCheckedIn(moods([monday, 4]), fullWeeks(today, 4, true), monday)).toBeNull();
 });
 
 test('rules 1 and 2: only weeks that are over count, from Monday to Sunday', () => {
@@ -230,7 +242,7 @@ test('with too few entries there is no number', () => {
 	expect(weeksInBudget([screen, coffees], before)).toBeNull();
 	expect(weeksInBudget([], weeks)).toBeNull();
 	expect(averageMood(moods(), weeks)).toBeNull();
-	expect(daysCheckedIn(moods(), weeks)).toBeNull();
+	expect(daysCheckedIn(moods(), weeks, undefined)).toBeNull();
 	expect(change(0.5, null)).toBeNull();
 	expect(change(null, 0.5)).toBeNull();
 	expect(change(0.75, 0.5)).toBe(0.25);

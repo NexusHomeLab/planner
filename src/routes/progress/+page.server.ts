@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { parseDay, periodAround } from '#lib/day.ts';
 import { listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
-import { listMoods } from '#lib/server/db/mood.ts';
+import { firstMoodDay, listMoods } from '#lib/server/db/mood.ts';
 import { listTrackers } from '#lib/server/db/tracker.ts';
 import { getWeeklyChange, setWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
@@ -53,6 +53,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const habits = trackers.filter(({ tracker }) => tracker.rule === 'at_least');
 	const budgets = trackers.filter(({ tracker }) => tracker.rule === 'under');
 	const moods = listMoods(db(), userId, weeksBefore[0][0], today);
+	const firstMood = firstMoodDay(db(), userId);
 
 	const monthParam = parseDay(`${url.searchParams.get('month')}-01`);
 	const month = monthParam && monthParam >= '2000' && monthParam <= today ? monthParam : today;
@@ -67,7 +68,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			habits: compared((weeks) => habitsDone(habits, weeks)),
 			budgets: compared((weeks) => weeksInBudget(budgets, weeks)),
 			mood: compared((weeks) => averageMood(moods, weeks)),
-			checkedIn: compared((weeks) => daysCheckedIn(moods, weeks))
+			checkedIn: compared((weeks) => daysCheckedIn(moods, weeks, firstMood))
 		},
 		habits: habits
 			.filter(({ tracker }) => isActive(tracker, today))

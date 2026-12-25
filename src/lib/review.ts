@@ -126,9 +126,13 @@ export const moodByWeekday = (moods: Moods, weeks: Week[]) =>
 		)
 	);
 
-/** The share of all days that have a mood, from 0 to 1. */
-export function daysCheckedIn(moods: Moods, weeks: Week[]): number | null {
-	const days = daysIn(weeks);
+/** The share of days that have a mood, from 0 to 1. Days before `firstDay`, the first mood ever, don't count. */
+export function daysCheckedIn(
+	moods: Moods,
+	weeks: Week[],
+	firstDay: string | undefined
+): number | null {
+	const days = daysIn(weeks).filter((day) => firstDay && day >= firstDay);
 	const logged = days.filter((day) => moods.has(day)).length;
 	return logged ? logged / days.length : null;
 }
