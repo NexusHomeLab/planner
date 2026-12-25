@@ -3,12 +3,15 @@ import { db } from '#lib/server/db/index.ts';
 import { listMoods } from '#lib/server/db/mood.ts';
 import { listTrackers } from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
+import { isActive } from '#lib/progress.ts';
 import {
 	averageMood,
+	bricks,
 	change,
 	daysCheckedIn,
 	fullWeeks,
 	habitsDone,
+	habitShare,
 	weeksInBudget,
 	type Tracked,
 	type Week
@@ -42,6 +45,15 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			budgets: compared((weeks) => weeksInBudget(budgets, weeks)),
 			mood: compared((weeks) => averageMood(moods, weeks)),
 			checkedIn: compared((weeks) => daysCheckedIn(moods, weeks))
-		}
+		},
+		habits: habits
+			.filter(({ tracker }) => isActive(tracker, today))
+			.map((habit) => ({
+				id: habit.tracker.id,
+				name: habit.tracker.name,
+				...compared((weeks) => habitShare(habit, weeks)),
+				byWeek: weeks.map((week) => habitShare(habit, [week])),
+				bricks: bricks(habit, today)
+			}))
 	};
 };
