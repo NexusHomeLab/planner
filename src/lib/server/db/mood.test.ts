@@ -77,6 +77,14 @@ test('a new name shows on past days, and two tags can swap names', () => {
 	expect(july()[monday]).toMatchObject({ feelings: ['Anxious'], tags: ['family'] });
 });
 
+test('a feeling and a tag can have the same name, and are changed separately', () => {
+	setMood(db, robin, monday, { value: 3, feelings: ['Sad'], tags: ['Tired'], note: '' });
+	const sad = listLabels(db, robin, 'feeling').find(({ name }) => name === 'Sad')!.id;
+	changeLabels(db, robin, 'feeling', { names: new Map([[sad, 'Tired']]), added: [] });
+	expect(july()[monday]).toMatchObject({ feelings: ['Tired'], tags: ['Tired'] });
+	expect(names()).toEqual(firstTags);
+});
+
 test('a removed tag stays on past days, and comes back when it’s added again', () => {
 	setMood(db, robin, monday, { value: 3, feelings: [], tags: ['Work'], note: '' });
 	changeLabels(db, robin, 'tag', { names: new Map([[idOf('Work'), '']]), added: ['Garden'] });
@@ -90,6 +98,14 @@ test('a removed tag stays on past days, and comes back when it’s added again',
 	]);
 	expect(changeLabels(db, robin, 'tag', { names: taken, added: [] })).toBe('work');
 	expect(names()).toContain('Tired');
+
+	// Nor the name of one that's removed at the same time.
+	const removedNow = new Map([
+		[idOf('Tired'), ''],
+		[idOf('Garden'), 'Tired']
+	]);
+	expect(changeLabels(db, robin, 'tag', { names: removedNow, added: [] })).toBe('Tired');
+	expect(names()).toContain('Garden');
 
 	changeLabels(db, robin, 'tag', { names: new Map(), added: ['Work'] });
 	expect(names().at(-1)).toBe('Work');
