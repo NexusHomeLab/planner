@@ -119,7 +119,7 @@ test('another person’s tracker looks the same as a missing one', async ({ page
 	await logIn(page, addPerson());
 	await add(page, 'Habit', { Name: 'Private thing', Amount: '1' });
 	await page.getByRole('link', { name: 'Private thing' }).click();
-	await expect(page.getByLabel('Name')).toHaveValue('Private thing');
+	await expect(page.getByRole('heading', { name: 'Private thing' })).toBeVisible();
 
 	const other = await (await browser.newContext()).newPage();
 	await logIn(other, addPerson());

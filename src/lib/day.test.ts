@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { addDays, daysBetween, localDay, parseDay, periodAround, weeksOfMonth } from './day.ts';
+import {
+	addDays,
+	daysBetween,
+	localDay,
+	parseDay,
+	periodAround,
+	weeksOfMonth,
+	daysFrom
+} from './day.ts';
 
 test('the same moment can be a different day in another time zone', () => {
 	const instant = new Date('2027-01-01T03:00:00Z');
@@ -43,4 +51,10 @@ test('only real dates are days', () => {
 	for (const value of ['2027-02-29', '2027-2-3', '', 'today', '2027-01-01T00:00:00Z']) {
 		expect(parseDay(value)).toBeUndefined();
 	}
+});
+
+test('days are listed from the first to the last', () => {
+	expect(daysFrom('2028-02-28', '2028-03-01')).toEqual(['2028-02-28', '2028-02-29', '2028-03-01']);
+	expect(daysFrom('2026-07-06', '2026-07-06')).toEqual(['2026-07-06']);
+	expect(daysFrom('2026-07-06', '2026-07-05')).toEqual([]);
 });

@@ -1,27 +1,32 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { addDays, periodAround, weeksOfMonth } from '#lib/day.ts';
-	import { formatMonth, formatWeekday } from '#lib/format.ts';
+	import { formatMonth, formatTime, formatWeekday } from '#lib/format.ts';
 	import { moods } from '#lib/mood.ts';
 	import MoodIcon from '#lib/MoodIcon.svelte';
+	import Toast from '#lib/Toast.svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const month = $derived(periodAround(data.day, 'month'));
 	const days = $derived(weeksOfMonth(data.day));
 	const mood = $derived(data.moods.get(data.day));
 	const valueOn = (day: string) => data.moods.get(day)?.value;
+	const eventsOn = (day: string) => data.events.filter((event) => event.day === day);
 	const link = (day: string) => resolve(`/calendar?day=${day}`);
 
 	/** What the picture and the marks of a day say, for screen readers. */
 	function describe(day: string): string {
 		const dots = data.habitDots[day] ?? [];
+		const events = eventsOn(day).length;
 		const value = valueOn(day);
 		return [
 			formatWeekday(day),
 			value && moods[value - 1],
-			dots.length && `${dots.filter(Boolean).length} of ${dots.length} habits done`
+			dots.length && `${dots.filter(Boolean).length} of ${dots.length} habits done`,
+			events && `${events} ${events === 1 ? 'event' : 'events'}`
 		]
 			.filter(Boolean)
 			.join(', ');
@@ -62,6 +67,7 @@
 						data-sveltekit-noscroll
 					>
 						{Number(day.slice(8))}
+						{#if eventsOn(day).length}<i class="event"></i>{/if}
 						<span class="mood">
 							{#if valueOn(day)}<MoodIcon value={valueOn(day)!} />{/if}
 						</span>
@@ -72,7 +78,9 @@
 				{/if}
 			{/each}
 		</div>
-		<small> The picture is that day’s mood. Dots are habits done. </small>
+		<small>
+			The picture is that day’s mood. Dots are habits done, and a square marks an event.
+		</small>
 	</section>
 
 	<section class="card" aria-labelledby="day">
@@ -92,8 +100,35 @@
 			</ul>
 			<a class="open" href={resolve(`/?day=${data.day}`)}>Change what’s logged</a>
 		{/if}
+
+		<h3>Events</h3>
+		{#each eventsOn(data.day) as { id, time, title } (id)}
+			<form method="POST" action="?/removeEvent&day={data.day}" class="line" {@attach enhance()}>
+				<input type="hidden" name="event" value={id} />
+				<span>
+					{#if time}<b>{formatTime(time)}</b>{/if}
+					{title}
+				</span>
+				<button class="quiet" aria-label="Remove {title}">Remove</button>
+			</form>
+		{:else}
+			<p class="mute">None on this day.</p>
+		{/each}
+		<form method="POST" action="?/addEvent&day={data.day}" class="fields" {@attach enhance()}>
+			<div class="wide">
+				<label for="title">New event</label>
+				<input id="title" name="title" maxlength="80" placeholder="Family lunch" required />
+			</div>
+			<div>
+				<label for="time">Time, if it has one</label>
+				<input id="time" name="time" type="time" />
+			</div>
+			<button class="button">Add event</button>
+		</form>
 	</section>
 </main>
+
+<Toast message={form?.message} />
 
 <style>
 	.page h1 {
@@ -204,6 +239,17 @@
 		background: var(--ink);
 	}
 
+	.event {
+		position: absolute;
+		top: 5px;
+		right: 5px;
+		width: 11px;
+		height: 11px;
+		border: 2px solid var(--ink);
+		border-radius: 3px;
+		background: var(--accent);
+	}
+
 	p {
 		margin: 6px 0 0;
 	}
@@ -221,6 +267,23 @@
 		font-weight: 600;
 	}
 
+	h3 {
+		margin-top: 16px;
+		font-size: 19px;
+	}
+
+	.line {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		justify-content: space-between;
+		overflow-wrap: anywhere;
+	}
+
+	.fields {
+		margin-top: 16px;
+	}
+
 	@media (min-width: 960px) {
 		.page {
 			grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
@@ -235,6 +298,11 @@
 
 		.grid {
 			gap: 4px;
+		}
+
+		.event {
+			top: -3px;
+			right: -3px;
 		}
 	}
 </style>
