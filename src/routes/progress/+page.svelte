@@ -19,7 +19,7 @@
 	const summary = $derived([
 		{ name: 'Habits done', ...data.summary.habits, full: 1, text: percent, size: points },
 		{ name: 'Weeks in budget', ...data.summary.budgets, full: 1, text: percent, size: points },
-		{ name: 'Average mood', ...data.summary.mood, full: 5, text: oneDecimal, size: oneDecimal },
+		{ name: 'Average mood', ...data.summary.mood, full: 10, text: oneDecimal, size: oneDecimal },
 		{ name: 'Days checked in', ...data.summary.checkedIn, full: 1, text: percent, size: points }
 	]);
 </script>

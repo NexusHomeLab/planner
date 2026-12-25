@@ -2,8 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { addDays, periodAround } from '#lib/day.ts';
 	import { formatMonth } from '#lib/format.ts';
-	import { moods } from '#lib/mood.ts';
-	import MoodIcon from '#lib/MoodIcon.svelte';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import type { PageData } from './$types';
 
@@ -14,7 +12,7 @@
 		resolve(`/progress?weeks=${data.count}&per=${data.per}&month=${day.slice(0, 7)}`);
 
 	const logged = $derived(data.moodCounts.reduce((sum, count) => sum + count, 0));
-	const share = (value: number) => `${Math.round((data.moodCounts[value - 1] / logged) * 100)}%`;
+	const most = $derived(Math.max(...data.moodCounts));
 	const largest = $derived(
 		Math.max(...data.moodDifferences.map(({ difference }) => Math.abs(difference)), 0.1)
 	);
@@ -61,27 +59,26 @@
 		{#if logged === 0}
 			<p>Not enough yet</p>
 		{:else}
-			<ul>
-				{#each [5, 4, 3, 2, 1] as value (value)}
-					<li class="logged">
-						<MoodIcon {value} />
-						{moods[value - 1]}
-						<span class="track">
-							<i style:width={share(value)} style:background="var(--glass-{value})"></i>
+			<small>Days with each mood, from 1 to 10</small>
+			<ul class="columns moods">
+				{#each data.moodCounts as count, i (i)}
+					<li aria-label="Mood {i + 1}: {count} {count === 1 ? 'day' : 'days'}">
+						<span class="column">
+							<i style:height="{(count / most) * 100}%" style:background="var(--glass-{i + 1})"></i>
 						</span>
-						<b>{share(value)}</b>
+						{i + 1} <b>{count || '–'}</b>
 					</li>
 				{/each}
 			</ul>
 
 			<h3>Average by weekday</h3>
-			<ul class="weekdays">
+			<ul class="columns">
 				{#each weekdays as { name, value } (name)}
 					<li>
 						<span class="column">
 							{#if value !== null}
 								<i
-									style:height="{(value / 5) * 100}%"
+									style:height="{(value / 10) * 100}%"
 									style:background="var(--glass-{Math.round(value)})"
 								></i>
 							{/if}
@@ -162,7 +159,6 @@
 		text-align: right;
 	}
 
-	.logged,
 	.difference {
 		display: grid;
 		gap: 10px;
@@ -170,30 +166,18 @@
 		padding: 6px 0;
 	}
 
-	.logged {
-		grid-template-columns: 28px 48px 1fr 44px;
-	}
-
-	.track {
-		overflow: hidden;
-		height: 16px;
-		border-radius: 5px;
-		background: var(--line);
-	}
-
-	.track i {
-		display: block;
-		height: 100%;
-	}
-
-	.weekdays {
+	.columns {
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 		gap: 6px;
 		text-align: center;
 	}
 
-	.weekdays b,
+	.moods {
+		grid-template-columns: repeat(10, minmax(0, 1fr));
+	}
+
+	.columns b,
 	.column {
 		display: block;
 		text-align: center;

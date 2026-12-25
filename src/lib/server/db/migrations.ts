@@ -108,5 +108,23 @@ export const migrations = [
 	INSERT INTO tag (user_id, position, name) SELECT id, column1, column2 FROM user, (VALUES
 		(0, 'Slept well'), (1, 'Outside'), (2, 'Family'), (3, 'Work'), (4, 'Tired'), (5, 'Stressful')
 	);
+	`,
+	/* 3: moods from 1 to 10 instead of 1 to 5. The old moods are dropped. */ `
+	DROP TABLE mood_tag;
+	DROP TABLE mood;
+	CREATE TABLE mood (
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		value INTEGER NOT NULL CHECK (value BETWEEN 1 AND 10), -- 1 worst, 10 best
+		note TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (user_id, day)
+	) STRICT;
+	CREATE TABLE mood_tag (
+		user_id INTEGER NOT NULL,
+		day TEXT NOT NULL,
+		tag TEXT NOT NULL,
+		PRIMARY KEY (user_id, day, tag),
+		FOREIGN KEY (user_id, day) REFERENCES mood ON DELETE CASCADE
+	) STRICT;
 	`
 ];

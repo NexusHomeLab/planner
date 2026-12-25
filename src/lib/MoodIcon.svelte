@@ -1,6 +1,7 @@
 <script lang="ts">
-	/** The weather for a mood, from 1, rough, to 5, great. Its name must be written next to it. */
+	/** The weather for a mood, from 1 to 10. Two values share a picture, so its name must be written next to it. */
 	let { value }: { value: number } = $props();
+	const weather = $derived(Math.ceil(value / 2));
 </script>
 
 {#snippet cloud(color: string, x = 0, y = 0)}
@@ -17,16 +18,16 @@
 {/snippet}
 
 <svg viewBox="0 0 48 48" aria-hidden="true">
-	{#if value === 1}
+	{#if weather === 1}
 		{@render cloud('cloud-dark', 0, -6)}
 		<path d="M15 34l-3 8M25 34l-3 8M35 34l-3 8" stroke="var(--rain)" stroke-width="3.2" />
-	{:else if value === 2}
+	{:else if weather === 2}
 		{@render cloud('cloud-grey', 2, -6)}
 		{@render cloud('cloud-light', -3, 3)}
-	{:else if value === 3}
+	{:else if weather === 3}
 		{@render sun(32, 16, 9)}
 		{@render cloud('cloud', -2, 4)}
-	{:else if value === 4}
+	{:else if weather === 4}
 		{@render sun(24, 24, 13)}
 	{:else}
 		<g fill="none" stroke-width="4.5">

@@ -1,5 +1,5 @@
 import { addDays, daysBetween, daysFrom, periodAround } from './day.ts';
-import type { Mood } from './mood.ts';
+import { moods as scale, type Mood } from './mood.ts';
 import { daysDone, isActive, isDone, type Entries } from './progress.ts';
 import { targetOn, type Tracker } from './tracker.ts';
 
@@ -104,12 +104,12 @@ export function weeksInBudget(budgets: Tracked[], weeks: Week[]): number | null 
 const averageOn = (moods: Moods, days: string[]) =>
 	average(days.flatMap((day) => moods.get(day)?.value ?? []));
 
-/** From 1 to 5, over the days that have a mood. */
+/** From 1 to 10, over the days that have a mood. */
 export const averageMood = (moods: Moods, weeks: Week[]) => averageOn(moods, daysIn(weeks));
 
-/** How many days had each mood, from 1 to 5. */
+/** How many days had each mood, from 1 to 10. */
 export function moodCounts(moods: Moods, weeks: Week[]): number[] {
-	const counts = [0, 0, 0, 0, 0];
+	const counts = scale.map(() => 0);
 	for (const day of daysIn(weeks)) {
 		const mood = moods.get(day);
 		if (mood) counts[mood.value - 1]++;
