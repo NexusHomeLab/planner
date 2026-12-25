@@ -4,7 +4,7 @@ test('the page loads without outside requests or sideways scrolling', async ({ p
 	const outside: string[] = [];
 	page.on('request', (request) => {
 		const url = request.url();
-		if (!url.startsWith(baseURL!) && !url.startsWith('data:')) outside.push(url);
+		if (!url.startsWith('data:') && new URL(url).origin !== baseURL) outside.push(url);
 	});
 
 	await page.goto('/');
