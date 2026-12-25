@@ -95,6 +95,25 @@ const averageOn = (moods: Moods, days: string[]) =>
 /** From 1 to 5, over the days that have a mood. */
 export const averageMood = (moods: Moods, weeks: Week[]) => averageOn(moods, daysIn(weeks));
 
+/** How many days had each mood, from 1 to 5. */
+export function moodCounts(moods: Moods, weeks: Week[]): number[] {
+	const counts = [0, 0, 0, 0, 0];
+	for (const day of daysIn(weeks)) {
+		const mood = moods.get(day);
+		if (mood) counts[mood.value - 1]++;
+	}
+	return counts;
+}
+
+/** The average mood on each day of the week, from Monday to Sunday. */
+export const moodByWeekday = (moods: Moods, weeks: Week[]) =>
+	[0, 1, 2, 3, 4, 5, 6].map((index) =>
+		averageOn(
+			moods,
+			weeks.map(([monday]) => addDays(monday, index))
+		)
+	);
+
 /** The share of all days that have a mood, from 0 to 1. */
 export function daysCheckedIn(moods: Moods, weeks: Week[]): number | null {
 	const days = daysIn(weeks);
