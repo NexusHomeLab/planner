@@ -14,13 +14,14 @@ issues or PRs.
 
 Node 26 is required (`.nvmrc`); `npm ci` refuses older versions.
 
-| Command                           | Does                                                          |
-| --------------------------------- | ------------------------------------------------------------- |
-| `npm ci`                          | Install                                                       |
-| `npx playwright install chromium` | Browser for the end-to-end tests, once                        |
-| `npm run dev`                     | Development server                                            |
-| `npm run verify`                  | Lint, types, unit and end-to-end tests. Must pass before a PR |
-| `npm run format`                  | Format everything                                             |
+| Command                           | Does                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| `npm ci`                          | Install                                                                |
+| `npx playwright install chromium` | Browser for the end-to-end tests, once                                 |
+| `npm run dev`                     | Development server                                                     |
+| `npm run verify`                  | Lint, types, unit and end-to-end tests. Must pass before a PR          |
+| `npm run format`                  | Format everything                                                      |
+| `scripts/check-image.sh`          | Build the container image and try it. Needs Docker, and port 3000 free |
 
 ## Layout
 

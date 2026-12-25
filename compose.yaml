@@ -1,0 +1,17 @@
+name: planner
+
+services:
+  planner:
+    image: ghcr.io/nexushomelab/planner:latest
+    environment:
+      # The address people open. Logging in fails if it's a different one.
+      ORIGIN: http://localhost:3000
+    ports:
+      # Only this computer can open it. The README says how to let other devices in.
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:

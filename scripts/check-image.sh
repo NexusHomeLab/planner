@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Builds the image and checks it with the sample Compose file: it starts with no other setup, a person can be added and
+# log in (SQLite and argon2), the data survives a new container, and the health check notices a missing database.
+# It uses its own project name, so it can't touch a planner that's already here. Port 3000 must be free.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+compose() { docker compose --project-name planner-check "$@"; }
+jar=$(mktemp)
+finish() {
+	status=$?
+	[ "$status" = 0 ] || compose logs || true
+	compose down --volumes --timeout 5 >/dev/null 2>&1
+	rm -f "$jar"
+	exit "$status"
+}
+trap finish EXIT
+
+# The status of a page, with the cookies so far.
+page() { curl --silent --output /dev/null --write-out '%{http_code}' --cookie "$jar" --cookie-jar "$jar" "$@"; }
+expect() { [ "$2" = "$3" ] || { echo "$1: expected $2, got $3" >&2; exit 1; }; echo "ok: $1"; }
+
+docker build --tag ghcr.io/nexushomelab/planner:latest .
+compose up --detach --wait --pull never
+echo 'ok: it starts and is healthy'
+
+compose exec --no-TTY planner node src/commands/user.ts add robin UTC <<<'an invented password'
+expect 'pages need a session' 303 "$(page http://localhost:3000/)"
+expect 'a wrong password is refused' 400 \
+	"$(page --header 'Origin: http://localhost:3000' --header 'Accept: text/html' --data 'username=robin&password=wrong' http://localhost:3000/login)"
+expect 'the right password logs in' 303 \
+	"$(page --header 'Origin: http://localhost:3000' --header 'Accept: text/html' --data-urlencode 'password=an invented password' --data 'username=robin' http://localhost:3000/login)"
+expect 'Today opens' 200 "$(page http://localhost:3000/)"
+
+compose exec --no-TTY planner node src/commands/backup.ts /data/copy.db
+compose up --detach --wait --pull never --force-recreate
+expect 'the login survives a new container' 200 "$(page http://localhost:3000/)"
+
+compose exec --no-TTY planner rm /data/planner.db
+expect 'a missing database is noticed' 503 "$(page http://localhost:3000/health)"
+for _ in $(seq 60); do
+	health=$(docker inspect --format '{{.State.Health.Status}}' "$(compose ps --quiet planner)")
+	[ "$health" = unhealthy ] && break
+	sleep 2
+done
+expect 'the container is unhealthy' unhealthy "$health"

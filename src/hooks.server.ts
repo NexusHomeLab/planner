@@ -9,12 +9,14 @@ export const init: ServerInit = () => {
 	db();
 };
 
+// Everything needs a session, including pages added later, unless it's named here.
+const withoutSession: (string | null)[] = ['/login', '/health'];
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const token = readSessionCookie(event.cookies);
 	event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
 
-	// Everything needs a session, including pages added later, unless it's named here.
-	if (!event.locals.user && event.route.id !== '/login') redirect(303, '/login');
+	if (!event.locals.user && !withoutSession.includes(event.route.id)) redirect(303, '/login');
 
 	const theme = readThemeCookie(event.cookies);
 	event.locals.theme = theme;
