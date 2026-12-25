@@ -1,0 +1,48 @@
+/* Colours from docs/design/mockup.html: light is dawn, dark is dusk. */
+:root {
+	color-scheme: light dark;
+	--head: 'Caprasimo', Georgia, serif;
+	--body: 'Albert Sans Variable', system-ui, sans-serif;
+	--radius: 22px;
+
+	--bg: light-dark(#fde5d6, #241631);
+	--ink: light-dark(#3b2250, #ffeadb);
+	--on-ink: light-dark(#fff, #2d1a3a);
+	--mute: light-dark(#6f5679, #cdb3c6);
+	--card: light-dark(#fffaf6, #35223f);
+	--soft: light-dark(#fdecdf, #442d4d);
+	--field: light-dark(#fff, #2b1a36);
+	--line: light-dark(#f1d6c6, #5b4061);
+	--quote: light-dark(#ffe2bf, #5a3a45);
+	--accent: light-dark(#f7a14e, #ffa658);
+	--on-accent: #3b2250;
+	--focus: light-dark(#8a3fb0, #ffd08a);
+	--within: light-dark(#8874cf, #a294e6);
+	--over: light-dark(#e4572e, #ff7148);
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font: 16px/1.5 var(--body);
+}
+
+h1,
+h2,
+h3 {
+	margin: 0;
+	font-family: var(--head);
+	font-weight: 400;
+	line-height: 1.1;
+	text-wrap: balance;
+}
+
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 3px;
+}
