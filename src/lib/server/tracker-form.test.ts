@@ -1,0 +1,108 @@
+import { expect, test } from 'vitest';
+import type { Tracker } from '#lib/tracker.ts';
+import { parseAmount, parseChanges, parseNewTracker } from './tracker-form.ts';
+
+function form(fields: Record<string, string>): FormData {
+	const data = new FormData();
+	for (const [name, value] of Object.entries(fields)) data.set(name, value);
+	return data;
+}
+
+const habit = { kind: 'habit', name: ' Drink water ', amount: '8', unit: 'glasses', period: 'day' };
+const goal = {
+	kind: 'goal',
+	name: 'Run a 10K',
+	dueDay: '2027-03-28',
+	steps: 'Run 2K\r\n\r\n Run 4K'
+};
+
+test('reads a habit, a budget and a goal with steps', () => {
+	expect(parseNewTracker(form(habit))).toEqual({
+		name: 'Drink water',
+		unit: 'glasses',
+		rule: 'at_least',
+		period: 'day',
+		dueDay: null,
+		missingIsZero: false,
+		amount: 8
+	});
+	expect(
+		parseNewTracker(form({ ...habit, kind: 'budget', period: 'month', missingIsZero: 'on' }))
+	).toMatchObject({ rule: 'under', period: 'month', missingIsZero: true });
+	expect(parseNewTracker(form(goal))).toEqual({
+		name: 'Run a 10K',
+		unit: '',
+		rule: 'reach',
+		period: null,
+		dueDay: '2027-03-28',
+		missingIsZero: false,
+		steps: ['Run 2K', 'Run 4K']
+	});
+});
+
+test('a weekly habit counts days, so it has no unit', () => {
+	const weekly = { ...habit, period: 'week', amount: '3' };
+	expect(parseNewTracker(form(weekly))).toMatchObject({ amount: 3, unit: '' });
+	for (const amount of ['8', '2.5']) {
+		expect(() => parseNewTracker(form({ ...weekly, amount }))).toThrow('from 1 to 7');
+	}
+});
+
+test.each<[string, Record<string, string>]>([
+	['Choose a habit', { ...habit, kind: 'constructor' }],
+	['Enter a name', { ...habit, name: '  ' }],
+	['up to 30', { ...habit, name: 'x'.repeat(31) }],
+	['as a number', { ...habit, amount: '' }],
+	['as a number', { ...habit, amount: 'lots' }],
+	['as a number', { ...habit, amount: '-1' }],
+	['as a number', { ...habit, amount: 'Infinity' }],
+	['more than zero', { ...habit, amount: '0.001' }],
+	['how often', { ...habit, period: 'month' }],
+	['real day', { ...goal, dueDay: '2027-02-30' }],
+	['as a number', { ...goal, steps: ' ' }]
+])('says "%s" for %j', (message, fields) => {
+	expect(() => parseNewTracker(form(fields))).toThrow(message);
+});
+
+test('amounts keep two decimals', () => {
+	expect(parseAmount('12.349')).toBe(12.35);
+	expect(parseAmount('0')).toBe(0);
+});
+
+const run: Tracker = {
+	id: 1,
+	name: 'Run a 10K',
+	unit: '',
+	rule: 'reach',
+	period: null,
+	startDay: '2026-07-06',
+	dueDay: null,
+	archivedDay: null,
+	missingIsZero: false,
+	targets: [],
+	steps: [
+		{ id: 5, name: 'Run 2K', finishedDay: null },
+		{ id: 6, name: 'Run 4K', finishedDay: null }
+	]
+};
+
+test('changes to steps only cover that goal’s own steps', () => {
+	const fields = {
+		name: 'Run',
+		'step-5': 'Run 3K',
+		'step-6': '',
+		'step-7': 'Other',
+		steps: 'Run 10K'
+	};
+	expect(parseChanges(form(fields), run)).toMatchObject({
+		amount: null,
+		stepNames: new Map([
+			[5, 'Run 3K'],
+			[6, '']
+		]),
+		newSteps: ['Run 10K']
+	});
+	expect(() => parseChanges(form({ name: 'Run', 'step-5': '', 'step-6': '' }), run)).toThrow(
+		'Keep at least one step'
+	);
+});

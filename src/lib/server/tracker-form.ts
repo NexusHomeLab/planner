@@ -1,0 +1,118 @@
+import type { Period, Tracker } from '#lib/tracker.ts';
+import type { NewTracker, TrackerChanges } from './db/tracker.ts';
+
+/** Something the person can put right. Its message is shown with the form. */
+export class FormError extends Error {}
+
+const kinds = { habit: 'at_least', budget: 'under', goal: 'reach' } as const;
+export type Kind = keyof typeof kinds;
+
+export const isKind = (value: unknown): value is Kind =>
+	typeof value === 'string' && Object.hasOwn(kinds, value);
+
+/** A form field's text without spaces around it, or '' if it's missing. */
+export function text(form: FormData, name: string): string {
+	const value = form.get(name);
+	return typeof value === 'string' ? value.trim() : '';
+}
+
+/** An amount with up to two decimals, so that adding many of them stays exact enough. */
+export function parseAmount(value: string): number {
+	const amount = value === '' ? NaN : Math.round(Number(value) * 100) / 100;
+	if (!(amount >= 0 && amount <= 1e9)) throw new FormError('Enter an amount as a number.');
+	return amount;
+}
+
+export function parseNewTracker(form: FormData): NewTracker {
+	const kind = text(form, 'kind');
+	if (!isKind(kind)) throw new FormError('Choose a habit, a budget or a goal.');
+	const period = kind === 'goal' ? null : parsePeriod(kind, text(form, 'period'));
+	const common = {
+		name: parseName(form),
+		rule: kinds[kind],
+		period,
+		dueDay: kind === 'goal' ? parseDueDay(form) : null,
+		missingIsZero: kind === 'budget' && form.has('missingIsZero')
+	};
+	const steps = kind === 'goal' ? parseSteps(form) : [];
+	if (steps.length > 0) return { ...common, unit: '', steps };
+	return {
+		...common,
+		unit: isWeeklyHabit(common) ? '' : parseUnit(form),
+		amount: parseTarget(form, common)
+	};
+}
+
+export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
+	const hasSteps = tracker.steps.length > 0;
+	const stepNames = new Map(
+		tracker.steps
+			.filter((step) => form.has(`step-${step.id}`))
+			.map((step) => [step.id, limit(text(form, `step-${step.id}`), 60, 'A step')])
+	);
+	const newSteps = hasSteps ? parseSteps(form) : [];
+	const left = tracker.steps.filter((step) => step.finishedDay || stepNames.get(step.id) !== '');
+	if (hasSteps && left.length + newSteps.length === 0) {
+		throw new FormError('Keep at least one step.');
+	}
+	return {
+		name: parseName(form),
+		unit: hasSteps || isWeeklyHabit(tracker) ? '' : parseUnit(form),
+		dueDay: tracker.rule === 'reach' ? parseDueDay(form) : null,
+		missingIsZero: tracker.rule === 'under' && form.has('missingIsZero'),
+		amount: hasSteps ? null : parseTarget(form, tracker),
+		stepNames,
+		newSteps
+	};
+}
+
+type RuleAndPeriod = Pick<Tracker, 'rule' | 'period'>;
+
+const isWeeklyHabit = ({ rule, period }: RuleAndPeriod) => rule === 'at_least' && period === 'week';
+
+function parseTarget(form: FormData, tracker: RuleAndPeriod): number {
+	const amount = parseAmount(text(form, 'amount'));
+	if (amount === 0) throw new FormError('The amount must be more than zero.');
+	if (isWeeklyHabit(tracker) && !(Number.isInteger(amount) && amount <= 7)) {
+		throw new FormError('Days a week must be a whole number from 1 to 7.');
+	}
+	return amount;
+}
+
+function parsePeriod(kind: Kind, value: string): Period {
+	if (value === 'day' || value === 'week' || (value === 'month' && kind === 'budget')) return value;
+	throw new FormError('Choose how often.');
+}
+
+function parseName(form: FormData): string {
+	const name = text(form, 'name');
+	if (!name) throw new FormError('Enter a name.');
+	return limit(name, 30, 'A name');
+}
+
+const parseUnit = (form: FormData) => limit(text(form, 'unit'), 14, 'A unit');
+
+function parseDueDay(form: FormData): string | null {
+	const day = text(form, 'dueDay');
+	if (!day) return null;
+	const date = new Date(`${day}T00:00:00Z`);
+	if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) {
+		throw new FormError('Enter the date as a real day.');
+	}
+	return day;
+}
+
+/** One step per line. Empty lines are skipped. */
+function parseSteps(form: FormData): string[] {
+	const names = text(form, 'steps')
+		.split('\n')
+		.map((line) => line.trim())
+		.filter(Boolean);
+	if (names.length > 50) throw new FormError('A goal can have up to 50 steps.');
+	return names.map((name) => limit(name, 60, 'A step'));
+}
+
+function limit(value: string, length: number, what: string): string {
+	if (value.length > length) throw new FormError(`${what} can have up to ${length} characters.`);
+	return value;
+}
