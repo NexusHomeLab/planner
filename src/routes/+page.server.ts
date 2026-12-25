@@ -3,6 +3,7 @@ import { formatAmount } from '#lib/format.ts';
 import { periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import type { Mood } from '#lib/mood.ts';
+import { onTrack } from '#lib/review.ts';
 import { targetOn } from '#lib/tracker.ts';
 import {
 	changeEntry,
@@ -47,7 +48,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				amount: days.get(day) ?? 0,
 				done: isDone(tracker, days, day),
 				doneThisWeek: daysDone(tracker, days, periodAround(day, 'week')[0], day),
-				doneEver: daysDone(tracker, days, tracker.startDay, day)
+				onTrack: onTrack({ tracker, entries: days }, day)
 			})),
 		budgets: active
 			.filter(({ tracker }) => tracker.rule === 'under')

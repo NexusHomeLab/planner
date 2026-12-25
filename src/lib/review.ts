@@ -1,4 +1,4 @@
-import { addDays, daysFrom, periodAround } from './day.ts';
+import { addDays, daysBetween, daysFrom, periodAround } from './day.ts';
 import type { Mood } from './mood.ts';
 import { daysDone, isActive, isDone, type Entries } from './progress.ts';
 import { targetOn, type Tracker } from './tracker.ts';
@@ -51,6 +51,18 @@ export function habitShare({ tracker, entries }: Tracked, weeks: Week[]): number
 		asked += wanted;
 	}
 	return asked ? done / asked : null;
+}
+
+/**
+ * How well a habit has kept up over the 4 weeks up to and including `day`, or since it started. It's the days it was
+ * done, divided by the days it asked for. Unlike `habitShare` it doesn't wait for full weeks, so a weekly
+ * habit asks for an even part of its days each day.
+ */
+export function onTrack({ tracker, entries }: Tracked, day: string): number {
+	const first = [addDays(day, -27), tracker.startDay].sort()[1];
+	const asked =
+		(daysBetween(first, day) + 1) * (tracker.period === 'week' ? targetOn(tracker, day) / 7 : 1);
+	return daysDone(tracker, entries, first, day) / asked;
 }
 
 /** The average over habits, so each one counts the same. */
