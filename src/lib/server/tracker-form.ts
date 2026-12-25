@@ -71,6 +71,7 @@ export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
 		dueDay: tracker.rule === 'reach' ? parseDueDay(form) : null,
 		missingIsZero: tracker.rule === 'under' && form.has('missingIsZero'),
 		amount: hasSteps ? null : parseTarget(form, tracker),
+		everyDay: form.has('everyDay'),
 		stepNames,
 		newSteps
 	};
