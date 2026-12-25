@@ -26,6 +26,8 @@
 
 	const share = $derived(row.value / row.target);
 	const amounts = $derived(quickAmounts(row.target));
+	const label = (amount: number) =>
+		`Add ${amounts.length === 1 && row.unit !== '$' ? 'one' : formatAmount(amount, row.unit)}`;
 </script>
 
 <div class="row">
@@ -49,8 +51,13 @@
 			{#each amounts as amount (amount)}
 				<form method="POST" action="?/add&day={day}" {@attach enhance()}>
 					<input type="hidden" name="tracker" value={row.id} />
-					<button name="amount" value={amount} class="pill">
-						Add {amounts.length === 1 && row.unit !== '$' ? 'one' : formatAmount(amount, row.unit)}
+					<button
+						name="amount"
+						value={amount}
+						class="pill"
+						aria-label="{label(amount)} to {row.name}"
+					>
+						{label(amount)}
 					</button>
 				</form>
 			{/each}
@@ -66,7 +73,7 @@
 					aria-label="Other amount for {row.name}"
 					required
 				/>
-				<button class="pill">Add</button>
+				<button class="pill" aria-label="Add other amount to {row.name}">Add</button>
 			</form>
 		</div>
 	{/if}

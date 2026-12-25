@@ -122,9 +122,9 @@ test('a budget is added to with a quick amount or another one', async ({ page })
 	await logIn(page, username);
 	const status = page.getByRole('status');
 
-	await page.getByRole('button', { name: 'Add $2', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Add $1 to Snacks' })).toBeVisible();
+	await page.getByRole('button', { name: 'Add $2 to Eating out' }).click();
 	await expect(status).toContainText('Eating out: added $2');
-	await expect(page.getByRole('button', { name: 'Add $1', exact: true })).toBeVisible();
 	await expect(page.getByText('$38 left')).toBeVisible();
 	await page.getByLabel('Other amount for Eating out').fill('40.50');
 	await page.getByLabel('Other amount for Eating out').press('Enter');
