@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { changeEntry } from '../src/lib/server/db/entry.ts';
+import { setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { createTracker, listTrackers, type NewTracker } from '../src/lib/server/db/tracker.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
@@ -45,4 +46,10 @@ export function addEntries(username: string, name: string, days: [string, number
 	const { id: userId } = findLogin(db, username)!;
 	const { id } = listTrackers(db, userId).find((tracker) => tracker.name === name)!;
 	for (const [day, amount] of days) changeEntry(db, userId, id, day, () => amount);
+}
+
+export function addMoods(username: string, moods: [string, number, ...string[]][]): void {
+	using db = openDatabase(databasePath);
+	const { id } = findLogin(db, username)!;
+	for (const [day, value, ...tags] of moods) setMood(db, id, day, { value, tags, note: '' });
 }

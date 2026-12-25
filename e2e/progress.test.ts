@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { addDays } from '#lib/day.ts';
+import { formatMonth, formatWeekday } from '#lib/format.ts';
 import { fullWeeks } from '#lib/review.ts';
-import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
+import { addEntries, addMoods, addPerson, addTrackers, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const common = { unit: '', dueDay: null, missingIsZero: false };
@@ -143,4 +144,56 @@ test('an archived habit counts for its weeks, but isn’t listed', async ({ page
 	await expect(page.getByRole('heading', { name: 'Dropped' })).toHaveCount(0);
 	const done = page.locator('section').filter({ hasText: 'Habits done' });
 	await expect(done).toContainText('50%');
+});
+
+test('moods are summed up, and differences need enough days', async ({ page }) => {
+	const username = addPerson();
+	const [monday] = fullWeeks(today, 4)[0];
+	const day = (index: number) => addDays(monday, index);
+	// Family on 5 days with mood 4, and 5 days without it with mood 3. Work is only on 1 day.
+	addMoods(username, [
+		...[0, 1, 2, 3, 4].map((i): [string, number, string] => [day(i), 4, 'Family']),
+		...[7, 8, 9, 10].map((i): [string, number] => [day(i), 3]),
+		[day(11), 3, 'Work'],
+		[today, 1]
+	]);
+	// A habit can have the same name as a tag, and is compared by itself.
+	addTrackers(
+		username,
+		[{ ...common, name: 'Family', rule: 'at_least', period: 'day', amount: 1 }],
+		monday
+	);
+	addEntries(
+		username,
+		'Family',
+		[7, 8, 9, 10, 11].map((i) => [day(i), 1])
+	);
+	await logIn(page, username);
+	await page.goto('/progress');
+	const review = page
+		.locator('section')
+		.filter({ has: page.getByRole('heading', { name: /^Mood in/ }) });
+	await expect(review.getByRole('listitem').filter({ hasText: 'Good' })).toContainText('50%');
+	await expect(review.getByRole('listitem').filter({ hasText: 'Rough' })).toContainText(/\b0%/);
+	await expect(review.getByRole('listitem').filter({ hasText: 'Mon' })).toContainText('3.5');
+	await expect(review.getByRole('listitem').filter({ hasText: 'Sun' })).toContainText('–');
+	await expect(review.getByRole('listitem').filter({ hasText: 'Family' })).toContainText([
+		'−1.0',
+		'+1.0'
+	]);
+	await expect(review.getByRole('listitem').filter({ hasText: 'Work' })).toHaveCount(0);
+
+	// Over 12 weeks it takes 8 days on both sides.
+	await page.getByRole('link', { name: 'Last 12 weeks' }).click();
+	await expect(review.getByRole('listitem').filter({ hasText: 'Family' })).toHaveCount(0);
+
+	// Days to come can't be opened.
+	await expect(page.locator('a[href*="/calendar?day="]')).toHaveCount(Number(today.slice(8)));
+	await expect(page.getByRole('link', { name: 'Next month' })).toHaveCount(0);
+	await page.getByRole('link', { name: 'Previous month' }).click();
+	const lastMonth = formatMonth(addDays(`${today.slice(0, 7)}-01`, -1));
+	await expect(page.getByRole('heading', { name: `Mood in ${lastMonth}` })).toBeVisible();
+	await page.getByRole('link', { name: 'Next month' }).click();
+	await page.getByRole('link', { name: `${formatWeekday(today)}, Rough` }).click();
+	await expect(page).toHaveURL(`/calendar?day=${today}`);
 });
