@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Mood } from '#lib/mood.ts';
+import type { Label, LabelKind, Mood } from '#lib/mood.ts';
 import { transaction } from './transaction.ts';
 
 /** The person's moods from `first` to `last`, by day. Days without one aren't in it. */
@@ -15,12 +15,18 @@ export function listMoods(
 		)
 		.all(userId, first, last) as { day: string; value: number; note: string }[];
 	const moods = new Map<string, Mood>(
-		rows.map(({ day, value, note }) => [day, { value, note, tags: [] }])
+		rows.map(({ day, value, note }) => [day, { value, note, feelings: [], tags: [] }])
 	);
-	const tags = db
-		.prepare('SELECT day, tag FROM mood_tag WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY tag')
-		.all(userId, first, last) as { day: string; tag: string }[];
-	for (const { day, tag } of tags) moods.get(day)!.tags.push(tag);
+	const labels = db
+		.prepare(
+			`SELECT day, kind, name FROM mood_label JOIN label ON label.id = label_id
+			WHERE mood_label.user_id = ? AND day BETWEEN ? AND ? ORDER BY position, name`
+		)
+		.all(userId, first, last) as { day: string; kind: LabelKind; name: string }[];
+	for (const { day, kind, name } of labels) {
+		const mood = moods.get(day)!;
+		(kind === 'feeling' ? mood.feelings : mood.tags).push(name);
+	}
 	return moods;
 }
 
@@ -40,29 +46,64 @@ export function setMood(db: DatabaseSync, userId: number, day: string, mood: Moo
 			mood.value,
 			mood.note
 		);
-		const add = db.prepare('INSERT INTO mood_tag (user_id, day, tag) VALUES (?, ?, ?)');
-		for (const tag of new Set(mood.tags)) add.run(userId, day, tag);
+		const add = db.prepare(
+			`INSERT INTO mood_label (user_id, day, label_id)
+			SELECT user_id, ?, id FROM label WHERE user_id = ? AND kind = ? AND name = ?`
+		);
+		for (const name of new Set(mood.feelings)) add.run(day, userId, 'feeling', name);
+		for (const name of new Set(mood.tags)) add.run(day, userId, 'tag', name);
 	});
 }
 
-/** Leaves the day without a mood. Its tags go too. */
+/** Leaves the day without a mood. Its feelings and tags go too. */
 export function removeMood(db: DatabaseSync, userId: number, day: string): void {
 	db.prepare('DELETE FROM mood WHERE user_id = ? AND day = ?').run(userId, day);
 }
 
-/** The tags the person can choose from, in their order. */
-export function listTags(db: DatabaseSync, userId: number): string[] {
+/** What the person can choose from, in their order. */
+export function listLabels(db: DatabaseSync, userId: number, kind: LabelKind): Label[] {
 	return db
-		.prepare('SELECT name FROM tag WHERE user_id = ? ORDER BY position')
-		.all(userId)
-		.map((row) => row.name as string);
+		.prepare(
+			`SELECT id, name FROM label WHERE user_id = ? AND kind = ? AND hidden = 0 ORDER BY position`
+		)
+		.all(userId, kind)
+		.map((row) => ({ id: row.id as number, name: row.name as string }));
 }
 
-/** Replaces the tags to choose from. Days that already have a tag keep it. */
-export function setTags(db: DatabaseSync, userId: number, names: string[]): void {
-	transaction(db, () => {
-		db.prepare('DELETE FROM tag WHERE user_id = ?').run(userId);
-		const add = db.prepare('INSERT INTO tag (user_id, position, name) VALUES (?, ?, ?)');
-		names.forEach((name, position) => add.run(userId, position, name));
+export interface LabelChanges {
+	/** By id. A new name also shows on past days. '' takes it off the list, and past days keep it. */
+	names: Map<number, string>;
+	/** A name that was taken off the list comes back with its past days. */
+	added: string[];
+}
+
+/** Saves nothing, and returns the name, if a label that isn't in `names` already has one of the new names. */
+export function changeLabels(
+	db: DatabaseSync,
+	userId: number,
+	kind: LabelKind,
+	{ names, added }: LabelChanges
+): string | undefined {
+	return transaction(db, () => {
+		const renamed = [...names].filter(([, name]) => name);
+		const other = db.prepare('SELECT id FROM label WHERE user_id = ? AND kind = ? AND name = ?');
+		for (const [, name] of renamed) {
+			const id = other.get(userId, kind, name)?.id as number | undefined;
+			if (id !== undefined && !names.get(id)) return name;
+		}
+
+		const hide = db.prepare('UPDATE label SET hidden = 1 WHERE id = ? AND user_id = ?');
+		const rename = db.prepare('UPDATE label SET name = ? WHERE id = ? AND user_id = ?');
+		for (const [id, name] of names) if (!name) hide.run(id, userId);
+		// First to names nobody can type, so two labels can swap theirs.
+		for (const [id] of renamed) rename.run(`\n${id}`, id, userId);
+		for (const [id, name] of renamed) rename.run(name, id, userId);
+
+		const add = db.prepare(
+			`INSERT INTO label (user_id, kind, name, position)
+			SELECT ?1, ?2, ?3, coalesce(max(position), 0) + 1 FROM label WHERE user_id = ?1 AND kind = ?2
+			ON CONFLICT (user_id, kind, name) DO UPDATE SET hidden = 0, name = excluded.name, position = excluded.position`
+		);
+		for (const name of added) add.run(userId, kind, name);
 	});
 }

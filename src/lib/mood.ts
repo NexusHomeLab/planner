@@ -4,7 +4,17 @@ export const moods = Array.from({ length: 10 }, (_, i) => `Mood ${i + 1} of 10`)
 export interface Mood {
 	/** From 1, worst, to 10, best. */
 	value: number;
+	feelings: string[];
+	/** What shaped the day. */
 	tags: string[];
 	/** One line about the day, or ''. */
 	note: string;
+}
+
+/** What a day can have next to its value. Each person has their own list of both. */
+export type LabelKind = 'feeling' | 'tag';
+
+export interface Label {
+	id: number;
+	name: string;
 }

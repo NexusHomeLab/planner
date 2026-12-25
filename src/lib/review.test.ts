@@ -51,7 +51,9 @@ function tracked(
 }
 
 const moods = (...days: [string, number, ...string[]][]) =>
-	new Map<string, Mood>(days.map(([day, value, ...tags]) => [day, { value, tags, note: '' }]));
+	new Map<string, Mood>(
+		days.map(([day, value, ...tags]) => [day, { value, feelings: [], tags, note: '' }])
+	);
 
 /*
  * The example, worked out by hand. Weeks: 6 to 12 July, and 13 to 19 July.

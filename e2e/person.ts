@@ -59,7 +59,8 @@ export function addEntries(username: string, name: string, days: [string, number
 export function addMoods(username: string, moods: [string, number, ...string[]][]): void {
 	using db = openQuickly();
 	const { id } = findLogin(db, username)!;
-	for (const [day, value, ...tags] of moods) setMood(db, id, day, { value, tags, note: '' });
+	for (const [day, value, ...tags] of moods)
+		setMood(db, id, day, { value, feelings: [], tags, note: '' });
 }
 
 export function addWeeklyChange(username: string, monday: string, text: string): void {

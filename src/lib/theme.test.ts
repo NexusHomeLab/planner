@@ -43,7 +43,8 @@ test.each(['light', 'dark'] as const)('text is readable in %s mode', (mode) => {
 		...['bg', 'card', 'soft', 'field'].map((name) => ['mute', name] as const),
 		['on-ink', 'ink'],
 		['on-accent', 'accent'],
-		['on-toast', 'toast']
+		['on-toast', 'toast'],
+		['glass-empty', 'glass-lead']
 	] as const;
 	for (const [text, back] of pairs) {
 		const ratio = contrast(color(text, mode), color(back, mode));

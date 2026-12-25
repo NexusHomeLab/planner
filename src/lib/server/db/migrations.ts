@@ -126,5 +126,40 @@ export const migrations = [
 		PRIMARY KEY (user_id, day, tag),
 		FOREIGN KEY (user_id, day) REFERENCES mood ON DELETE CASCADE
 	) STRICT;
+	`,
+	/* 4: feelings, stored with the tags. Days point to a label, so a new name shows on past days too. */ `
+	CREATE TABLE label (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		kind TEXT NOT NULL CHECK (kind IN ('feeling', 'tag')),
+		name TEXT NOT NULL COLLATE NOCASE,
+		position INTEGER NOT NULL,
+		hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)), -- off the list, but past days keep it
+		UNIQUE (user_id, kind, name),
+		UNIQUE (user_id, id)
+	) STRICT;
+	INSERT INTO label (user_id, kind, name, position) SELECT user_id, 'tag', name, position FROM tag;
+	INSERT INTO label (user_id, kind, name, position) SELECT id, 'feeling', column2, column1 FROM user, (VALUES
+		(0, 'Happy'), (1, 'Excited'), (2, 'Grateful'), (3, 'Calm'), (4, 'Content'), (5, 'Unmotivated'),
+		(6, 'Lonely'), (7, 'Anxious'), (8, 'Irritable'), (9, 'Sad'), (10, 'Overwhelmed'), (11, 'Hopeless')
+	);
+
+	-- With the person's id in both references, a day can't have someone else's label.
+	CREATE TABLE mood_label (
+		user_id INTEGER NOT NULL,
+		day TEXT NOT NULL,
+		label_id INTEGER NOT NULL,
+		PRIMARY KEY (user_id, day, label_id),
+		FOREIGN KEY (user_id, day) REFERENCES mood ON DELETE CASCADE,
+		FOREIGN KEY (user_id, label_id) REFERENCES label (user_id, id) ON DELETE CASCADE
+	) STRICT;
+	CREATE INDEX mood_label_label ON mood_label (user_id, label_id);
+	INSERT INTO label (user_id, kind, name, position, hidden)
+		SELECT DISTINCT user_id, 'tag', tag, 1000, 1 FROM mood_tag WHERE true
+		ON CONFLICT DO NOTHING;
+	INSERT INTO mood_label SELECT mood_tag.user_id, day, label.id FROM mood_tag
+		JOIN label ON label.user_id = mood_tag.user_id AND kind = 'tag' AND name = tag;
+	DROP TABLE mood_tag;
+	DROP TABLE tag;
 	`
 ];

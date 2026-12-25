@@ -1,28 +1,51 @@
-import { moods, type Mood } from '#lib/mood.ts';
+import { moods, type Label, type Mood } from '#lib/mood.ts';
+import type { LabelChanges } from './db/mood.ts';
 import { FormError, text } from './tracker-form.ts';
 
-/** `allowed` holds the tags to choose from. Others are left out. */
-export function parseMood(form: FormData, allowed: string[]): Mood {
+/** `allowed` holds what there is to choose from. Anything else is left out. */
+export function parseMood(form: FormData, allowed: Pick<Mood, 'feelings' | 'tags'>): Mood {
 	const value = Number(text(form, 'mood'));
 	if (!Number.isInteger(value) || value < 1 || value > moods.length) {
 		throw new FormError('Choose a mood first.');
 	}
 	const note = oneLine(text(form, 'note'));
 	if (note.length > 140) throw new FormError('The line can have at most 140 characters.');
-	return { value, note, tags: allowed.filter((tag) => form.getAll('tag').includes(tag)) };
+	const chosen = (field: string, names: string[]) =>
+		names.filter((name) => form.getAll(field).includes(name));
+	return {
+		value,
+		note,
+		feelings: chosen('feeling', allowed.feelings),
+		tags: chosen('tag', allowed.tags)
+	};
 }
 
-/** One tag per line. Empty lines and repeated tags are left out. */
-export function parseTags(form: FormData): string[] {
-	const names = new Map<string, string>();
-	for (const line of text(form, 'tags').split('\n')) {
-		const name = oneLine(line);
-		if (name.length > 30) throw new FormError('A tag can have at most 30 characters.');
-		const key = name.toLowerCase();
-		if (name && !names.has(key)) names.set(key, name);
+/** `labels` are the ones on the list now. New ones are one per line, and repeated ones are left out. */
+export function parseLabels(form: FormData, labels: Label[]): LabelChanges {
+	const names = new Map(
+		labels
+			.filter(({ id }) => form.has(`label-${id}`))
+			.map(({ id }) => [id, oneLine(text(form, `label-${id}`))])
+	);
+	const taken = new Set<string>();
+	for (const { id, name: old } of labels) {
+		const name = names.get(id) ?? old;
+		if (!name) continue;
+		if (taken.has(name.toLowerCase())) throw new FormError(`“${name}” is on the list twice.`);
+		taken.add(name.toLowerCase());
 	}
-	if (names.size > 20) throw new FormError('You can have at most 20 tags.');
-	return [...names.values()];
+	const added: string[] = [];
+	for (const line of text(form, 'added').split('\n')) {
+		const name = oneLine(line);
+		if (!name || taken.has(name.toLowerCase())) continue;
+		taken.add(name.toLowerCase());
+		added.push(name);
+	}
+	if ([...names.values(), ...added].some((name) => name.length > 30)) {
+		throw new FormError('A name can have at most 30 characters.');
+	}
+	if (taken.size > 30) throw new FormError('A list can have at most 30 names.');
+	return { names, added };
 }
 
 const oneLine = (value: string) => value.trim().replace(/\s+/g, ' ');

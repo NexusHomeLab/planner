@@ -7,8 +7,14 @@ export interface User {
 	timeZone: string;
 }
 
-/** The tags everyone starts with. They can change their own. */
-const firstTags = ['Slept well', 'Outside', 'Family', 'Work', 'Tired', 'Stressful'];
+/** What everyone can choose from at first. They can change their own. */
+const firstLabels = {
+	feeling: [
+		...['Happy', 'Excited', 'Grateful', 'Calm', 'Content', 'Unmotivated'],
+		...['Lonely', 'Anxious', 'Irritable', 'Sad', 'Overwhelmed', 'Hopeless']
+	],
+	tag: ['Slept well', 'Outside', 'Family', 'Work', 'Tired', 'Stressful']
+};
 
 export function addUser(
 	db: DatabaseSync,
@@ -20,8 +26,10 @@ export function addUser(
 		const { lastInsertRowid } = db
 			.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)')
 			.run(username, passwordHash, timeZone);
-		const add = db.prepare('INSERT INTO tag (user_id, position, name) VALUES (?, ?, ?)');
-		firstTags.forEach((name, position) => add.run(lastInsertRowid, position, name));
+		const add = db.prepare('INSERT INTO label (user_id, kind, name, position) VALUES (?, ?, ?, ?)');
+		for (const [kind, names] of Object.entries(firstLabels)) {
+			names.forEach((name, position) => add.run(lastInsertRowid, kind, name, position));
+		}
 	});
 }
 
