@@ -29,8 +29,8 @@ export async function logIn(page: Page, username: string): Promise<void> {
 }
 
 /** Gives the person trackers that started on 6 July 2026, so earlier days can be tested too. */
-export function addTrackers(username: string, trackers: object[]): void {
+export function addTrackers(username: string, trackers: NewTracker[]): void {
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
-	for (const tracker of trackers) createTracker(db, id, tracker as NewTracker, '2026-07-06');
+	for (const tracker of trackers) createTracker(db, id, tracker, '2026-07-06');
 }

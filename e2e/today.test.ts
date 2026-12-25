@@ -29,7 +29,13 @@ test('yesterday can be opened, but not a day that hasn’t come', async ({ page 
 });
 
 const common = { unit: '', dueDay: null, missingIsZero: false };
-const water = { ...common, name: 'Drink water', unit: 'glasses', rule: 'at_least', period: 'day' };
+const water = {
+	...common,
+	name: 'Drink water',
+	unit: 'glasses',
+	rule: 'at_least',
+	period: 'day'
+} as const;
 
 test('one tap logs a habit, and undo restores it exactly', async ({ page }) => {
 	const username = addPerson();
@@ -61,6 +67,23 @@ test('one tap logs a habit, and undo restores it exactly', async ({ page }) => {
 
 	await page.getByRole('button', { name: 'Swim 0 of 3 days' }).click();
 	await expect(page.getByRole('button', { name: 'Swim 1 of 3 days', pressed: true })).toBeVisible();
+});
+
+test('bad input and an undo that’s too late change nothing', async ({ page, baseURL }) => {
+	const username = addPerson();
+	addTrackers(username, [{ ...water, amount: 3 }]);
+	await logIn(page, username);
+	const tracker = await page.locator('input[name=tracker]').first().inputValue();
+	const send = (action: string, form: Record<string, string>) =>
+		page.request.post(`/?/${action}`, { form, headers: { origin: baseURL! } });
+
+	expect((await send('add', { tracker, amount: 'lots' })).status()).toBe(400);
+	expect((await send('add', { tracker: 'x', amount: '1' })).status()).toBe(404);
+	await send('set', { tracker, amount: '2' });
+	const late = await send('undo', { tracker, before: '', after: '1' });
+	expect(await late.text()).toContain('It has changed since');
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Drink water 2 of 3' })).toBeVisible();
 });
 
 test('logging yesterday doesn’t change today', async ({ page }) => {

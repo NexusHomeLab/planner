@@ -107,6 +107,25 @@ test('changes to steps only cover that goal’s own steps', () => {
 	);
 });
 
+test('a finished step is enough, so the others can be removed', () => {
+	const started = { ...run, steps: [{ ...run.steps[0], finishedDay: '2026-07-08' }, run.steps[1]] };
+	const changes = parseChanges(form({ name: 'Run', 'step-5': 'Run 2K', 'step-6': '' }), started);
+	expect(changes.stepNames.get(6)).toBe('');
+	expect(changes.newSteps).toEqual([]);
+});
+
+test('changes with a mistake are refused', () => {
+	const water: Tracker = {
+		...run,
+		rule: 'at_least',
+		period: 'day',
+		steps: [],
+		targets: [{ fromDay: '2026-07-06', amount: 8 }]
+	};
+	expect(() => parseChanges(form({ name: ' ', amount: '8' }), water)).toThrow('Enter a name');
+	expect(() => parseChanges(form({ name: 'Water', amount: 'lots' }), water)).toThrow('as a number');
+});
+
 test('a total to undo to isn’t rounded, and nothing isn’t zero', () => {
 	expect(parseTotal(String(0.1 + 0.2))).toBe(0.1 + 0.2);
 	expect([parseTotal(''), parseTotal('0')]).toEqual([null, 0]);
