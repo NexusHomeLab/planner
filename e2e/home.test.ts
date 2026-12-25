@@ -9,7 +9,7 @@ test('the page loads without outside requests or sideways scrolling', async ({ p
 	});
 
 	await logIn(page, addPerson());
-	await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
 
 	expect(outside).toEqual([]);

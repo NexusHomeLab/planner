@@ -25,6 +25,16 @@ export function formatDay(day: string): string {
 	);
 }
 
+/** A day such as 2026-12-25 as `Friday 25 December`. */
+export function formatWeekday(day: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		weekday: 'long',
+		day: 'numeric',
+		month: 'long',
+		timeZone: 'UTC'
+	}).format(new Date(day));
+}
+
 /** What the tracker asks for on `day`, such as `At least 8 glasses a day`. */
 export function describe(tracker: Tracker, day: string): string {
 	const target = targetOn(tracker, day);
