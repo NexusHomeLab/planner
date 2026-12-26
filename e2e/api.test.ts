@@ -1,0 +1,120 @@
+import { expect, test } from '@playwright/test';
+import type { Access } from '../src/lib/access.ts';
+import { addDays, localDay } from '../src/lib/day.ts';
+import { createKey } from '../src/lib/server/db/api-key.ts';
+import { openDatabase } from '../src/lib/server/db/open.ts';
+import { findLogin } from '../src/lib/server/db/user.ts';
+import { addEntries, addMoods, addPerson, addTrackers, databasePath, logIn } from './person.ts';
+
+const all: Access = { habits: 'read', budgets: 'read', mood: 'read', notes: 'read' };
+
+function headersFor(username: string, access = all) {
+	using db = openDatabase(databasePath);
+	const { id } = findLogin(db, username)!;
+	return { authorization: `Bearer ${createKey(db, id, 'Test', access)}` };
+}
+
+interface Compared {
+	value: number | null;
+	change: number | null;
+}
+interface Progress {
+	habitsDone: Compared;
+	withinBudget: Compared;
+	mood: { average: Compared; checkedIn: Compared; counts: number[] };
+	habits: { name: string; value: number }[];
+	budgets: { name: string; total: number }[];
+	goals: { name: string; reached: number; target: number }[];
+}
+
+const percent = (value: number | null) => `${Math.round(value! * 100)}%`;
+
+test('Progress and the API show the same numbers', async ({ page, request }) => {
+	const username = addPerson();
+	const common = { unit: '', dueDay: null, missingIsZero: false };
+	addTrackers(username, [
+		{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
+		{ ...common, name: 'Coffees', rule: 'under', period: 'day', amount: 4 },
+		{ ...common, name: 'Guitar', rule: 'reach', period: null, amount: 200 }
+	]);
+	const days = Array.from({ length: 80 }, (_, i) => addDays('2026-07-06', i));
+	const some = (every: number, amount: (i: number) => number) =>
+		days.flatMap((day, i): [string, number][] => (i % every ? [[day, amount(i)]] : []));
+	addEntries(
+		username,
+		'Stretch',
+		some(3, () => 1)
+	);
+	addEntries(
+		username,
+		'Coffees',
+		some(4, (i) => (i % 7) + 0.5)
+	);
+	addEntries(
+		username,
+		'Guitar',
+		some(5, () => 1)
+	);
+	addMoods(
+		username,
+		some(6, (i) => (i % 10) + 1)
+	);
+	await logIn(page, username);
+	const headers = headersFor(username);
+	const card = (name: string) =>
+		page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+	for (const by of ['week', 'month', 'year']) {
+		const query = `by=${by}&day=2026-08-19`;
+		await page.goto(`/progress?${query}`);
+		const answer = await request.get(`/api/progress?${query}`, { headers });
+		const numbers = (await answer.json()) as Progress;
+
+		await expect(card('Habits done')).toContainText(percent(numbers.habitsDone.value));
+		await expect(card('Within budget')).toContainText(percent(numbers.withinBudget.value));
+		await expect(card('Average mood')).toContainText(numbers.mood.average.value!.toFixed(1));
+		await expect(card('Days checked in')).toContainText(percent(numbers.mood.checkedIn.value));
+		await expect(card('Habits')).toContainText(percent(numbers.habits[0].value));
+		await expect(card('Budgets')).toContainText(`limit 4, ${numbers.budgets[0].total} in total`);
+		const [{ reached, target }] = numbers.goals;
+		await expect(card('Goals')).toContainText(`${reached} of ${target}`);
+	}
+});
+
+test('a day and trackers can be read, and wrong questions are explained', async ({ request }) => {
+	const username = addPerson('Pacific/Kiritimati');
+	addTrackers(username, [
+		{
+			...{ name: 'Water', unit: 'glasses', rule: 'at_least', period: 'day', amount: 8 },
+			...{ dueDay: null, missingIsZero: false }
+		}
+	]);
+	addEntries(username, 'Water', [['2026-07-08', 9]]);
+	const headers = headersFor(username, { ...all, budgets: 'none', mood: 'none', notes: 'none' });
+	const get = async (address: string) => {
+		const answer = await request.get(address, { headers });
+		return [answer.status(), await answer.json()] as [number, Record<string, unknown>];
+	};
+
+	const today = localDay(new Date(), 'Pacific/Kiritimati');
+	expect(await get('/api/trackers')).toMatchObject([
+		200,
+		{ today, trackers: [{ kind: 'habit', name: 'Water', unit: 'glasses', target: 8 }] }
+	]);
+	expect((await get('/api/day'))[1]).toMatchObject({ day: today, trackers: [{ amount: null }] });
+	const [status, day] = await get('/api/day?day=2026-07-08');
+	expect(status).toBe(200);
+	expect(day).toMatchObject({ trackers: [{ amount: 9, target: 8, done: true }] });
+	expect(Object.keys(day)).toEqual(['day', 'trackers']);
+
+	expect(await get('/api/progress?by=decade')).toEqual([
+		400,
+		expect.objectContaining({ message: '“by” is week, month or year.' })
+	]);
+	for (const wrong of ['2999-01-01', '2026-02-30', 'x']) {
+		expect((await get(`/api/day?day=${wrong}`))[0]).toBe(404);
+		expect((await get(`/api/progress?day=${wrong}`))[0]).toBe(404);
+	}
+	// There is no way to change anything yet.
+	expect((await request.post('/api/day', { headers, data: {} })).status()).toBe(405);
+});
