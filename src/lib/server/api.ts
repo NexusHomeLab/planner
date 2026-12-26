@@ -15,11 +15,12 @@ import { listTracked, reviewPeriod } from './review-period.ts';
 
 const kinds = { at_least: 'habit', under: 'budget', reach: 'goal' } as const;
 
-const canRead = ({ access }: KeyUse, { rule }: Tracker) =>
-	(rule === 'under' ? access.budgets : access.habits) !== 'none';
+/** What a key may do with a tracker. */
+export const levelFor = ({ access }: KeyUse, { rule }: Tracker) =>
+	rule === 'under' ? access.budgets : access.habits;
 
 const readable = (db: DatabaseSync, key: KeyUse, lastDay: string) =>
-	listTracked(db, key.user.id, lastDay).filter(({ tracker }) => canRead(key, tracker));
+	listTracked(db, key.user.id, lastDay).filter(({ tracker }) => levelFor(key, tracker) !== 'none');
 
 export function readTrackers(db: DatabaseSync, key: KeyUse, today: string) {
 	return {

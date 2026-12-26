@@ -7,7 +7,7 @@ import {
 	type APIResponse,
 	type PlaywrightWorkerArgs
 } from '@playwright/test';
-import { createKey, listKeys } from '../src/lib/server/db/api-key.ts';
+import { createKey, listKeys, useKey } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
@@ -68,7 +68,8 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 /** These show nobody's data, so there's nothing to find on them. */
 const withoutData = ['GET /login', 'GET /health'];
 
-type Attempt = (ids: Ids, own: Ids) => [address: string, form: Record<string, string | number>];
+type Form = Record<string, string | number | boolean>;
+type Attempt = (ids: Ids, own: Ids) => [address: string, form: Form];
 
 /** Every action that changes someone's data. Each one works with the person's own ids. */
 const actions: Record<string, Attempt[]> = {
@@ -90,6 +91,15 @@ const actions: Record<string, Attempt[]> = {
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: 'Changed' }],
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: '' }]
 	],
+	'POST /api/log/amount': [
+		({ budget }) => ['/api/log/amount', { tracker: budget, day, set: 5 }],
+		({ budget }) => ['/api/log/amount', { tracker: budget, day, add: 5 }]
+	],
+	'POST /api/log/step': [
+		({ openStep }) => ['/api/log/step', { step: openStep, day, finished: true }],
+		({ finishedStep }) => ['/api/log/step', { step: finishedStep, day, finished: false }]
+	],
+	'POST /api/log/mood': [() => ['/api/log/mood', { day, value: 9, note: 'Changed' }]],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
 	'POST /progress': [() => ['/progress', { change: 'Changed' }]],
@@ -240,21 +250,19 @@ async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: 
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
 	const access = { habits: 'log', budgets: 'log', mood: 'log', notes: 'log' } as const;
-	const authorization = `Bearer ${createKey(db, id, 'Test', access)}`;
+	const key = createKey(db, id, 'Test', access);
+	// Now, so that using it later in the test doesn't change when it was last used.
+	useKey(db, key, new Date());
+	const authorization = `Bearer ${key}`;
 	const context = await request.newContext({ baseURL, extraHTTPHeaders: { authorization } });
 	await post(context, baseURL, '/login', { username, password });
 	return { username, request: context };
 }
 
-/** Sends a form like the app does, and returns the answer. */
-async function post(
-	request: APIRequestContext,
-	baseURL: string,
-	address: string,
-	form: Record<string, string | number>
-) {
+/** Sends a form like the app does, or JSON to the API, and returns the answer. */
+async function post(request: APIRequestContext, baseURL: string, address: string, form: Form) {
 	const answer = await request.post(address, {
-		form,
+		...(address.startsWith('/api/') ? { data: form } : { form }),
 		headers: { origin: baseURL, accept: 'application/json', 'x-sveltekit-action': 'true' },
 		maxRedirects: 0
 	});
