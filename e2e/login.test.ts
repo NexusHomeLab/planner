@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPerson, logIn } from './person.ts';
+import { addPerson, logIn, password } from './person.ts';
 
 test('every address except login needs a session', async ({ page, request, baseURL }) => {
 	await page.goto('/');
@@ -56,6 +56,28 @@ test('wrong passwords are refused and then slowed down', async ({ page }) => {
 			timeout: 500
 		});
 	}).toPass();
+});
+
+test('what’s typed before the page’s JavaScript starts stays', async ({ page }) => {
+	const username = addPerson();
+	const scripts = Promise.withResolvers<void>();
+	await page.route('**/*.js', async (route) => {
+		await scripts.promise;
+		await route.continue();
+	});
+	await page.goto('/login', { waitUntil: 'commit' });
+	await page.getByLabel('Username').fill(username);
+	await page.getByLabel('Password').fill(password);
+
+	// SvelteKit adds this element once the page has started.
+	const started = page.locator('#svelte-announcer');
+	await expect(started).toHaveCount(0);
+	scripts.resolve();
+	await expect(started).toHaveCount(1);
+	await expect(page.getByLabel('Username')).toHaveValue(username);
+	await expect(page.getByLabel('Password')).toHaveValue(password);
+	await page.getByRole('button', { name: 'Log in' }).click();
+	await page.waitForURL('/');
 });
 
 test.describe('without JavaScript', () => {
