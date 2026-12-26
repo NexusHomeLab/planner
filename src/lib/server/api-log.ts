@@ -110,12 +110,14 @@ function names(
 	if (sent === undefined) return onDay;
 	if (!Array.isArray(sent)) error(400, `“${kind}s” is a list of names.`);
 	const choices = [...listLabels(db, userId, kind).map(({ name }) => name), ...onDay];
-	return sent.map((name) => {
+	const chosen = sent.map((name) => {
 		const choice = choices.find((choice) => choice.toLowerCase() === asText(name).toLowerCase());
 		if (!choice)
 			error(400, `There is no ${kind} “${asText(name)}”. Choose from: ${choices.join(', ')}.`);
 		return choice;
 	});
+	// Each one once. A long list of repeats would also keep the app busy for everyone.
+	return [...new Set(chosen)];
 }
 
 function dayOf({ day }: Sent, today: string): string {
