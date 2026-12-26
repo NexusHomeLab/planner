@@ -108,6 +108,11 @@ test('a mood keeps what isn’t sent', () => {
 	expect(listMoods(db, userId, today, today).size).toBe(1);
 });
 
+test('a repeated feeling or tag counts once', () => {
+	const sent = { value: 5, feelings: ['Sad', 'sad', 'Sad'], tags: ['Work', 'work'] };
+	expect(send(logMood, sent)).toMatchObject({ after: { feelings: ['Sad'], tags: ['Work'] } });
+});
+
 test('moods have the same limits as on the pages', () => {
 	const log = (sent: Sent) => () => send(logMood, { value: 5, ...sent });
 	for (const value of [0, 11, 5.5, 'good', true]) {
