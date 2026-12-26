@@ -1,0 +1,129 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, expect, test } from 'vitest';
+import type { Access } from '#lib/access.ts';
+import { addDays } from '#lib/day.ts';
+import { readDay, readProgress, readTrackers } from './api.ts';
+import { changeEntry } from './db/entry.ts';
+import { setMood } from './db/mood.ts';
+import { openDatabase } from './db/open.ts';
+import { createTracker } from './db/tracker.ts';
+import { addUser, findLogin } from './db/user.ts';
+import { setWeeklyChange } from './db/weekly-change.ts';
+
+let db: DatabaseSync;
+let ids: { habit: number; budget: number; counted: number };
+const none: Access = { habits: 'none', budgets: 'none', mood: 'none', notes: 'none' };
+const all: Access = { habits: 'read', budgets: 'read', mood: 'read', notes: 'read' };
+const today = '2026-07-31';
+const month = { day: today, view: 'month', today } as const;
+
+const keyOf = (username: string, access: Access) => ({
+	user: { id: findLogin(db, username)!.id, username, timeZone: 'UTC' },
+	access
+});
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	addUser(db, 'robin', 'x', 'UTC');
+	addUser(db, 'sam', 'x', 'UTC');
+	const { id } = findLogin(db, 'robin')!;
+	const common = { unit: '', period: 'day', dueDay: null, missingIsZero: false } as const;
+	const start = '2026-07-01';
+	const add = (tracker: Parameters<typeof createTracker>[2]) =>
+		createTracker(db, id, tracker, start);
+	ids = {
+		habit: add({ ...common, name: 'Stretch', rule: 'at_least', amount: 1 }),
+		budget: add({ ...common, name: 'Coffees', rule: 'under', period: 'week', amount: 5 }),
+		counted: add({ ...common, name: 'Snacks', rule: 'under', amount: 2, missingIsZero: true })
+	};
+	add({ ...common, name: 'Guitar', rule: 'reach', period: null, steps: ['Tune it', 'Play it'] });
+	// Every other day: better moods with the habit and the tag, so both have a difference.
+	for (let i = 0; i < 20; i++) {
+		const day = addDays(start, i);
+		if (i % 2) changeEntry(db, id, ids.habit, day, () => 1);
+		setMood(db, id, day, {
+			value: i % 2 ? 8 : 4,
+			note: 'A private line',
+			feelings: ['Calm'],
+			tags: i % 2 ? ['Outside'] : []
+		});
+	}
+	changeEntry(db, id, ids.budget, '2026-07-20', () => 3);
+	setWeeklyChange(db, id, '2026-07-20', 'A private change');
+	return () => db.close();
+});
+
+const readAll = (access: Access, username = 'robin') => {
+	const key = keyOf(username, access);
+	return JSON.stringify([
+		readTrackers(db, key, today),
+		readDay(db, key, '2026-07-20'),
+		readProgress(db, key, month)
+	]);
+};
+
+/** Words that only belong to one part. */
+const words: [keyof Access, RegExp][] = [
+	['habits', /Stretch|Guitar|Tune it|habits/],
+	['budgets', /Coffees|Snacks|budgets/i],
+	['mood', /Calm|Outside|mood/i],
+	['notes', /private|note|weeklyChange/]
+];
+
+test.each(words)('a key for %s reads nothing else', (part) => {
+	const answers = readAll({ ...none, [part]: 'read' });
+	for (const [other, pattern] of words) {
+		expect(pattern.test(answers), other).toBe(other === part);
+	}
+	expect(readAll({ ...none, [part]: 'log' })).toBe(answers);
+});
+
+test('differences in mood only name what the key can read', () => {
+	const names = (access: Access) =>
+		readProgress(db, keyOf('robin', access), month).mood?.differences.map(({ name }) => name);
+	expect(names(all)?.sort()).toEqual(['Outside', 'Stretch']);
+	expect(names({ ...all, habits: 'none' })).toEqual(['Outside']);
+	expect(names({ ...all, mood: 'none' })).toBeUndefined();
+});
+
+test('a key never reads another person’s data', () => {
+	const answers = readAll(all, 'sam');
+	for (const word of [/Stretch|Guitar/, /Coffees|Snacks/, /Calm|Outside/, /private/]) {
+		expect(answers).not.toMatch(word);
+	}
+});
+
+test('nothing logged is null, and zero is only for a budget that says so', () => {
+	const key = keyOf('robin', all);
+	const on = (day: string) =>
+		new Map(readDay(db, key, day).trackers.map((tracker) => [tracker.id, tracker]));
+	expect(on('2026-07-20').get(ids.budget)).toMatchObject({ amount: 3, used: 3, limit: 5 });
+	expect(on('2026-07-22').get(ids.budget)).toMatchObject({ amount: null, used: 3 });
+	expect(on('2026-07-28').get(ids.budget)).toMatchObject({ amount: null, used: null });
+	expect(on('2026-07-28').get(ids.counted)).toMatchObject({ amount: null, used: 0 });
+	expect(readDay(db, key, '2026-07-28').mood).toBeNull();
+
+	const { budgets, mood } = readProgress(db, key, { ...month, view: 'week' });
+	expect(budgets?.find(({ id }) => id === ids.budget)).toMatchObject({
+		average: null,
+		total: null
+	});
+	expect(budgets?.find(({ id }) => id === ids.counted)).toMatchObject({ total: 0 });
+	expect(mood).toMatchObject({ average: { value: null }, checkedIn: { value: null } });
+
+	// Zero that someone logged is a real zero.
+	changeEntry(db, key.user.id, ids.budget, '2026-07-28', () => 0);
+	expect(on('2026-07-28').get(ids.budget)).toMatchObject({ amount: 0, used: 0 });
+	const logged = readProgress(db, key, { ...month, view: 'week' }).budgets;
+	expect(logged?.find(({ id }) => id === ids.budget)).toMatchObject({
+		average: { used: 0 },
+		total: 0
+	});
+});
+
+test('a note doesn’t say whether there is a mood', () => {
+	const key = keyOf('robin', { ...none, notes: 'read' });
+	setMood(db, key.user.id, '2026-07-28', { value: 5, note: '', feelings: [], tags: [] });
+	const [withMood, without] = ['2026-07-28', '2026-07-29'].map((day) => readDay(db, key, day));
+	expect({ ...withMood, day: '' }).toEqual({ ...without, day: '' });
+});

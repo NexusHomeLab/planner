@@ -45,6 +45,10 @@ const missing: Ids = {
 
 /** Addresses to read, by route. */
 const pages: Record<string, (ids: Ids) => string[]> = {
+	// First, because using a key shows on the page with keys.
+	'GET /api/trackers': () => ['/api/trackers'],
+	'GET /api/day': () => ['/api/day', `/api/day?day=${day}`],
+	'GET /api/progress': () => ['/api/progress', `/api/progress?by=month&day=${day}`],
 	'GET /': () => ['/', `/?day=${day}`],
 	'GET /progress': () =>
 		['week', 'month', 'year'].flatMap((by) => [
@@ -230,10 +234,14 @@ test('every route and action is in a list above', async () => {
 	expect(listed.sort()).toEqual(found.sort());
 });
 
-/** A new person, and requests with their session. */
+/** A new person, and requests with their session and with a key that can read and log everything. */
 async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: string) {
 	const username = addPerson();
-	const context = await request.newContext({ baseURL });
+	using db = openDatabase(databasePath);
+	const { id } = findLogin(db, username)!;
+	const access = { habits: 'log', budgets: 'log', mood: 'log', notes: 'log' } as const;
+	const authorization = `Bearer ${createKey(db, id, 'Test', access)}`;
+	const context = await request.newContext({ baseURL, extraHTTPHeaders: { authorization } });
 	await post(context, baseURL, '/login', { username, password });
 	return { username, request: context };
 }
@@ -310,7 +318,7 @@ function fill(username: string, word: string): Ids {
 		mood: 'none',
 		notes: 'none'
 	});
-	const [key] = listKeys(db, id);
+	const key = listKeys(db, id).at(-1)!;
 	return {
 		budget,
 		archived,

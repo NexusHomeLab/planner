@@ -33,7 +33,7 @@ test('a key is shown once, works, and stops working when it’s revoked', async 
 	await page.goto('/keys');
 	expect(await page.content()).not.toContain(key);
 
-	// There is nothing to read yet, so a key that works gets "not found".
+	// A key that works gets "not found" there, and one that doesn't a 401.
 	const app = await playwright.request.newContext({ baseURL });
 	const headers = { authorization: `Bearer ${key}` };
 	expect((await app.get('/api/nothing', { headers })).status()).toBe(404);
@@ -73,9 +73,10 @@ test('a key can’t open pages, and a login can’t use the API', async ({
 	expect(await created.json()).toMatchObject({ type: 'redirect', location: '/login' });
 	expect(listTrackers(db, id)).toEqual([]);
 
-	// There is nothing to read yet, so a key that works gets "not found".
-	expect((await app.get('/api/nothing', { headers })).status()).toBe(404);
-	for (const address of ['/api/nothing', '/api', '/mcp']) {
+	const nothing = await app.get('/api/nothing', { headers });
+	expect(nothing.status()).toBe(404);
+	expect(await nothing.json()).toEqual({ message: 'There is no such address.' });
+	for (const address of ['/api/nothing', '/api/day', '/api', '/mcp']) {
 		for (const answer of [
 			await page.request.get(address, { maxRedirects: 0 }),
 			await app.get(address, { maxRedirects: 0, headers: { authorization: 'Bearer pillar_wrong' } })
