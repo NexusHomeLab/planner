@@ -2,6 +2,9 @@
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
+
+	// Bound, because a plain value would erase what's typed before the page's JavaScript starts.
+	let username = $derived(form?.username ?? '');
 </script>
 
 <svelte:head>
@@ -19,7 +22,7 @@
 			<input
 				id="username"
 				name="username"
-				value={form?.username ?? ''}
+				bind:value={username}
 				autocomplete="username"
 				autocapitalize="none"
 				spellcheck="false"
