@@ -1,0 +1,117 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { goalProgress, isActive, total } from '#lib/progress.ts';
+import {
+	averageMood,
+	bricks,
+	budgetAverage,
+	change,
+	daysCheckedIn,
+	habitsDone,
+	habitShare,
+	isWithin,
+	moodByWeekday,
+	moodCounts,
+	moodDifferences,
+	neededDays,
+	partsOf,
+	spanAround,
+	spanBefore,
+	withinBudget,
+	type Span,
+	type Tracked,
+	type View
+} from '#lib/review.ts';
+import { listEntries } from './db/entry.ts';
+import { firstMoodDay, listMoods } from './db/mood.ts';
+import { listTrackers } from './db/tracker.ts';
+
+/** Everything the person tracks, with what was logged up to `lastDay`. */
+export function listTracked(db: DatabaseSync, userId: number, lastDay: string): Tracked[] {
+	const entries = listEntries(db, userId, lastDay);
+	return listTrackers(db, userId).map((tracker) => ({
+		tracker,
+		entries: entries.get(tracker.id) ?? new Map<string, number>()
+	}));
+}
+
+/** The numbers for the week, month or year that `day` is in, compared with the one before. */
+export function reviewPeriod(
+	db: DatabaseSync,
+	userId: number,
+	trackers: Tracked[],
+	{ day, view, today }: { day: string; view: View; today: string }
+) {
+	const span = spanAround(day, view, today);
+	const before = spanBefore(span, view);
+	const parts = partsOf(span, view);
+	const compared = (rule: (span: Span) => number | null) => {
+		const value = rule(span);
+		return { value, change: change(value, rule(before)) };
+	};
+	const habits = trackers.filter(({ tracker }) => tracker.rule === 'at_least');
+	const budgets = trackers.filter(({ tracker }) => tracker.rule === 'under');
+	const moods = listMoods(db, userId, before.first, span.until);
+	const firstMood = firstMoodDay(db, userId);
+
+	return {
+		view,
+		span,
+		parts,
+		summary: {
+			habits: compared((span) => habitsDone(habits, span)),
+			budgets: compared((span) => withinBudget(budgets, span)),
+			mood: compared((span) => averageMood(moods, span)),
+			checkedIn: compared((span) => daysCheckedIn(moods, span, firstMood))
+		},
+		// As they were at the end of the period.
+		habits: habits
+			.filter(({ tracker }) => isActive(tracker, span.until))
+			.map((habit) => ({
+				id: habit.tracker.id,
+				name: habit.tracker.name,
+				...compared((span) => habitShare(habit, span)),
+				byPart: parts.map((part) => habitShare(habit, part)),
+				bricks: bricks(habit, span.until)
+			})),
+		moodCounts: moodCounts(moods, span),
+		moodByWeekday: moodByWeekday(moods, span),
+		moodDifferences: moodDifferences(habits, moods, span).slice(0, 6),
+		neededDays: neededDays(span),
+		budgets: budgets
+			.filter(({ tracker }) => isActive(tracker, span.until))
+			.map((budget) => {
+				const average = budgetAverage(budget, span);
+				const averageBefore = budgetAverage(budget, before);
+				const { id, name, unit, period } = budget.tracker;
+				return {
+					id,
+					name,
+					unit,
+					period,
+					average,
+					total: total(budget.entries, span.first, span.until),
+					change: average && averageBefore?.used ? average.used / averageBefore.used - 1 : null,
+					byPart: parts.map((part) => {
+						const result = budgetAverage(budget, part);
+						return result && { ...result, within: isWithin(result) };
+					})
+				};
+			}),
+		goals: trackers
+			.filter(({ tracker }) => tracker.rule === 'reach' && isActive(tracker, span.until))
+			.map(({ tracker, entries }) => {
+				const { reached, target, pace, daysLeft } = goalProgress(tracker, entries, span.until);
+				const { id, name, unit, steps } = tracker;
+				return {
+					id,
+					name,
+					unit,
+					value: reached,
+					target,
+					pace,
+					daysLeft,
+					hasSteps: steps.length > 0
+				};
+			})
+	};
+}
