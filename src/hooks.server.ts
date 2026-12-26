@@ -1,6 +1,7 @@
-import { redirect } from '@sveltejs/kit';
+import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { readSessionCookie, readThemeCookie } from '#lib/server/cookie.ts';
+import { useKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
 import { sessionUser } from '#lib/server/db/session.ts';
 
@@ -12,11 +13,25 @@ export const init: ServerInit = () => {
 // Everything needs a session, including pages added later, unless it's named here.
 const withoutSession: (string | null)[] = ['/login', '/health'];
 
-export const handle: Handle = async ({ event, resolve }) => {
-	const token = readSessionCookie(event.cookies);
-	event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
+/** For other apps. These take an access key and never a session, and pages never take a key. */
+const forKeys = /^\/(api|mcp)(\/|$)/;
 
-	if (!event.locals.user && !withoutSession.includes(event.route.id)) redirect(303, '/login');
+export const handle: Handle = async ({ event, resolve }) => {
+	// An address can be written in several ways, but a route only has one id.
+	if (forKeys.test(event.route.id ?? event.url.pathname)) {
+		const key = event.request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+		event.locals.key = key ? useKey(db(), key, new Date()) : undefined;
+		if (!event.locals.key) {
+			return json(
+				{ message: 'This needs an access key that works.' },
+				{ status: 401, headers: { 'www-authenticate': 'Bearer', 'cache-control': 'no-store' } }
+			);
+		}
+	} else {
+		const token = readSessionCookie(event.cookies);
+		event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
+		if (!event.locals.user && !withoutSession.includes(event.route.id)) redirect(303, '/login');
+	}
 
 	const theme = readThemeCookie(event.cookies);
 	event.locals.theme = theme;

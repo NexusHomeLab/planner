@@ -164,5 +164,12 @@ export const migrations = [
 	`,
 	/* 5: events are gone. */ `
 	DROP TABLE event;
+	`,
+	/* 6: what an access key may do. Each part starts at no access. */ `
+	ALTER TABLE api_key ADD COLUMN habits TEXT NOT NULL DEFAULT 'none' CHECK (habits IN ('none', 'read', 'log'));
+	ALTER TABLE api_key ADD COLUMN budgets TEXT NOT NULL DEFAULT 'none' CHECK (budgets IN ('none', 'read', 'log'));
+	ALTER TABLE api_key ADD COLUMN mood TEXT NOT NULL DEFAULT 'none' CHECK (mood IN ('none', 'read', 'log'));
+	ALTER TABLE api_key ADD COLUMN notes TEXT NOT NULL DEFAULT 'none' CHECK (notes IN ('none', 'read', 'log'));
+	ALTER TABLE api_key ADD COLUMN last_used_day TEXT CHECK (last_used_day IS date(last_used_day));
 	`
 ];
