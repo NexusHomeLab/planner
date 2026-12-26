@@ -104,7 +104,8 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	await logIn(page, addPerson());
 	const create = async (form: Record<string, string>) => {
 		const headers = { origin: baseURL!, accept: 'application/json' };
-		return (await page.request.post('/keys?/create', { form, headers })).json();
+		const answer = await page.request.post('/keys?/create', { form, headers });
+		return (await answer.json()) as object;
 	};
 	for (const [name, habits] of [
 		['', 'read'],
