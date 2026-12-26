@@ -4,7 +4,7 @@ import { budgetProgress, goalProgress, isActive, isDone } from '#lib/progress.ts
 import { type Tracked, type View } from '#lib/review.ts';
 import { targetOn, type Tracker } from '#lib/tracker.ts';
 import type { KeyUse } from './db/api-key.ts';
-import { listMoods } from './db/mood.ts';
+import { listLabels, listMoods } from './db/mood.ts';
 import { getWeeklyChange } from './db/weekly-change.ts';
 import { listTracked, reviewPeriod } from './review-period.ts';
 
@@ -32,6 +32,10 @@ export function readTrackers(db: DatabaseSync, key: KeyUse, today: string) {
 				...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
 				steps: tracker.steps
 			};
+		}),
+		...(key.access.mood !== 'none' && {
+			feelings: listLabels(db, key.user.id, 'feeling').map(({ name }) => name),
+			tags: listLabels(db, key.user.id, 'tag').map(({ name }) => name)
 		})
 	};
 }

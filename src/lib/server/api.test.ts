@@ -4,7 +4,7 @@ import type { Access } from '#lib/access.ts';
 import { addDays } from '#lib/day.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
 import { changeEntry } from './db/entry.ts';
-import { setMood } from './db/mood.ts';
+import { changeLabels, setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
 import { createTracker } from './db/tracker.ts';
 import { addUser, findLogin } from './db/user.ts';
@@ -37,6 +37,9 @@ beforeEach(() => {
 		counted: add({ ...common, name: 'Snacks', rule: 'under', amount: 2, missingIsZero: true })
 	};
 	add({ ...common, name: 'Guitar', rule: 'reach', period: null, steps: ['Tune it', 'Play it'] });
+	// Names that nobody has from the start.
+	changeLabels(db, id, 'feeling', { names: new Map(), added: ['Dreamy'] });
+	changeLabels(db, id, 'tag', { names: new Map(), added: ['Riverside'] });
 	// Every other day: better moods with the habit and the tag, so both have a difference.
 	for (let i = 0; i < 20; i++) {
 		const day = addDays(start, i);
@@ -44,8 +47,8 @@ beforeEach(() => {
 		setMood(db, id, day, {
 			value: i % 2 ? 8 : 4,
 			note: 'A private line',
-			feelings: ['Calm'],
-			tags: i % 2 ? ['Outside'] : []
+			feelings: ['Dreamy'],
+			tags: i % 2 ? ['Riverside'] : []
 		});
 	}
 	changeEntry(db, id, ids.budget, '2026-07-20', () => 3);
@@ -66,7 +69,7 @@ const readAll = (access: Access, username = 'robin') => {
 const words: [keyof Access, RegExp][] = [
 	['habits', /Stretch|Guitar|Tune it|habits/],
 	['budgets', /Coffees|Snacks|budgets/i],
-	['mood', /Calm|Outside|mood/i],
+	['mood', /Dreamy|Riverside|mood/i],
 	['notes', /private|note|weeklyChange/]
 ];
 
@@ -81,14 +84,14 @@ test.each(words)('a key for %s reads nothing else', (part) => {
 test('differences in mood only name what the key can read', () => {
 	const names = (access: Access) =>
 		readProgress(db, keyOf('robin', access), month).mood?.differences.map(({ name }) => name);
-	expect(names(all)?.sort()).toEqual(['Outside', 'Stretch']);
-	expect(names({ ...all, habits: 'none' })).toEqual(['Outside']);
+	expect(names(all)?.sort()).toEqual(['Riverside', 'Stretch']);
+	expect(names({ ...all, habits: 'none' })).toEqual(['Riverside']);
 	expect(names({ ...all, mood: 'none' })).toBeUndefined();
 });
 
 test('a key never reads another person’s data', () => {
 	const answers = readAll(all, 'sam');
-	for (const word of [/Stretch|Guitar/, /Coffees|Snacks/, /Calm|Outside/, /private/]) {
+	for (const word of [/Stretch|Guitar/, /Coffees|Snacks/, /Dreamy|Riverside/, /private/]) {
 		expect(answers).not.toMatch(word);
 	}
 });
