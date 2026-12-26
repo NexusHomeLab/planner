@@ -1,0 +1,147 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { levels, parts, type Access, type Part } from '#lib/access.ts';
+	import { formatDay } from '#lib/format.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	/** Only what the key can use. */
+	const allowed = (access: Access) =>
+		(Object.keys(parts) as Part[]).filter((part) => access[part] !== 'none');
+</script>
+
+<svelte:head>
+	<title>Access keys · Pillar</title>
+</svelte:head>
+
+<main class="page">
+	<h1>Access keys</h1>
+	<p>A key lets another app or an assistant use your data without your password.</p>
+
+	{#if form?.message}
+		<p class="notice" role="alert">{form.message}</p>
+	{/if}
+	{#if form?.created}
+		<section class="card" role="status">
+			<h2>Copy the key for {form.created.name}</h2>
+			<p>This is the only time it’s shown. Anyone who has it can use it.</p>
+			<code>{form.created.key}</code>
+		</section>
+	{/if}
+
+	<section class="card">
+		<h2>New key</h2>
+		<form method="POST" action="?/create" class="fields" {@attach enhance()}>
+			<div class="wide">
+				<label for="name">Name</label>
+				<input id="name" name="name" maxlength="30" placeholder="iPhone shortcut" required />
+			</div>
+			{#each Object.entries(parts) as [part, title] (part)}
+				<div>
+					<label for={part}>{title}</label>
+					<select id={part} name={part} aria-describedby={part === 'notes' ? 'hint' : undefined}>
+						{#each Object.entries(levels) as [level, name] (level)}
+							<option value={level}>{name}</option>
+						{/each}
+					</select>
+				</div>
+			{/each}
+			<small id="hint" class="wide">
+				Written notes are the line you add to a mood and your change for the week.
+			</small>
+			<button class="button">Create key</button>
+		</form>
+	</section>
+
+	{#if data.keys.length}
+		<section class="card">
+			<h2>Your keys</h2>
+			<ul>
+				{#each data.keys as { id, name, access, lastUsedDay } (id)}
+					<li>
+						<h3>{name}</h3>
+						<dl>
+							{#each allowed(access) as part (part)}
+								<div>
+									<dt>{parts[part]}</dt>
+									<dd>{levels[access[part]]}</dd>
+								</div>
+							{/each}
+						</dl>
+						<small>{lastUsedDay ? `Last used ${formatDay(lastUsedDay)}` : 'Never used'}</small>
+						<details>
+							<summary>Revoke</summary>
+							<p>Anything that uses this key stops working at once. It can’t be undone.</p>
+							<form method="POST" action="?/revoke" {@attach enhance()}>
+								<input type="hidden" name="key" value={id} />
+								<button class="button">Revoke {name}</button>
+							</form>
+						</details>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+</main>
+
+<style>
+	p {
+		margin: 0;
+	}
+
+	section > :is(p, code, form) {
+		margin-top: 12px;
+	}
+
+	code {
+		display: block;
+		padding: 12px 14px;
+		border-radius: 12px;
+		background: var(--soft);
+		font-size: 16px;
+		overflow-wrap: anywhere;
+		user-select: all;
+	}
+
+	ul {
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		padding: 16px 0 8px;
+		border-top: 1px solid var(--line);
+		overflow-wrap: anywhere;
+	}
+
+	li:first-child {
+		border: 0;
+	}
+
+	h3 {
+		font: 600 18px var(--body);
+	}
+
+	dl {
+		margin: 6px 0;
+	}
+
+	dl div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 12px;
+		justify-content: space-between;
+		max-width: 420px;
+	}
+
+	dd {
+		margin: 0;
+		font-weight: 600;
+	}
+
+	details p {
+		margin-bottom: 12px;
+	}
+</style>

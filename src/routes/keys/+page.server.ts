@@ -1,0 +1,42 @@
+import { error, fail } from '@sveltejs/kit';
+import { isLevel, type Access, type Part } from '#lib/access.ts';
+import { createKey, listKeys, revokeKey } from '#lib/server/db/api-key.ts';
+import { db } from '#lib/server/db/index.ts';
+import { signedIn } from '#lib/server/signed-in.ts';
+import { text } from '#lib/server/tracker-form.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = ({ locals }) => ({
+	keys: listKeys(db(), signedIn(locals).id)
+});
+
+export const actions: Actions = {
+	create: async ({ locals, request }) => {
+		const { id: userId } = signedIn(locals);
+		const form = await request.formData();
+		const name = text(form, 'name');
+		if (!name) return fail(400, { message: 'Enter a name.' });
+		if (name.length > 30) return fail(400, { message: 'A name can have up to 30 characters.' });
+
+		const level = (part: Part) => {
+			const value = text(form, part);
+			return isLevel(value) ? value : 'none';
+		};
+		const access: Access = {
+			habits: level('habits'),
+			budgets: level('budgets'),
+			mood: level('mood'),
+			notes: level('notes')
+		};
+		if (Object.values(access).every((level) => level === 'none')) {
+			return fail(400, { message: 'Choose at least one thing the key can read.' });
+		}
+		return { created: { name, key: createKey(db(), userId, name, access) } };
+	},
+	revoke: async ({ locals, request }) => {
+		const { id: userId } = signedIn(locals);
+		const id = Number(text(await request.formData(), 'key'));
+		if (!revokeKey(db(), userId, id)) error(404, 'There is no such key.');
+		return { message: 'Key revoked. It no longer works.' };
+	}
+};
