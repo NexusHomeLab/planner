@@ -27,6 +27,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 				{ status: 401, headers: { 'www-authenticate': 'Bearer', 'cache-control': 'no-store' } }
 			);
 		}
+		// Not the error page, which is for people.
+		if (!event.route.id) return json({ message: 'There is no such address.' }, { status: 404 });
 	} else {
 		const token = readSessionCookie(event.cookies);
 		event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
