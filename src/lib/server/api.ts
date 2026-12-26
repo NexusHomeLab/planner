@@ -104,7 +104,7 @@ export function readProgress(
 			withinBudget: summary.budgets,
 			budgets: review.budgets.map(({ total, ...budget }) => ({
 				...budget,
-				total: budget.average ? total : null
+				total: budget.average === null ? null : total
 			}))
 		}),
 		...(access.mood !== 'none' && {

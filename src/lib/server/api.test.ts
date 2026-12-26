@@ -110,6 +110,15 @@ test('nothing logged is null, and zero is only for a budget that says so', () =>
 	});
 	expect(budgets?.find(({ id }) => id === ids.counted)).toMatchObject({ total: 0 });
 	expect(mood).toMatchObject({ average: { value: null }, checkedIn: { value: null } });
+
+	// Zero that someone logged is a real zero.
+	changeEntry(db, key.user.id, ids.budget, '2026-07-28', () => 0);
+	expect(on('2026-07-28').get(ids.budget)).toMatchObject({ amount: 0, used: 0 });
+	const logged = readProgress(db, key, { ...month, view: 'week' }).budgets;
+	expect(logged?.find(({ id }) => id === ids.budget)).toMatchObject({
+		average: { used: 0 },
+		total: 0
+	});
 });
 
 test('a note doesn’t say whether there is a mood', () => {
