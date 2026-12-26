@@ -52,6 +52,11 @@ docker compose exec planner node src/commands/user.ts password robin
 
 A new password logs that person out everywhere. Their access keys keep working until they're revoked. In development, leave out `docker compose exec planner`.
 
+## Other apps and assistants
+
+Access keys, at the bottom of Trackers, let another app or an assistant read your data. [`docs/api.md`](docs/api.md)
+explains how.
+
 ## Backups
 
 This saves a copy of the database, and is safe while the app is running. The second command takes it out of the container:
