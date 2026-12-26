@@ -64,7 +64,7 @@ test('a key can’t open pages, and a login can’t use the API', async ({
 	});
 	const app = await playwright.request.newContext({ baseURL });
 	const headers = { authorization: `Bearer ${key}`, origin: baseURL! };
-	for (const address of ['/', '/keys', '/trackers']) {
+	for (const address of ['/', '/progress', '/keys', '/trackers']) {
 		const answer = await app.get(address, { headers, maxRedirects: 0 });
 		expect(answer.headers().location).toBe('/login');
 	}
@@ -95,6 +95,27 @@ test('a key needs something to read', async ({ page }) => {
 	await expect(page.getByRole('alert')).toContainText('at least one');
 	await expect(page.getByLabel('Name')).toHaveValue('Phone');
 	await expect(page.getByRole('heading', { name: 'Your keys' })).toHaveCount(0);
+});
+
+test('a key with a missing or long name or an unknown permission is refused', async ({
+	page,
+	baseURL
+}) => {
+	await logIn(page, addPerson());
+	const create = async (form: Record<string, string>) => {
+		const headers = { origin: baseURL!, accept: 'application/json' };
+		return (await page.request.post('/keys?/create', { form, headers })).json();
+	};
+	for (const [name, habits] of [
+		['', 'read'],
+		['x'.repeat(31), 'read'],
+		['Phone', 'everything']
+	]) {
+		expect(await create({ name, habits })).toMatchObject({ type: 'failure', status: 400 });
+	}
+	expect(await create({ name: 'x'.repeat(30), habits: 'read' })).toMatchObject({ type: 'success' });
+	await page.goto('/keys');
+	await expect(page.getByRole('listitem')).toHaveCount(1);
 });
 
 test.describe('without JavaScript', () => {
