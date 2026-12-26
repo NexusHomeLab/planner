@@ -5,8 +5,8 @@ import type { User } from './user.ts';
 /** How long a login lasts. */
 export const sessionDays = 90;
 
-/** Only this hash is stored, so a copy of the database can't be used to log in. */
-const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+/** Only this hash is stored, so a copy of the database can't be used to log in. Also used for access keys. */
+export const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Starts a session and returns its secret token, which goes in the person's cookie. */
 export function startSession(db: DatabaseSync, userId: number, now: Date): string {
