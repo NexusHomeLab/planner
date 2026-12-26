@@ -50,7 +50,7 @@ docker compose exec planner node src/commands/user.ts add robin Europe/Paris
 docker compose exec planner node src/commands/user.ts password robin
 ```
 
-A new password logs that person out everywhere. In development, leave out `docker compose exec planner`.
+A new password logs that person out everywhere. Their access keys keep working until they're revoked. In development, leave out `docker compose exec planner`.
 
 ## Backups
 

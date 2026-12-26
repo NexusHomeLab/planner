@@ -7,6 +7,7 @@ import {
 	type APIResponse,
 	type PlaywrightWorkerArgs
 } from '@playwright/test';
+import { createKey, listKeys } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
@@ -30,6 +31,7 @@ interface Ids {
 	openStep: number;
 	finishedStep: number;
 	tag: number;
+	key: number;
 }
 const missing: Ids = {
 	budget: 999999999,
@@ -37,7 +39,8 @@ const missing: Ids = {
 	goal: 999999999,
 	openStep: 999999999,
 	finishedStep: 999999999,
-	tag: 999999999
+	tag: 999999999,
+	key: 999999999
 };
 
 /** Addresses to read, by route. */
@@ -54,6 +57,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 		`/trackers/${ids.archived}`,
 		`/trackers/${ids.goal}`
 	],
+	'GET /keys': () => ['/keys'],
 	'GET /login': () => ['/login'],
 	'GET /health': () => ['/health']
 };
@@ -82,6 +86,8 @@ const actions: Record<string, Attempt[]> = {
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: 'Changed' }],
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: '' }]
 	],
+	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
+	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
 	'POST /progress': [() => ['/progress', { change: 'Changed' }]],
 	'POST /trackers': [
 		() => ['/trackers', { kind: 'habit', name: 'Changed', period: 'day', amount: 1 }]
@@ -298,7 +304,22 @@ function fill(username: string, word: string): Ids {
 	});
 	setWeeklyChange(db, id, start, `${word} change`);
 	const tag = listLabels(db, id, 'tag').find(({ name }) => name === `${word} label`)!;
-	return { budget, archived, goal, openStep: open.id, finishedStep: finished.id, tag: tag.id };
+	createKey(db, id, `${word} key`, {
+		habits: 'read',
+		budgets: 'none',
+		mood: 'none',
+		notes: 'none'
+	});
+	const [key] = listKeys(db, id);
+	return {
+		budget,
+		archived,
+		goal,
+		openStep: open.id,
+		finishedStep: finished.id,
+		tag: tag.id,
+		key: key.id
+	};
 }
 
 /** All a person has. If a new kind of data is missing here, the test of the action that changes it fails. */
@@ -311,6 +332,7 @@ function everything(username: string) {
 		moods: listMoods(db, id, '0000-01-01', '9999-12-31'),
 		feelings: listLabels(db, id, 'feeling'),
 		tags: listLabels(db, id, 'tag'),
-		weeklyChange: getWeeklyChange(db, id, '9999-12-31')
+		weeklyChange: getWeeklyChange(db, id, '9999-12-31'),
+		keys: listKeys(db, id)
 	};
 }
