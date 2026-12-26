@@ -55,7 +55,9 @@ steps. `missingIsZero` is for budgets that count a day without an entry as zero.
 				{ "id": 2, "name": "Pack", "finishedDay": null }
 			]
 		}
-	]
+	],
+	"feelings": ["Happy", "Calm"],
+	"tags": ["Outside", "Work"]
 }
 ```
 
@@ -195,11 +197,10 @@ The key is inside the shortcut, so make a key only for this, and don't share the
 
 These come with a `message`.
 
-| Status | Means                                                                                        |
-| ------ | -------------------------------------------------------------------------------------------- |
-| 400    | Something in the request is wrong. The message says what                                     |
-| 401    | The key is missing, wrong or revoked                                                         |
-| 403    | The key can read this, but not log it. Or `Content-Type: application/json` is missing        |
-| 404    | No such address, nothing with that `id` that this key can read, or it wasn't in use that day |
-| 404    | When reading: a day that isn't real, is in the future or is before 2000                      |
-| 405    | `POST` where only `GET` works, or the other way around                                       |
+| Status | Means                                                                                                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | Something in the request is wrong. The message says what                                                                                                                   |
+| 401    | The key is missing, wrong or revoked                                                                                                                                       |
+| 403    | The key can read this, but not log it. Or `Content-Type: application/json` is missing                                                                                      |
+| 404    | No such address, nothing with that `id` that this key can read, or it wasn't in use that day. When reading, also a day that isn't real, is in the future or is before 2000 |
+| 405    | `POST` where only `GET` works, or the other way around                                                                                                                     |
