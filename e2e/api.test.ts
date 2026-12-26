@@ -38,26 +38,27 @@ test('Progress and the API show the same numbers', async ({ page, request }) => 
 		{ ...common, name: 'Guitar', rule: 'reach', period: null, amount: 200 }
 	]);
 	const days = Array.from({ length: 80 }, (_, i) => addDays('2026-07-06', i));
-	const some = (every: number, amount: (i: number) => number) =>
+	/** Every day except one in `every`. */
+	const allBut = (every: number, amount: (i: number) => number) =>
 		days.flatMap((day, i): [string, number][] => (i % every ? [[day, amount(i)]] : []));
 	addEntries(
 		username,
 		'Stretch',
-		some(3, () => 1)
+		allBut(3, () => 1)
 	);
 	addEntries(
 		username,
 		'Coffees',
-		some(4, (i) => (i % 7) + 0.5)
+		allBut(4, (i) => (i % 7) + 0.5)
 	);
 	addEntries(
 		username,
 		'Guitar',
-		some(5, () => 1)
+		allBut(5, () => 1)
 	);
 	addMoods(
 		username,
-		some(6, (i) => (i % 10) + 1)
+		allBut(6, (i) => (i % 10) + 1)
 	);
 	await logIn(page, username);
 	const headers = headersFor(username);
