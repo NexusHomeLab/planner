@@ -81,6 +81,14 @@ test.each(words)('a key for %s reads nothing else', (part) => {
 	expect(readAll({ ...none, [part]: 'log' })).toBe(answers);
 });
 
+test('a key for moods gets the feelings and tags to choose from', () => {
+	const read = (access: Access) => readTrackers(db, keyOf('robin', access), month.today);
+	const { feelings, tags } = read({ ...none, mood: 'read' });
+	expect(feelings).toContain('Dreamy');
+	expect(tags).toContain('Riverside');
+	expect(Object.keys(read({ ...all, mood: 'none' }))).toEqual(['today', 'trackers']);
+});
+
 test('differences in mood only name what the key can read', () => {
 	const names = (access: Access) =>
 		readProgress(db, keyOf('robin', access), month).mood?.differences.map(({ name }) => name);

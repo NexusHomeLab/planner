@@ -195,12 +195,12 @@ The key is inside the shortcut, so make a key only for this, and don't share the
 
 ## Errors
 
-These come with a `message`.
+These come with a `message`. Two are plain text: 405, and 403 when the `Content-Type` is missing.
 
 | Status | Means                                                                                                                                                                      |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | Something in the request is wrong. The message says what                                                                                                                   |
 | 401    | The key is missing, wrong or revoked                                                                                                                                       |
-| 403    | The key can read this, but not log it. Or `Content-Type: application/json` is missing                                                                                      |
+| 403    | This key can't log that. Or `Content-Type: application/json` is missing                                                                                                    |
 | 404    | No such address, nothing with that `id` that this key can read, or it wasn't in use that day. When reading, also a day that isn't real, is in the future or is before 2000 |
 | 405    | `POST` where only `GET` works, or the other way around                                                                                                                     |
