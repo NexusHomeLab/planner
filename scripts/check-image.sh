@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the image and checks it with the sample Compose file: it starts with no other setup, a person can be added and
-# log in (SQLite and argon2), the data survives a new container, and the health check notices a missing database.
+# log in (SQLite and argon2), an assistant can connect, the data survives a new container, and the health check
+# notices a missing database.
 # It uses its own project name, so it can't touch a planner that's already here. Port 3000 must be free.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,6 +34,13 @@ expect 'a wrong password is refused' 400 \
 expect 'the right password logs in' 303 \
 	"$(page --header 'Origin: http://localhost:3000' --header 'Accept: text/html' --data-urlencode 'password=an invented password' --data 'username=robin' http://localhost:3000/login)"
 expect 'Today opens' 200 "$(page http://localhost:3000/)"
+
+key=$(curl --silent --cookie "$jar" --header 'Origin: http://localhost:3000' --header 'Accept: text/html' \
+	--data 'name=Check&habits=read' 'http://localhost:3000/keys?/create' | grep --only-matching --extended-regexp --max-count 1 'pillar_[A-Za-z0-9_-]{43}')
+expect 'an assistant can connect' 200 \
+	"$(page --header "Authorization: Bearer $key" --header 'Content-Type: application/json' \
+		--header 'Accept: application/json, text/event-stream' \
+		--data '{ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }' http://localhost:3000/mcp)"
 
 compose exec --no-TTY planner node src/commands/backup.ts /data/copy.db
 compose up --detach --wait --pull never --force-recreate
