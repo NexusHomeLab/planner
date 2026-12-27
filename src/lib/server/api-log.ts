@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit';
 import { allows } from '#lib/access.ts';
 import type { LabelKind, Mood } from '#lib/mood.ts';
 import { isActive } from '#lib/progress.ts';
+import type { View } from '#lib/review.ts';
 import type { Tracker } from '#lib/tracker.ts';
 import { levelFor } from './api.ts';
 import { usableDay } from './chosen-day.ts';
@@ -129,6 +130,13 @@ export function dayOf({ day }: Sent, today: string): string {
 	return usable;
 }
 
+export const views: View[] = ['week', 'month', 'year'];
+export function viewOf(by: unknown): View {
+	const view = by === undefined ? 'week' : views.find((view) => view === by);
+	if (!view) error(400, '“by” is week, month or year.');
+	return view;
+}
+
 /** Shortcuts often send a number as text. */
 export const asText = (value: unknown) =>
 	typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
@@ -136,7 +144,9 @@ export const asText = (value: unknown) =>
 /** So that a field with a typing error isn't ignored without a word. */
 export function onlyFields(sent: Sent, fields: string[]): void {
 	const other = Object.keys(sent).find((field) => !fields.includes(field));
-	if (other !== undefined) error(400, `There is no field “${other}”. Use: ${fields.join(', ')}.`);
+	if (other === undefined) return;
+	const use = fields.length ? `Use: ${fields.join(', ')}.` : 'Send nothing.';
+	error(400, `There is no field “${other}”. ${use}`);
 }
 
 /** Turns what's wrong with a form into an answer. */

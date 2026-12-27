@@ -3,10 +3,18 @@ import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotoc
 import { isHttpError } from '@sveltejs/kit';
 import { allows, type Access } from '#lib/access.ts';
 import { moods } from '#lib/mood.ts';
-import type { View } from '#lib/review.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
 import { addTracker } from './api-change.ts';
-import { dayOf, logAmount, logMood, logStep, type Sent } from './api-log.ts';
+import {
+	dayOf,
+	logAmount,
+	logMood,
+	logStep,
+	onlyFields,
+	viewOf,
+	views,
+	type Sent
+} from './api-log.ts';
 import { recorded } from './activity.ts';
 import type { Action } from './db/activity.ts';
 import type { KeyUse } from './db/api-key.ts';
@@ -26,10 +34,22 @@ const day = {
 	type: 'string',
 	description: 'YYYY-MM-DD, from 2000 until today. Leave it out for today.'
 };
-const views: View[] = ['week', 'month', 'year'];
 const names = { type: 'array', items: { type: 'string' } };
+/**
+ * Tells the assistant what to send. What it sends isn't checked here: Pillar's own functions do that for the API anyway,
+ * and only what reaches them is recorded.
+ */
 const input = (properties: Record<string, object>, required: string[] = []) =>
-	fromJsonSchema<Sent>({ type: 'object', properties, required, additionalProperties: false });
+	fromJsonSchema<Sent>(
+		{ type: 'object', properties, required, additionalProperties: false },
+		{
+			getValidator: () => (sent) => ({
+				valid: true,
+				data: (sent ?? {}) as never,
+				errorMessage: undefined
+			})
+		}
+	);
 
 interface Tool {
 	name: Action;
@@ -49,14 +69,20 @@ const tools: Tool[] = [
 		input: input({}),
 		offered: ({ habits, budgets, mood }) =>
 			[habits, budgets, mood].some((level) => level !== 'none'),
-		run: readTrackers
+		run: (db, key, today, sent) => {
+			onlyFields(sent, []);
+			return readTrackers(db, key, today);
+		}
 	},
 	{
 		name: 'read_day',
 		description: 'Reads what was logged on a day, and how each tracker stands on it.',
 		input: input({ day }),
 		offered: () => true,
-		run: (db, key, today, sent) => readDay(db, key, dayOf(sent, today))
+		run: (db, key, today, sent) => {
+			onlyFields(sent, ['day']);
+			return readDay(db, key, dayOf(sent, today));
+		}
 	},
 	{
 		name: 'read_progress',
@@ -69,8 +95,8 @@ const tools: Tool[] = [
 		offered: ({ habits, budgets, mood }) =>
 			[habits, budgets, mood].some((level) => level !== 'none'),
 		run: (db, key, today, sent) => {
-			const view = views.find((view) => view === sent.by) ?? 'week';
-			return readProgress(db, key, { day: dayOf(sent, today), view, today });
+			onlyFields(sent, ['by', 'day']);
+			return readProgress(db, key, { day: dayOf(sent, today), view: viewOf(sent.by), today });
 		}
 	},
 	{

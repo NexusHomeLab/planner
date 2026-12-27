@@ -130,7 +130,6 @@ test('logging changes the day, and what’s wrong is explained', async () => {
 	});
 	expect(await call(all, 'log_amount', { tracker: 999, add: 1 })).toMatch(/no such thing/);
 	expect(await call(all, 'read_day', { day: '2026-07-11' })).toMatch(/until today/);
-	expect(await call(all, 'read_day', { dya: today })).toMatch(/dya|additional/);
 	expect(await call(all, 'log_mood', { feelings: ['Hungry'] })).toMatch(/Choose from: Happy/);
 });
 
@@ -148,6 +147,33 @@ test('a change, a refused one and reading are recorded', async () => {
 		},
 		{ keyName: 'Test', outcome: 'change', changes: [{ field: 'amount', before: null, after: '2' }] }
 	]);
+});
+
+test('a call that doesn’t fit the tool’s description is explained and recorded', async () => {
+	const calls: [name: string, sent: object, reason: RegExp][] = [
+		['list_trackers', { all: true }, /no field “all”. Send nothing/],
+		['read_day', { dya: today }, /no field “dya”/],
+		['read_progress', { by: 'decade' }, /“by” is/],
+		['read_progress', { form: today }, /no field “form”/],
+		['log_amount', { add: 1 }, /no such thing/],
+		['log_amount', { tracker: water, add: -1 }, /as a number/],
+		['log_step', { step: 1, finished: 'yes' }, /true or false/],
+		['log_mood', { value: 5.5 }, /Choose a mood/],
+		['log_mood', { value: 5, note: 'x'.repeat(141) }, /140/],
+		['create_tracker', { kind: 'habit', period: 'day' }, /Enter a name/],
+		['create_tracker', { kind: 'chore', name: 'Dishes' }, /“kind” is/]
+	];
+	for (const [name, sent, reason] of calls) {
+		expect(await call({ ...all, habits: 'change' }, name, sent), name).toMatch(reason);
+		const [entry] = listActivity(db, findLogin(db, 'robin')!.id);
+		expect(entry).toMatchObject({ action: name, outcome: 'refused' });
+		expect(entry.reason).toMatch(reason);
+	}
+	expect(listActivity(db, findLogin(db, 'robin')!.id)).toHaveLength(calls.length);
+	expect(await resultOf(await ask(all, 'tools/call', { name: 'list_trackers' }))).toHaveProperty(
+		'content'
+	);
+	expect(listActivity(db, findLogin(db, 'robin')!.id)[0].outcome).toBe('read');
 });
 
 test('a tracker is created, and what’s wrong is explained and recorded', async () => {
