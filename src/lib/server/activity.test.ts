@@ -1,0 +1,92 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, expect, test } from 'vitest';
+import { recorded } from './activity.ts';
+import { logAmount, logMood, logStep, type Sent } from './api-log.ts';
+import { listActivity, type Action } from './db/activity.ts';
+import { createKey, useKey } from './db/api-key.ts';
+import { listEntries } from './db/entry.ts';
+import { openDatabase } from './db/open.ts';
+import { createTracker, listTrackers } from './db/tracker.ts';
+import { addUser, findLogin } from './db/user.ts';
+
+let db: DatabaseSync;
+let robin: number;
+let sam: number;
+let key: string;
+const today = '2026-07-10';
+const access = { habits: 'log', budgets: 'log', mood: 'log', notes: 'log' } as const;
+const common = { unit: '', period: null, dueDay: null, missingIsZero: false } as const;
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	addUser(db, 'robin', 'x', 'UTC');
+	addUser(db, 'sam', 'x', 'UTC');
+	robin = findLogin(db, 'robin')!.id;
+	sam = findLogin(db, 'sam')!.id;
+	key = createKey(db, robin, 'Phone', access);
+	return () => db.close();
+});
+
+type Run = Parameters<typeof recorded>[4];
+const send = (action: Action, run: Run, sent: Sent) =>
+	recorded(db, { ...useKey(db, key, new Date())!, today }, action, sent, run);
+const last = () => listActivity(db, robin)[0];
+
+test('a step and a mood have their values before and after', () => {
+	createTracker(db, robin, { ...common, name: 'Trip', rule: 'reach', steps: ['Book'] }, today);
+	const [{ id }] = listTrackers(db, robin)[0].steps;
+	send('log_step', logStep, { step: id, finished: true });
+	const changes = [{ field: 'finished', before: null, after: '10 July 2026' }];
+	expect(last()).toMatchObject({ keyName: 'Phone', about: 'Trip: Book', changes });
+
+	send('log_mood', logMood, { value: 4, feelings: ['Calm', 'Sad'] });
+	send('log_mood', logMood, { value: 7, feelings: [] });
+	expect(last()).toMatchObject({ outcome: 'change', day: today });
+	expect(last().changes).toEqual([
+		{ field: 'value', before: '4', after: '7' },
+		{ field: 'feelings', before: 'Calm, Sad', after: null },
+		{ field: 'tags', before: null, after: null }
+	]);
+});
+
+test('notes and access keys are never recorded', () => {
+	send('log_mood', logMood, { value: 5, note: 'Private' });
+	expect(last()).toMatchObject({ outcome: 'change', note: true });
+	send('log_mood', logMood, { value: 6 });
+	expect(last().note).toBeUndefined();
+	for (const sent of [
+		{ value: 11, note: 'Private' },
+		{ value: 5, notes: 'Private' },
+		{ value: 5, tags: [key] },
+		{ value: key }
+	]) {
+		expect(() => send('log_mood', logMood, sent)).toThrow();
+	}
+	expect(last().sent).toBe('value: "(access key)"');
+	const rows = JSON.stringify(db.prepare('SELECT * FROM activity').all());
+	expect(rows).toContain('note: (not recorded)');
+	expect(rows).not.toMatch(/Private|pillar_/);
+});
+
+test('a long text is cut off', () => {
+	expect(() => send('log_mood', logMood, { tags: ['x'.repeat(1e5)] })).toThrow();
+	expect(last().sent).toHaveLength(1000);
+	expect(last().reason).toHaveLength(1000);
+});
+
+test('another person’s tracker is recorded without its name', () => {
+	const tracker = { ...common, name: 'Hidden', rule: 'reach', amount: 5 } as const;
+	const id = createTracker(db, sam, tracker, today);
+	expect(() => send('log_amount', logAmount, { tracker: id, add: 1 })).toThrow();
+	expect(last()).toMatchObject({ outcome: 'refused', sent: `tracker: ${id}, add: 1` });
+	expect(last().about).toBeUndefined();
+	expect(listActivity(db, sam)).toEqual([]);
+});
+
+test('a change isn’t saved when it can’t be recorded', () => {
+	const tracker = { ...common, name: 'Guitar', rule: 'reach', amount: 5 } as const;
+	const id = createTracker(db, robin, tracker, today);
+	db.exec('DROP TABLE activity');
+	expect(() => send('log_amount', logAmount, { tracker: id, add: 1 })).toThrow('activity');
+	expect(listEntries(db, robin, today).size).toBe(0);
+});

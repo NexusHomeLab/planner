@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
 import { answerMcp } from './mcp.ts';
+import { listActivity } from './db/activity.ts';
 import { setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
 import { createTracker } from './db/tracker.ts';
@@ -27,6 +28,7 @@ beforeEach(() => {
 
 const keyOf = (access: Access) => ({
 	user: { id: findLogin(db, 'robin')!.id, username: 'robin', timeZone: 'UTC' },
+	name: 'Test',
 	access
 });
 
@@ -125,7 +127,24 @@ test('logging changes the day, and what’s wrong is explained', async () => {
 	expect(await call(all, 'log_mood', { feelings: ['Hungry'] })).toMatch(/Choose from: Happy/);
 });
 
+test('a change, a refused one and reading are recorded', async () => {
+	await call(all, 'log_amount', { tracker: water, add: 2 });
+	await call(all, 'log_amount', { tracker: water, add: 2, set: 2 });
+	await call(all, 'read_progress', { by: 'month' });
+	expect(listActivity(db, findLogin(db, 'robin')!.id)).toMatchObject([
+		{ action: 'read_progress', outcome: 'read', about: 'July 2026' },
+		{
+			action: 'log_amount',
+			outcome: 'refused',
+			about: 'Water',
+			reason: 'Send either “set” or “add”.'
+		},
+		{ keyName: 'Test', outcome: 'change', changes: [{ field: 'amount', before: null, after: '2' }] }
+	]);
+});
+
 test('an unexpected problem isn’t shown to the assistant', async () => {
 	db.exec('DROP TABLE mood_label');
 	expect(await call(all, 'read_day')).toBe('Something went wrong in Pillar.');
+	expect(listActivity(db, findLogin(db, 'robin')!.id)).toMatchObject([{ outcome: 'refused' }]);
 });

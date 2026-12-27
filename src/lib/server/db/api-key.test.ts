@@ -30,7 +30,7 @@ test('a key is long, random and not stored', () => {
 test('a key says whose it is and what it may do', () => {
 	const key = createKey(db, robin, 'Phone', access);
 	const user = { id: robin, username: 'robin', timeZone: 'Europe/Paris' };
-	expect(useKey(db, key, now)).toEqual({ user, access });
+	expect(useKey(db, key, now)).toEqual({ user, name: 'Phone', access });
 	expect(useKey(db, `${key}x`, now)).toBeUndefined();
 	expect(useKey(db, key.toLowerCase(), now)).toBeUndefined();
 });

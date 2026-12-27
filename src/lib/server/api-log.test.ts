@@ -34,7 +34,12 @@ beforeEach(() => {
 
 type Log = typeof logAmount | typeof logStep | typeof logMood;
 const send = (log: Log, sent: Sent, access = all) =>
-	log(db, { user: { id: userId, username: 'robin', timeZone: 'UTC' }, access }, today, sent);
+	log(
+		db,
+		{ user: { id: userId, username: 'robin', timeZone: 'UTC' }, name: 'Test', access },
+		today,
+		sent
+	);
 const refused = (status: number, message = '') =>
 	expect.objectContaining({
 		status,
