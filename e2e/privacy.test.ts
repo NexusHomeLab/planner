@@ -77,11 +77,11 @@ const withoutData = ['GET /login', 'GET /health'];
 
 type Form = Record<string, string | number | boolean>;
 /** A request to use one of the tools for assistants. */
-const use = (name: string, args: Form) => ({
+const use = (name: string, args: Record<string, unknown>) => ({
 	...{ jsonrpc: '2.0', id: 1, method: 'tools/call' },
 	params: { name, arguments: args }
 });
-type Attempt = (ids: Ids, own: Ids) => [address: string, form: Form | ReturnType<typeof use>];
+type Attempt = (ids: Ids, own: Ids) => [address: string, form: Form | Record<string, unknown>];
 
 /** Every action that changes someone's data. Each one works with the person's own ids. */
 const actions: Record<string, Attempt[]> = {
@@ -106,6 +106,18 @@ const actions: Record<string, Attempt[]> = {
 	'POST /api/trackers': [
 		() => ['/api/trackers', { kind: 'habit', name: 'Changed', period: 'day', target: 1 }]
 	],
+	'POST /api/trackers/edit': [
+		({ budget }) => ['/api/trackers/edit', { tracker: budget, target: 7 }],
+		// Someone else's step, sent with one's own goal.
+		...(['openStep', 'finishedStep'] as const).map((step): Attempt => (ids, { goal }) => [
+			'/api/trackers/edit',
+			{ tracker: goal, steps: [{ id: ids[step], name: 'Changed' }] }
+		])
+	],
+	'POST /api/trackers/archive': [
+		({ budget }) => ['/api/trackers/archive', { tracker: budget, archived: true }],
+		({ archived }) => ['/api/trackers/archive', { tracker: archived, archived: false }]
+	],
 	'POST /api/log/amount': [
 		({ budget }) => ['/api/log/amount', { tracker: budget, day, set: 5 }],
 		({ budget }) => ['/api/log/amount', { tracker: budget, day, add: 5 }]
@@ -119,7 +131,9 @@ const actions: Record<string, Attempt[]> = {
 		({ budget }) => ['/mcp', use('log_amount', { tracker: budget, day, set: 5 })],
 		({ openStep }) => ['/mcp', use('log_step', { step: openStep, day, finished: true })],
 		() => ['/mcp', use('log_mood', { day, value: 9, note: 'Changed' })],
-		() => ['/mcp', use('create_tracker', { kind: 'goal', name: 'Changed', target: 1 })]
+		() => ['/mcp', use('create_tracker', { kind: 'goal', name: 'Changed', target: 1 })],
+		({ budget }) => ['/mcp', use('edit_tracker', { tracker: budget, name: 'Changed' })],
+		({ budget }) => ['/mcp', use('archive_tracker', { tracker: budget, archived: true })]
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],

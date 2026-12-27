@@ -2,11 +2,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { recorded } from './activity.ts';
-import { addTracker } from './api-change.ts';
+import { addTracker, editTracker, setArchived } from './api-change.ts';
 import type { Sent } from './api-log.ts';
 import { listActivity } from './db/activity.ts';
+import { changeStep } from './db/entry.ts';
 import { openDatabase } from './db/open.ts';
-import { listTrackers } from './db/tracker.ts';
+import { createTracker, listTrackers } from './db/tracker.ts';
 import { addUser, findLogin } from './db/user.ts';
 
 let db: DatabaseSync;
@@ -26,6 +27,10 @@ const key = (access: Access) => ({
 });
 const create = (sent: Sent, access = all) =>
 	recorded(db, key(access), 'create_tracker', sent, addTracker);
+const edit = (sent: Sent, access = all, day = today) =>
+	recorded(db, { ...key(access), today: day }, 'edit_tracker', sent, editTracker);
+const archive = (sent: Sent, access = all) =>
+	recorded(db, key(access), 'archive_tracker', sent, setArchived);
 const refused = (status: number, message: string) =>
 	expect.objectContaining({
 		body: { status, message: expect.stringContaining(message) as string }
@@ -111,4 +116,116 @@ test('a new tracker is recorded with its values', () => {
 	create(habit);
 	const target = { field: 'target', before: null, after: '8 glasses' };
 	expect(listActivity(db, userId)[0].changes).toContainEqual(target);
+});
+
+test('what isn’t sent stays, and a new target applies from today', () => {
+	const { tracker, after: before } = create({ ...budget, missingIsZero: true });
+	const target = edit({ tracker, target: 100 }, all, '2026-07-20');
+	expect(target).toEqual({ tracker, before, after: { ...before, target: 100 } });
+	expect(listTrackers(db, userId)[0].targets).toEqual([
+		{ fromDay: today, amount: 120.5 },
+		{ fromDay: '2026-07-20', amount: 100 }
+	]);
+	expect(listActivity(db, userId)[0].changes?.filter((c) => c.before !== c.after)).toEqual([
+		{ field: 'target', before: '$120.50', after: '$100' }
+	]);
+	const others = { name: 'Restaurants', unit: '€', missingIsZero: false };
+	const again = () => edit({ tracker, ...others }, all, '2026-07-20');
+	expect(again().after).toEqual({ ...target.after, ...others });
+	expect(again().before).toEqual({ ...target.after, ...others });
+});
+
+test('a name and unit from the page stay exactly as they were typed', () => {
+	const typed = { name: 'Eating  out', unit: 'US  $', missingIsZero: false, dueDay: null };
+	const tracker = createTracker(
+		db,
+		userId,
+		{ ...typed, rule: 'under', period: 'day', amount: 5 },
+		today
+	);
+	expect(edit({ tracker, target: 6 }).after).toMatchObject({ ...typed, target: 6 });
+});
+
+test('steps are renamed, added and removed, but a finished one stays', () => {
+	const { tracker, after } = create(goal);
+	const [book, pack] = after.steps;
+	changeStep(db, userId, book.id, null, today);
+	const steps = [{ id: pack.id, name: 'Pack bags' }, { name: 'Leave' }];
+	const edited = edit({ tracker, steps, dueDay: null }).after;
+	expect(edited).toMatchObject({ name: 'Trip', dueDay: null, target: 3 });
+	expect(edited.steps.map(({ name }) => name)).toEqual(['Book it', 'Pack bags', 'Leave']);
+	expect(listActivity(db, userId)[0].changes).toContainEqual({
+		...{ field: 'steps', before: 'Pack', after: 'Pack bags, Leave' }
+	});
+	expect(edit({ tracker, steps: [{ id: book.id, name: 'Book train' }] }).after.steps[0]).toEqual({
+		...{ id: book.id, name: 'Book train', finishedDay: today }
+	});
+	expect(edit({ tracker, steps: [{ id: pack.id, name: '' }] }).after.steps).toHaveLength(2);
+
+	for (const [message, wrong] of [
+		['“Book train” is finished', { id: book.id, name: ' ' }],
+		['no step with that id', { id: 999, name: 'x' }],
+		['no field “finishedDay”', { id: book.id, name: 'x', finishedDay: null }],
+		['“name” needs text', { id: edited.steps[2].id }],
+		['needs a name', { name: '' }],
+		['A step has', 'Leave']
+	] as const) {
+		expect(() => edit({ tracker, steps: [wrong] }), message).toThrow(refused(400, message));
+	}
+	const { tracker: other, after: open } = create(goal);
+	const all = open.steps.map(({ id }) => ({ id, name: '' }));
+	expect(() => edit({ tracker: other, steps: all })).toThrow(refused(400, 'at least one step'));
+});
+
+test('changes have the page’s limits, and only fields that apply', () => {
+	const ids = [habit, budget, goal].map((sent) => create(sent).tracker);
+	const before = listTrackers(db, userId);
+	for (const [i, sent, message] of [
+		[0, { name: '' }, 'Enter a name'],
+		[0, { unit: 'x'.repeat(15) }, 'up to 14'],
+		[0, { unit: null }, '“unit” needs text'],
+		[0, { target: 0 }, 'more than zero'],
+		[0, { target: null }, 'as a number'],
+		[0, { everyDay: true }, 'no field “everyDay”'],
+		[0, { period: 'week' }, 'no field “period”'],
+		[0, { steps: [] }, 'doesn’t apply to a daily habit'],
+		[1, { dueDay: '2026-08-31' }, 'doesn’t apply to a budget'],
+		[2, { target: 3 }, 'doesn’t apply to a goal with steps'],
+		[2, { dueDay: 'soon' }, 'real day']
+	] as const) {
+		expect(() => edit({ tracker: ids[i], ...sent }), message).toThrow(refused(400, message));
+	}
+	expect(() => archive({ tracker: ids[0] })).toThrow(refused(400, 'true or false'));
+	expect(listTrackers(db, userId)).toEqual(before);
+});
+
+test('a tracker is archived once and can be brought back', () => {
+	const { tracker, after } = create(habit);
+	const archived = { ...after, archivedDay: today };
+	expect(archive({ tracker, archived: true })).toEqual({ tracker, before: after, after: archived });
+	expect(listActivity(db, userId)[0]).toMatchObject({ about: 'Water', outcome: 'change' });
+	const change = { field: 'archivedDay', before: null, after: '10 July 2026' };
+	expect(listActivity(db, userId)[0].changes).toContainEqual(change);
+	expect(archive({ tracker, archived: true }).before).toEqual(archived);
+	expect(archive({ tracker, archived: false }).after).toEqual(after);
+});
+
+test('a tracker that can’t be read looks missing, and one that can isn’t changed', () => {
+	for (const [part, sent] of [
+		['habits', habit],
+		['budgets', budget]
+	] as const) {
+		const { tracker } = create(sent);
+		for (const change of [
+			(access: Access) => edit({ tracker, name: 'x' }, access),
+			(access: Access) => archive({ tracker, archived: true }, access)
+		]) {
+			expect(() => change({ ...all, [part]: 'none' })).toThrow(refused(404, 'no such tracker'));
+			for (const level of ['read', 'log'] as const) {
+				expect(() => change({ ...all, [part]: level })).toThrow(refused(403, 'can’t change'));
+			}
+		}
+	}
+	expect(() => edit({ tracker: 999, name: 'x' })).toThrow(refused(404, 'no such tracker'));
+	expect(() => edit({ tracker: '1', name: 'x' })).toThrow(refused(404, 'no such tracker'));
 });

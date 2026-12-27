@@ -4,6 +4,7 @@ import { addDays, localDay } from '../src/lib/day.ts';
 import { listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey } from '../src/lib/server/db/api-key.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
+import { listTrackers } from '../src/lib/server/db/tracker.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
 import { addEntries, addMoods, addPerson, addTrackers, databasePath, logIn } from './person.ts';
 
@@ -174,4 +175,33 @@ test('what’s logged shows on Today, and a wrong request is explained', async (
 		},
 		{ action: 'list_trackers', outcome: 'read' }
 	]);
+});
+
+test('each level can do what the ones before it can', async ({ request }) => {
+	const username = addPerson();
+	const water = { name: 'Water', unit: '', rule: 'at_least', period: 'day' } as const;
+	addTrackers(username, [{ ...water, amount: 8, dueDay: null, missingIsZero: false }]);
+	using db = openDatabase(databasePath);
+	const [{ id: tracker }] = listTrackers(db, findLogin(db, username)!.id);
+	const habit = { kind: 'habit', name: 'Stretch', period: 'day', target: 1 };
+	for (const [habits, read, log, change, create] of [
+		['none', 404, 404, 404, 403],
+		['read', 200, 403, 403, 403],
+		['log', 200, 200, 403, 403],
+		['change', 200, 200, 200, 200]
+	] as const) {
+		const headers = headersFor(username, { ...all, habits });
+		const list = await request.get('/api/trackers', { headers });
+		const { trackers } = (await list.json()) as { trackers: object[] };
+		expect(trackers, habits).toHaveLength(read === 200 ? 1 : 0);
+		for (const [address, data, status] of [
+			['log/amount', { tracker, add: 1 }, log],
+			['trackers/edit', { tracker, target: 6 }, change],
+			['trackers/archive', { tracker, archived: true }, change],
+			['trackers', habit, create]
+		] as const) {
+			const answer = await request.post(`/api/${address}`, { headers, data });
+			expect(answer.status(), `${habits} ${address}`).toBe(status);
+		}
+	}
 });

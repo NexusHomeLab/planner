@@ -4,7 +4,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { allows, type Access } from '#lib/access.ts';
 import { moods } from '#lib/mood.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
-import { addTracker } from './api-change.ts';
+import { addTracker, editTracker, setArchived } from './api-change.ts';
 import {
 	dayOf,
 	logAmount,
@@ -34,6 +34,7 @@ const day = {
 	type: 'string',
 	description: 'YYYY-MM-DD, from 2000 until today. Leave it out for today.'
 };
+const tracker = { type: 'integer', description: 'The id from list_trackers.' };
 const names = { type: 'array', items: { type: 'string' } };
 /**
  * Tells the assistant what to send. What it sends isn't checked here: Pillar's own functions do that for the API anyway,
@@ -105,7 +106,7 @@ const tools: Tool[] = [
 			"Logs an amount for a habit, a budget or a goal without steps. Send either add, for something that comes on top, or set, to replace the day's total. add counts again if it's repeated.",
 		input: input(
 			{
-				tracker: { type: 'integer', description: 'The id from list_trackers.' },
+				tracker,
 				day,
 				add: { type: 'number', minimum: 0 },
 				set: { type: ['number', 'null'], minimum: 0, description: 'null clears the day.' }
@@ -182,6 +183,49 @@ const tools: Tool[] = [
 		offered: ({ habits, budgets }) => allows(habits, 'change') || allows(budgets, 'change'),
 		changes: true,
 		run: addTracker
+	},
+	{
+		name: 'edit_tracker',
+		description:
+			"Changes a tracker. What isn't sent stays as it is. A new target applies from today, and earlier days keep theirs.",
+		input: input(
+			{
+				tracker,
+				name: { type: 'string', maxLength: 30 },
+				target: { type: 'number', description: 'Not for a goal with steps.' },
+				unit: {
+					type: 'string',
+					maxLength: 14,
+					description: 'Not for steps or a habit every week.'
+				},
+				dueDay: {
+					...{ type: ['string', 'null'] },
+					description: 'YYYY-MM-DD, or null for none. Only for a goal.'
+				},
+				steps: {
+					type: 'array',
+					items: {
+						...{ type: 'object', required: ['name'], additionalProperties: false },
+						properties: { id: { type: 'integer' }, name: { type: 'string', maxLength: 60 } }
+					},
+					description:
+						'Only the steps to change. With an id: the new name, or "" to remove a step that isn\'t finished. Without an id: a step to add.'
+				},
+				missingIsZero: { type: 'boolean', description: 'Only for a budget.' }
+			},
+			['tracker']
+		),
+		offered: ({ habits, budgets }) => allows(habits, 'change') || allows(budgets, 'change'),
+		changes: true,
+		run: editTracker
+	},
+	{
+		name: 'archive_tracker',
+		description: 'Archives a tracker, which hides it and keeps its history, or brings it back.',
+		input: input({ tracker, archived: { type: 'boolean' } }, ['tracker', 'archived']),
+		offered: ({ habits, budgets }) => allows(habits, 'change') || allows(budgets, 'change'),
+		changes: true,
+		run: setArchived
 	}
 ];
 

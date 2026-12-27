@@ -13,7 +13,7 @@ import { listTracked, reviewPeriod } from './review-period.ts';
  * so they can't show up in a comparison with mood either. docs/api.md describes the answers.
  */
 
-const kinds = { at_least: 'habit', under: 'budget', reach: 'goal' } as const;
+export const kinds = { at_least: 'habit', under: 'budget', reach: 'goal' } as const;
 
 /** What a key may do with a tracker. */
 export const levelFor = ({ access }: KeyUse, { rule }: Tracker) =>

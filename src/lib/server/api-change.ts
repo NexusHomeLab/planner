@@ -1,12 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { error } from '@sveltejs/kit';
 import { allows } from '#lib/access.ts';
-import { answerFor } from './api.ts';
+import type { Tracker } from '#lib/tracker.ts';
+import { answerFor, kinds, levelFor } from './api.ts';
 import { asText, explained, onlyFields, type Sent } from './api-log.ts';
 import type { KeyUse } from './db/api-key.ts';
-import { createTracker, getTracker } from './db/tracker.ts';
+import {
+	archiveTracker,
+	createTracker,
+	getTracker,
+	listTrackers,
+	updateTracker
+} from './db/tracker.ts';
 import { oneLine } from './mood-form.ts';
-import { isKind, parseNewTracker, type Kind } from './tracker-form.ts';
+import { isKind, parseChanges, parseNewTracker, type Kind } from './tracker-form.ts';
 
 /*
  * What other apps and assistants can change about trackers, with the same limits as the pages. Every change answers
@@ -23,7 +30,8 @@ export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: S
 	if (!allows(kind === 'budget' ? key.access.budgets : key.access.habits, 'change')) {
 		error(403, `This key can’t create a ${kind}.`);
 	}
-	onlyApplying(sent, kind, period === 'week', steps !== undefined);
+	const hasSteps = Array.isArray(steps) ? steps.length > 0 : steps !== undefined;
+	onlyApplying(sent, kind, period === 'week', hasSteps);
 
 	const form = formOf(sent);
 	form.set('kind', kind);
@@ -41,6 +49,73 @@ export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: S
 	};
 }
 
+/** Changes what was sent, and nothing else. A new target applies from today, so earlier days keep theirs. */
+export function editTracker(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
+	onlyFields(sent, [...['tracker', 'name', 'unit', 'target', 'dueDay', 'steps', 'missingIsZero']]);
+	const tracker = findTracker(db, key, sent.tracker);
+	const { id, rule, period, name, unit, dueDay, missingIsZero } = tracker;
+	onlyApplying(sent, kinds[rule], period === 'week', tracker.steps.length > 0);
+
+	const target = tracker.targets.at(-1)?.amount;
+	const form = formOf({ name, unit, target, dueDay, missingIsZero, ...sent });
+	if (sent.steps !== undefined) addStepsTo(form, sent.steps, tracker);
+	const changes = explained(() => parseChanges(form, tracker));
+	if (sent.name === undefined) changes.name = name;
+	if (sent.unit === undefined) changes.unit = unit;
+	if (sent.target === undefined) changes.amount = null;
+	updateTracker(db, key.user.id, id, changes, today);
+	return changed(db, key, today, tracker);
+}
+
+/** Archives a tracker, which keeps its history, or brings it back. */
+export function setArchived(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
+	onlyFields(sent, ['tracker', 'archived']);
+	const { archived } = sent;
+	if (typeof archived !== 'boolean') error(400, '“archived” is true or false.');
+	const tracker = findTracker(db, key, sent.tracker);
+	archiveTracker(db, key.user.id, tracker.id, archived ? today : null);
+	return changed(db, key, today, tracker);
+}
+
+/** What the key can't read is as good as missing. */
+function findTracker(db: DatabaseSync, key: KeyUse, id: unknown): Tracker {
+	const tracker = listTrackers(db, key.user.id).find((tracker) => tracker.id === id);
+	const level = tracker ? levelFor(key, tracker) : 'none';
+	if (!tracker || level === 'none') error(404, 'There is no such tracker.');
+	if (!allows(level, 'change')) error(403, 'This key can’t change that tracker.');
+	return tracker;
+}
+
+const changed = (db: DatabaseSync, key: KeyUse, today: string, before: Tracker) => ({
+	tracker: before.id,
+	before: answerFor(before, today),
+	after: answerFor(getTracker(db, key.user.id, before.id)!, today)
+});
+
+/** With an id, a step gets a new name, or is removed if that's empty. Without one, it's new. */
+function addStepsTo(form: FormData, steps: unknown, tracker: Tracker): void {
+	if (!Array.isArray(steps)) error(400, '“steps” is a list.');
+	const added: string[] = [];
+	for (const step of steps as unknown[]) {
+		if (typeof step !== 'object' || !step)
+			error(400, 'A step has a “name”, and an “id” if it’s there.');
+		onlyFields(step as Sent, ['id', 'name']);
+		const { id, name = null } = step as Sent;
+		const newName = textOf('name', name);
+		if (id === undefined) {
+			if (!newName) error(400, 'A new step needs a name.');
+			added.push(newName);
+			continue;
+		}
+		const old = tracker.steps.find((step) => step.id === id);
+		if (!old) error(400, 'This goal has no step with that id. Leave the id out to add one.');
+		if (!newName && old.finishedDay)
+			error(400, `“${old.name}” is finished, so it can’t be removed.`);
+		form.set(`step-${old.id}`, newName);
+	}
+	form.set('steps', added.join('\n'));
+}
+
 /** The page doesn't show a field that doesn't apply. Here it's refused, so nobody thinks it was saved. */
 function onlyApplying(sent: Sent, kind: Kind, weekly: boolean, hasSteps: boolean): void {
 	const [what, fields] = {
@@ -52,8 +127,8 @@ function onlyApplying(sent: Sent, kind: Kind, weekly: boolean, hasSteps: boolean
 			? ['a goal with steps', ['name', 'dueDay', 'steps']]
 			: ['a goal with an amount', ['name', 'dueDay', 'target', 'unit']]
 	}[kind] as [string, string[]];
-	const other = Object.keys(sent).find((field) => field !== 'kind' && !fields.includes(field));
-	if (other) error(400, `“${other}” doesn’t apply to ${what}. Use: ${fields.join(', ')}.`);
+	const other = Object.keys(sent).find((field) => !['kind', 'tracker', ...fields].includes(field));
+	if (other) error(400, `“${other}” doesn’t apply to ${what}.`);
 }
 
 /** What was sent, as the form on the page sends it. */
