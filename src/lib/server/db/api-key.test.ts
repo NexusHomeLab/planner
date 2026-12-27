@@ -1,8 +1,13 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, onTestFinished, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { createKey, listKeys, revokeKey, useKey } from './api-key.ts';
+import { migrations } from './migrations.ts';
 import { openDatabase } from './open.ts';
+import { hash } from './session.ts';
 import { addUser, findLogin } from './user.ts';
 
 let db: DatabaseSync;
@@ -56,4 +61,53 @@ test('only its owner can see or revoke a key, and then it stops working', () => 
 	expect(revokeKey(db, robin, id)).toBe(true);
 	expect(useKey(db, key, now)).toBeUndefined();
 	expect(useKey(db, other, now)).toBeDefined();
+});
+
+test('keys from before the level for changes keep their access and still work', () => {
+	const folder = mkdtempSync(path.join(tmpdir(), 'planner-'));
+	onTestFinished(() => rmSync(folder, { recursive: true }));
+	const file = path.join(folder, 'planner.db');
+	const levels = ['none', 'read', 'log'] as const;
+	const keys = levels.flatMap((habits) =>
+		levels.flatMap((budgets) =>
+			levels.flatMap((mood) => levels.map((notes) => ({ habits, budgets, mood, notes })))
+		)
+	);
+	{
+		using old = openDatabase(file, migrations.slice(0, 7));
+		addUser(old, 'robin', 'x', 'UTC');
+		addUser(old, 'sam', 'x', 'UTC');
+		const add = old.prepare('INSERT INTO api_key VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+		// Ids with gaps, as after revoking some.
+		for (const [i, { habits, budgets, mood, notes }] of keys.entries()) {
+			const used = i % 2 ? '2026-07-05' : null;
+			const user = (i % 2) + 1;
+			add.run(i * 3 + 5, user, `Key ${i}`, hash(`secret ${i}`), habits, budgets, mood, notes, used);
+		}
+	}
+	using updated = openDatabase(file);
+	const listed = [...listKeys(updated, 1), ...listKeys(updated, 2)].sort((a, b) => a.id - b.id);
+	expect(listed).toEqual(
+		keys.map((access, i) => ({
+			...{ id: i * 3 + 5, name: `Key ${i}`, access },
+			lastUsedDay: i % 2 ? '2026-07-05' : null
+		}))
+	);
+	for (const [i, access] of keys.entries()) {
+		const username = i % 2 ? 'sam' : 'robin';
+		expect(useKey(updated, `secret ${i}`, now)).toMatchObject({ user: { username }, access });
+	}
+	const index = `SELECT tbl_name FROM sqlite_schema WHERE name = 'api_key_user'`;
+	expect(updated.prepare(index).get()).toEqual({ tbl_name: 'api_key' });
+	expect(createKey(updated, 1, 'New', { ...keys[0], habits: 'change' })).toBeDefined();
+	updated.exec('DELETE FROM user WHERE id = 1');
+	expect(updated.prepare('SELECT DISTINCT user_id FROM api_key').all()).toEqual([{ user_id: 2 }]);
+});
+
+test('moods and notes can’t be given the level for changes', () => {
+	const change = 'change' as 'log';
+	expect(() => createKey(db, robin, 'Phone', { ...access, mood: change })).toThrow('CHECK');
+	expect(() => createKey(db, robin, 'Phone', { ...access, notes: change })).toThrow('CHECK');
+	const key = createKey(db, robin, 'Phone', { ...access, habits: 'change', budgets: 'change' });
+	expect(useKey(db, key, now)?.access).toMatchObject({ habits: 'change', budgets: 'change' });
 });

@@ -81,6 +81,8 @@ test('a key is only offered the tools it can use', async () => {
 		'log_step'
 	]);
 	expect(await toolsFor({ ...none, budgets: 'log' })).toEqual([...reading, 'log_amount']);
+	expect(await toolsFor({ ...none, budgets: 'change' })).toEqual([...reading, 'log_amount']);
+	expect(await toolsFor({ ...all, habits: 'change' })).toEqual(await toolsFor(all));
 	expect(await toolsFor({ ...none, mood: 'log' })).toEqual([...reading, 'log_mood']);
 	expect(await toolsFor({ habits: 'read', budgets: 'read', mood: 'read', notes: 'log' })).toEqual(
 		reading

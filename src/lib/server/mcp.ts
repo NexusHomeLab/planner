@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server';
 import { isHttpError } from '@sveltejs/kit';
-import type { Access } from '#lib/access.ts';
+import { allows, type Access } from '#lib/access.ts';
 import { moods } from '#lib/mood.ts';
 import type { View } from '#lib/review.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
@@ -85,7 +85,7 @@ const tools: Tool[] = [
 			},
 			['tracker']
 		),
-		offered: ({ habits, budgets }) => habits === 'log' || budgets === 'log',
+		offered: ({ habits, budgets }) => allows(habits, 'log') || allows(budgets, 'log'),
 		logs: true,
 		run: logAmount
 	},
@@ -100,7 +100,7 @@ const tools: Tool[] = [
 			},
 			['step', 'finished']
 		),
-		offered: ({ habits }) => habits === 'log',
+		offered: ({ habits }) => allows(habits, 'log'),
 		logs: true,
 		run: logStep
 	},
@@ -121,7 +121,7 @@ const tools: Tool[] = [
 				description: 'One line. Needs a key that can log written notes.'
 			}
 		}),
-		offered: ({ mood }) => mood === 'log',
+		offered: ({ mood }) => allows(mood, 'log'),
 		logs: true,
 		run: logMood
 	}

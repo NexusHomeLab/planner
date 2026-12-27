@@ -7,10 +7,25 @@ export const parts = {
 } as const;
 export type Part = keyof typeof parts;
 
-/** "Log" includes reading. */
-export const levels = { none: 'No access', read: 'Read', log: 'Read and log' } as const;
+/** From the least to the most. Each one includes the ones before it. */
+export const levels = {
+	none: 'No access',
+	read: 'Read',
+	log: 'Read and log',
+	change: 'Read, log and change'
+} as const;
 export type Level = keyof typeof levels;
 
-export type Access = Record<Part, Level>;
+/** Moods and notes can be logged, but there's nothing to change about them. */
+export type Access = Record<'habits' | 'budgets', Level> &
+	Record<'mood' | 'notes', Exclude<Level, 'change'>>;
 
-export const isLevel = (value: string): value is Level => Object.hasOwn(levels, value);
+const order = Object.keys(levels);
+/** Whether `level` is at least `needed`. */
+export const allows = (level: Level, needed: Level) =>
+	order.indexOf(level) >= order.indexOf(needed);
+
+/** What a new key can be given. Changing isn't on offer until there's something to use it for. */
+export const choices = ['none', 'read', 'log'] as const;
+export const isChoice = (value: string): value is (typeof choices)[number] =>
+	(choices as readonly string[]).includes(value);

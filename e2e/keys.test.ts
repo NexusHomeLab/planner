@@ -111,13 +111,16 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	for (const [name, habits] of [
 		['', 'read'],
 		['x'.repeat(31), 'read'],
-		['Phone', 'everything']
+		['Phone', 'everything'],
+		['Phone', 'change']
 	]) {
 		expect(await create({ name, habits })).toMatchObject({ type: 'failure', status: 400 });
 	}
-	expect(await create({ name: 'x'.repeat(30), habits: 'read' })).toMatchObject({ type: 'success' });
+	const mixed = { name: 'x'.repeat(30), habits: 'read', mood: 'change', notes: 'change' };
+	expect(await create(mixed)).toMatchObject({ type: 'success' });
 	await page.goto('/keys');
 	await expect(page.getByRole('listitem')).toHaveCount(1);
+	await expect(page.getByRole('definition')).toHaveText(['Read']);
 });
 
 test.describe('without JavaScript', () => {

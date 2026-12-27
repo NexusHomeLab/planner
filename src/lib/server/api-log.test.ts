@@ -156,7 +156,9 @@ test('a key only logs what it may, and what it can’t read looks missing', () =
 		expect(() => send(log, sent, { ...all, [part]: 'read' })).toThrow(refused(403));
 		expect(() => send(log, sent, { ...all, [part]: 'none' })).toThrow(refused(404));
 		const none: Access = { habits: 'none', budgets: 'none', mood: 'none', notes: 'none' };
-		expect(send(log, sent, { ...none, [part]: 'log' })).toBeDefined();
+		for (const level of ['log', 'change']) {
+			expect(send(log, sent, { ...none, [part]: level })).toBeDefined();
+		}
 	}
 	for (const mood of ['none', 'read'] as const) {
 		expect(() => send(logMood, { value: 5 }, { ...all, mood })).toThrow(refused(403));

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { error } from '@sveltejs/kit';
+import { allows } from '#lib/access.ts';
 import type { LabelKind, Mood } from '#lib/mood.ts';
 import { isActive } from '#lib/progress.ts';
 import type { Tracker } from '#lib/tracker.ts';
@@ -60,8 +61,9 @@ export function logStep(db: DatabaseSync, key: KeyUse, today: string, sent: Sent
 export function logMood(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
 	onlyFields(sent, ['day', 'value', 'feelings', 'tags', 'note']);
 	const { user, access } = key;
-	if (access.mood !== 'log') error(403, 'This key can’t log moods.');
-	if (sent.note !== undefined && access.notes !== 'log') error(403, 'This key can’t log notes.');
+	if (!allows(access.mood, 'log')) error(403, 'This key can’t log moods.');
+	if (sent.note !== undefined && !allows(access.notes, 'log'))
+		error(403, 'This key can’t log notes.');
 	const day = dayOf(sent, today);
 	const before = listMoods(db, user.id, day, day).get(day);
 
@@ -91,11 +93,11 @@ function findTracker(
 	matches: (tracker: Tracker) => boolean
 ): Tracker {
 	const tracker = listTrackers(db, key.user.id).find(matches);
-	const level = tracker && levelFor(key, tracker);
+	const level = tracker ? levelFor(key, tracker) : 'none';
 	if (!tracker || level === 'none' || !isActive(tracker, day)) {
 		error(404, 'There is no such thing to log on that day.');
 	}
-	if (level === 'read') error(403, 'This key can read that, but not log it.');
+	if (!allows(level, 'log')) error(403, 'This key can read that, but not log it.');
 	return tracker;
 }
 
