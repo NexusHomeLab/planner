@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { levels, parts, type Access, type Part } from '#lib/access.ts';
+	import { choices, levels, parts, type Access, type Part } from '#lib/access.ts';
 	import { formatDay } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
@@ -43,8 +43,8 @@
 				<div>
 					<label for={part}>{title}</label>
 					<select id={part} name={part} aria-describedby={part === 'notes' ? 'hint' : undefined}>
-						{#each Object.entries(levels) as [level, name] (level)}
-							<option value={level}>{name}</option>
+						{#each choices as level (level)}
+							<option value={level}>{levels[level]}</option>
 						{/each}
 					</select>
 				</div>

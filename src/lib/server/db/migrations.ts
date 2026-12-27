@@ -184,5 +184,23 @@ export const migrations = [
 	) STRICT;
 	CREATE INDEX activity_user ON activity (user_id, id);
 	CREATE INDEX activity_time ON activity (time);
+	`,
+	/* 8: a key can be allowed to change habits, goals and budgets. A CHECK can't be altered, so the table is copied. */ `
+	CREATE TABLE new_api_key (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		key_hash TEXT NOT NULL UNIQUE,
+		habits TEXT NOT NULL DEFAULT 'none' CHECK (habits IN ('none', 'read', 'log', 'change')),
+		budgets TEXT NOT NULL DEFAULT 'none' CHECK (budgets IN ('none', 'read', 'log', 'change')),
+		mood TEXT NOT NULL DEFAULT 'none' CHECK (mood IN ('none', 'read', 'log')),
+		notes TEXT NOT NULL DEFAULT 'none' CHECK (notes IN ('none', 'read', 'log')),
+		last_used_day TEXT CHECK (last_used_day IS date(last_used_day))
+	) STRICT;
+	INSERT INTO new_api_key (id, user_id, name, key_hash, habits, budgets, mood, notes, last_used_day)
+		SELECT id, user_id, name, key_hash, habits, budgets, mood, notes, last_used_day FROM api_key;
+	DROP TABLE api_key;
+	ALTER TABLE new_api_key RENAME TO api_key;
+	CREATE INDEX api_key_user ON api_key (user_id);
 	`
 ];

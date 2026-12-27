@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { isLevel, type Access, type Part } from '#lib/access.ts';
+import { isChoice, type Access, type Part } from '#lib/access.ts';
 import { createKey, listKeys, revokeKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
@@ -20,7 +20,7 @@ export const actions: Actions = {
 
 		const level = (part: Part) => {
 			const value = text(form, part);
-			return isLevel(value) ? value : 'none';
+			return isChoice(value) ? value : 'none';
 		};
 		const access: Access = {
 			habits: level('habits'),

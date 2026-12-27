@@ -79,7 +79,9 @@ test.each(words)('a key for %s reads nothing else', (part) => {
 	for (const [other, pattern] of words) {
 		expect(pattern.test(answers), other).toBe(other === part);
 	}
-	expect(readAll({ ...none, [part]: 'log' })).toBe(answers);
+	for (const level of ['log', 'change']) {
+		expect(readAll({ ...none, [part]: level })).toBe(answers);
+	}
 });
 
 test('a key for moods gets the feelings and tags to choose from', () => {
