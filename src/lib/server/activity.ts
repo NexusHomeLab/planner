@@ -3,6 +3,7 @@ import { error, isHttpError } from '@sveltejs/kit';
 import { parseDay } from '#lib/day.ts';
 import { formatAmount, formatDay, formatPeriod } from '#lib/format.ts';
 import type { View } from '#lib/review.ts';
+import type { answerFor } from './api.ts';
 import type { Sent } from './api-log.ts';
 import { addActivity, type Action, type Activity, type Change } from './db/activity.ts';
 import type { KeyUse } from './db/api-key.ts';
@@ -18,9 +19,15 @@ import { transaction } from './db/transaction.ts';
 const safeFields = [
 	...['tracker', 'day', 'add', 'set', 'step', 'finished', 'value', 'feelings', 'tags', 'by']
 ];
+/** The same for creating and changing trackers. They have names here that would be a mistake elsewhere. */
+const trackerFields = [
+	...['tracker', 'kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero']
+];
+const fieldsKept = (action: Action) => (action.endsWith('_tracker') ? trackerFields : safeFields);
 
 /** What the answers of `run` can have that's worth keeping. */
 interface Answer {
+	tracker?: unknown;
 	day?: string;
 	unit?: string;
 	before?: unknown;
@@ -44,21 +51,21 @@ export function recorded<T extends object>(
 		return transaction(db, () => {
 			if (!sent) error(400, 'Send a JSON object.');
 			const answer = run(db, key, key.today, sent);
-			const { day, by, first, last, ...change }: Answer = answer;
+			const { tracker = sent.tracker, day, by, first, last, ...change }: Answer = answer;
 			const period = by && first && last ? formatPeriod(first, last, by) : undefined;
 			add({
 				outcome: 'after' in answer ? 'change' : 'read',
-				about: period ?? nameOf(db, key.user.id, sent),
+				about: period ?? nameOf(db, key.user.id, { ...sent, tracker }),
 				day,
-				...('after' in answer && { changes: changesOf(change) }),
+				...('after' in answer && { changes: changesOf(change, fieldsKept(action)) }),
 				...(sent.note !== undefined && { note: true })
 			});
 			return answer;
 		});
 	} catch (problem) {
 		const { day, ...others } = sent ?? {};
-		// Without a day, it was about today. The list of trackers has none.
-		const today = action === 'list_trackers' ? undefined : key.today;
+		// Logging and reading without a day is about today.
+		const today = /^(log|read)_/.test(action) ? key.today : undefined;
 		try {
 			add({
 				outcome: 'refused',
@@ -67,7 +74,7 @@ export function recorded<T extends object>(
 				reason: short(
 					isHttpError(problem) ? problem.body.message : 'Something went wrong in Pillar.'
 				),
-				sent: sent && short(describeSent(sent))
+				sent: sent && short(describeSent(sent, fieldsKept(action)))
 			});
 		} catch (another) {
 			// Nothing was changed. Why it was refused is what the assistant needs to know.
@@ -87,31 +94,40 @@ function nameOf(db: DatabaseSync, userId: number, { tracker, step }: Sent): stri
 	}
 }
 
-function changesOf({ before, after, unit = '' }: Answer): Change[] {
+function changesOf({ before, after, unit = '' }: Answer, fields: string[]): Change[] {
 	const [old, now] = [fieldsOf(before), fieldsOf(after)];
 	const text = (value: Fields[string]) => {
 		if (typeof value === 'number') return formatAmount(value, unit);
+		if (typeof value === 'boolean') return value ? 'yes' : 'no';
 		const list = Array.isArray(value) ? value.join(', ') : (value ?? '');
 		return list ? short(list) : null;
 	};
 	return Object.keys({ ...old, ...now })
-		.filter((field) => safeFields.includes(field) || field === 'amount')
+		.filter((field) => fields.includes(field) || field === 'amount')
 		.map((field) => ({ field, before: text(old[field]), after: text(now[field]) }));
 }
 
-type Fields = Record<string, string | number | string[] | null | undefined>;
+type Fields = Record<string, string | number | boolean | string[] | null | undefined>;
 
-/** An answer has a mood's fields, a total, the day a step was finished, or null for nothing. */
+/** An answer has a mood's or a tracker's fields, a total, the day a step was finished, or null for nothing. */
 function fieldsOf(value: unknown): Fields {
 	if (typeof value === 'number') return { amount: value };
 	if (typeof value === 'string') return { finished: formatDay(value) };
+	if (typeof value === 'object' && value && 'steps' in value) {
+		const { unit, target, dueDay, steps, ...others } = value as ReturnType<typeof answerFor>;
+		return {
+			...{ ...others, unit, target: formatAmount(target, unit) },
+			dueDay: dueDay && formatDay(dueDay),
+			steps: steps.map(({ name }) => name)
+		};
+	}
 	return (value ?? {}) as Fields;
 }
 
-const describeSent = (sent: Sent) =>
+const describeSent = (sent: Sent, fields: string[]) =>
 	Object.entries(sent)
 		.map(([field, value]) => {
-			const kept = safeFields.includes(field) ? JSON.stringify(value) : '(not recorded)';
+			const kept = fields.includes(field) ? JSON.stringify(value) : '(not recorded)';
 			return `${field}: ${kept}`;
 		})
 		.join(', ');
