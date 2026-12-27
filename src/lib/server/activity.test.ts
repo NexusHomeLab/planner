@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { recorded } from './activity.ts';
 import { logAmount, logMood, logStep, type Sent } from './api-log.ts';
 import { listActivity, type Action } from './db/activity.ts';
@@ -30,6 +30,10 @@ beforeEach(() => {
 type Run = Parameters<typeof recorded>[4];
 const send = (action: Action, run: Run, sent: Sent) =>
 	recorded(db, { ...useKey(db, key, new Date())!, today }, action, sent, run);
+const refused = (message: string) =>
+	expect.objectContaining({
+		body: { status: 400, message: expect.stringContaining(message) as string }
+	}) as Error;
 const last = () => listActivity(db, robin)[0];
 
 test('a step and a mood have their values before and after', () => {
@@ -83,10 +87,25 @@ test('another person’s tracker is recorded without its name', () => {
 	expect(listActivity(db, sam)).toEqual([]);
 });
 
+test('a day that can’t be used is recorded as it was sent', () => {
+	const days = () => listActivity(db, robin).map(({ day }) => day);
+	for (const day of ['garbage', 5, null, [['2026-07-01']]]) {
+		expect(() => send('log_mood', logMood, { day, value: 5 })).toThrow(refused('real day'));
+		expect(last().sent).toBe(`day: ${JSON.stringify(day)}, value: 5`);
+	}
+	expect(days()).toEqual([undefined, undefined, undefined, undefined]);
+	expect(() => send('log_mood', logMood, { day: '2026-07-11', value: 5 })).toThrow();
+	expect(() => send('log_mood', logMood, { value: 11 })).toThrow();
+	expect(days().slice(0, 2)).toEqual([today, '2026-07-11']);
+});
+
 test('a change isn’t saved when it can’t be recorded', () => {
 	const tracker = { ...common, name: 'Guitar', rule: 'reach', amount: 5 } as const;
 	const id = createTracker(db, robin, tracker, today);
 	db.exec('DROP TABLE activity');
 	expect(() => send('log_amount', logAmount, { tracker: id, add: 1 })).toThrow('activity');
 	expect(listEntries(db, robin, today).size).toBe(0);
+	// What was refused anyway still says why.
+	vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+	expect(() => send('log_amount', logAmount, { tracker: id })).toThrow(refused('either'));
 });

@@ -56,17 +56,23 @@ export function recorded<T extends object>(
 			return answer;
 		});
 	} catch (problem) {
-		const day = sent?.day;
-		add({
-			outcome: 'refused',
-			about: nameOf(db, key.user.id, sent ?? {}),
-			// Without one, it was about today. The list of trackers has no day.
-			day: day === undefined && action !== 'list_trackers' ? key.today : parseDay(String(day)),
-			reason: short(
-				isHttpError(problem) ? problem.body.message : 'Something went wrong in Pillar.'
-			),
-			sent: sent && short(describeSent(sent))
-		});
+		const { day, ...others } = sent ?? {};
+		// Without a day, it was about today. The list of trackers has none.
+		const today = action === 'list_trackers' ? undefined : key.today;
+		try {
+			add({
+				outcome: 'refused',
+				about: nameOf(db, key.user.id, others),
+				day: typeof day === 'string' ? parseDay(day) : day === undefined ? today : undefined,
+				reason: short(
+					isHttpError(problem) ? problem.body.message : 'Something went wrong in Pillar.'
+				),
+				sent: sent && short(describeSent(sent))
+			});
+		} catch (another) {
+			// Nothing was changed. Why it was refused is what the assistant needs to know.
+			console.error(another);
+		}
 		throw problem;
 	}
 }
