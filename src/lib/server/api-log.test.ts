@@ -105,6 +105,7 @@ test('a mood keeps what isn’t sent', () => {
 	const second = { ...saved, value: 4 };
 	expect(send(logMood, { value: 4 })).toEqual({ day: today, before: saved, after: second });
 	expect(send(logMood, { feelings: [] })).toMatchObject({ after: { ...second, feelings: [] } });
+	expect(() => send(logMood, { value: null })).toThrow(refused(400, 'Choose a mood'));
 	expect(listMoods(db, userId, today, today).size).toBe(1);
 });
 

@@ -116,6 +116,45 @@ test('a day and trackers can be read, and wrong questions are explained', async 
 		expect((await get(`/api/day?day=${wrong}`))[0]).toBe(404);
 		expect((await get(`/api/progress?day=${wrong}`))[0]).toBe(404);
 	}
-	// There is no way to change anything yet.
 	expect((await request.post('/api/day', { headers, data: {} })).status()).toBe(405);
+});
+
+test('what’s logged shows on Today, and a wrong request is explained', async ({
+	page,
+	request
+}) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{
+			...{ name: 'Water', unit: 'glasses', rule: 'at_least', period: 'day', amount: 8 },
+			...{ dueDay: null, missingIsZero: false }
+		}
+	]);
+	const headers = headersFor(username, {
+		habits: 'log',
+		budgets: 'none',
+		mood: 'log',
+		notes: 'log'
+	});
+	const trackers = await request.get('/api/trackers', { headers });
+	const [{ id }] = ((await trackers.json()) as { trackers: { id: number }[] }).trackers;
+	const log = async (what: string, data: object | string) => {
+		const answer = await request.post(`/api/log/${what}`, { headers, data });
+		return [answer.status(), await answer.json()] as [number, object];
+	};
+	expect(await log('amount', { tracker: id, add: 5 })).toMatchObject([200, { after: 5 }]);
+	const mood = { value: 7, feelings: ['Calm'], note: 'A walk after work' };
+	expect(await log('mood', mood)).toMatchObject([200, { before: null, after: mood }]);
+
+	await logIn(page, username);
+	await expect(page.locator('main')).toContainText('5 of 8 glasses');
+	await expect(page.locator('[name=note]')).toHaveValue('A walk after work');
+
+	expect(await log('amount', { tracker: id, set: -1 })).toMatchObject([
+		400,
+		{ message: 'Enter an amount as a number.' }
+	]);
+	for (const data of ['[]', 'not json', '5']) {
+		expect(await log('amount', data)).toMatchObject([400, { message: 'Send a JSON object.' }]);
+	}
 });

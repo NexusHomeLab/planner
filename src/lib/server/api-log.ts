@@ -70,7 +70,7 @@ export function logMood(db: DatabaseSync, key: KeyUse, today: string, sent: Sent
 		tags: names(db, user.id, 'tag', sent.tags, before?.tags)
 	};
 	const form = new FormData();
-	form.set('mood', asText(sent.value ?? before?.value));
+	form.set('mood', asText(sent.value === undefined ? before?.value : sent.value));
 	if (sent.note !== undefined && typeof sent.note !== 'string') error(400, '“note” is a text.');
 	form.set('note', sent.note ?? before?.note ?? '');
 	for (const name of allowed.feelings) form.append('feeling', name);

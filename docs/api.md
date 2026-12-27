@@ -1,10 +1,11 @@
 # API
 
-Lets another app or an assistant read one person's data from Pillar. Reading only: nothing can be changed yet.
+Lets another app or an assistant read one person's data from Pillar, and log amounts, goal steps and moods. It can't
+create, change or delete trackers.
 
 ## Connect
 
-1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read and copy it.
+1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read or log, and copy it.
 2. Send it with every request, to the address where you open Pillar:
 
 ```bash
@@ -30,7 +31,8 @@ Treat the key like a password: keep it out of code, chats and shared shortcuts. 
 
 ## `GET /api/trackers`
 
-Everything the person tracks, archived ones included. `target` is today's. For a goal with `steps`, it's the number of
+Everything the person tracks, archived ones included. The `id`s are for logging. A key for moods also gets `feelings` and
+`tags`, the names to choose from. `target` is today's. For a goal with `steps`, it's the number of
 steps. `missingIsZero` is for budgets that count a day without an entry as zero.
 
 ```json
@@ -53,7 +55,9 @@ steps. `missingIsZero` is for budgets that count a day without an entry as zero.
 				{ "id": 2, "name": "Pack", "finishedDay": null }
 			]
 		}
-	]
+	],
+	"feelings": ["Happy", "Calm"],
+	"tags": ["Outside", "Work"]
 }
 ```
 
@@ -127,12 +131,76 @@ The same numbers as the Progress page, for the week, month or year around a day:
 
 A budget's `limit` is `null` in a part that's shorter than the budget's own period, such as one day of a weekly budget.
 
+## Logging
+
+Send JSON with `POST` and the header `Content-Type: application/json`. The key needs "Read and log" for that part. `day`
+is today unless you send it, and can't be in the future.
+
+**Every answer has `before` and `after`.** Tell the person what changed, and use `before` to put it back.
+
+### `POST /api/log/amount`
+
+```bash
+curl -H "Authorization: Bearer $PILLAR_KEY" -H "Content-Type: application/json" \
+	-d '{ "tracker": 1, "day": "2026-07-08", "add": 2 }' "https://pillar.example/api/log/amount"
+```
+
+```json
+{
+	"tracker": 1,
+	"name": "Water",
+	"unit": "glasses",
+	"day": "2026-07-08",
+	"before": 5,
+	"after": 7
+}
+```
+
+Send one of these:
+
+- `add` adds to the day's total. Sending it twice adds twice, so don't repeat it when you're not sure it arrived.
+- `set` replaces the day's total. Sending it twice is safe, so it's the best choice for an app that sends totals. `null`
+  leaves the day without an entry, to put back a `before` that was `null`.
+
+### `POST /api/log/step`
+
+`{ "step": 2, "finished": true }` finishes a goal's step. The `id` is in `steps` in `/api/trackers`. `before` and `after`
+are the day it was finished, or `null`. A step that's already finished keeps its day. `"finished": false` takes it back.
+
+### `POST /api/log/mood`
+
+```json
+{ "value": 7, "feelings": ["Calm"], "tags": ["Outside"], "note": "A walk after work" }
+```
+
+- Leave out what shouldn't change. Only a day without a mood needs a `value`.
+- `feelings` and `tags` replace the day's whole list. Use names from `/api/trackers`.
+- `note` is one line of up to 140 characters, and needs a key that can log written notes.
+- A mood can be changed but not removed. The person can do that in Pillar.
+
+## An iPhone shortcut that logs one number
+
+You need the tracker's `id` from `/api/trackers`, and Tailscale or whatever else connects your phone to Pillar. In the
+Shortcuts app, make a new shortcut with these actions:
+
+1. **Ask for Input**, with the type **Number** and a question such as "How many glasses?".
+2. **Get Contents of URL**, with your address followed by `/api/log/amount`. Open its details and set:
+   - **Method:** POST
+   - **Headers:** `Authorization` with the text `Bearer`, a space and your key
+   - **Request Body:** JSON, with two fields of the type **Number**: `tracker` with the `id`, and `add` with **Provided
+     Input**
+3. **Show Result**, with **Contents of URL**. It shows the new total, or what went wrong.
+
+The key is inside the shortcut, so make a key only for this, and don't share the shortcut.
+
 ## Errors
 
-These come with a `message`.
+These come with a `message`. Two are plain text: 405, and 403 when the `Content-Type` is missing.
 
-| Status | Means                                                                         |
-| ------ | ----------------------------------------------------------------------------- |
-| 400    | `by` isn't `week`, `month` or `year`                                          |
-| 401    | The key is missing, wrong or revoked                                          |
-| 404    | No such address, or a day that isn't real, is in the future or is before 2000 |
+| Status | Means                                                                                                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | Something in the request is wrong. The message says what                                                                                                                   |
+| 401    | The key is missing, wrong or revoked                                                                                                                                       |
+| 403    | This key can't log that. Or `Content-Type: application/json` is missing                                                                                                    |
+| 404    | No such address, nothing with that `id` that this key can read, or it wasn't in use that day. When reading, also a day that isn't real, is in the future or is before 2000 |
+| 405    | `POST` where only `GET` works, or the other way around                                                                                                                     |

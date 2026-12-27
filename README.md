@@ -54,7 +54,7 @@ A new password logs that person out everywhere. Their access keys keep working u
 
 ## Other apps and assistants
 
-Access keys, at the bottom of Trackers, let another app or an assistant read your data. [`docs/api.md`](docs/api.md)
+Access keys, at the bottom of Trackers, let another app or an assistant read your data and log for you. [`docs/api.md`](docs/api.md)
 explains how.
 
 ## Backups
