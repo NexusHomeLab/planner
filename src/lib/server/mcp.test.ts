@@ -81,7 +81,7 @@ test('a key is only offered the tools it can use', async () => {
 		'log_step'
 	]);
 	expect(await toolsFor({ ...none, budgets: 'log' })).toEqual([...reading, 'log_amount']);
-	const changing = ['create_tracker'];
+	const changing = ['create_tracker', 'edit_tracker', 'archive_tracker'];
 	const budgets = [...reading, 'log_amount', ...changing];
 	expect(await toolsFor({ ...none, budgets: 'change' })).toEqual(budgets);
 	expect(await toolsFor({ ...all, habits: 'change' })).toEqual([
@@ -176,17 +176,28 @@ test('a call that doesn’t fit the tool’s description is explained and record
 	expect(listActivity(db, findLogin(db, 'robin')!.id)[0].outcome).toBe('read');
 });
 
-test('a tracker is created, and what’s wrong is explained and recorded', async () => {
+test('a tracker is created, edited and archived, and what’s wrong is explained and recorded', async () => {
 	const access: Access = { ...all, habits: 'change' };
 	const goal = { kind: 'goal', name: 'Trip', steps: ['Book', 'Pack'] };
 	expect(await call(access, 'create_tracker', goal)).toMatchObject({
 		before: null,
 		after: { kind: 'goal', name: 'Trip', target: 2, steps: [{ name: 'Book' }, { name: 'Pack' }] }
 	});
+	expect(await call(access, 'edit_tracker', { tracker: water, target: 6 })).toMatchObject({
+		before: { target: 8 },
+		after: { target: 6 }
+	});
+	const archive = { tracker: water, archived: true };
+	expect(await call(access, 'archive_tracker', archive)).toMatchObject({
+		before: { archivedDay: null },
+		after: { archivedDay: today }
+	});
 	const budget = { kind: 'budget', name: 'Snacks', period: 'day', target: 2 };
 	expect(await call(access, 'create_tracker', budget)).toBe('This key can’t create a budget.');
 	expect(listActivity(db, findLogin(db, 'robin')!.id)).toMatchObject([
 		{ action: 'create_tracker', outcome: 'refused', reason: 'This key can’t create a budget.' },
+		{ action: 'archive_tracker', outcome: 'change', about: 'Water' },
+		{ action: 'edit_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'create_tracker', outcome: 'change', about: 'Trip' }
 	]);
 });

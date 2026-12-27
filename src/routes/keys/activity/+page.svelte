@@ -12,7 +12,9 @@
 		log_amount: 'Log amount',
 		log_step: 'Log step',
 		log_mood: 'Log mood',
-		create_tracker: 'Create tracker'
+		create_tracker: 'Create tracker',
+		edit_tracker: 'Edit tracker',
+		archive_tracker: 'Archive tracker'
 	} as const;
 
 	const fields: Record<string, string> = {
@@ -28,14 +30,15 @@
 		target: 'Target',
 		dueDay: 'By',
 		steps: 'Steps',
-		missingIsZero: 'Counts missing days as zero'
+		missingIsZero: 'Counts missing days as zero',
+		archivedDay: 'Archived on'
 	};
 
 	type Changes = NonNullable<PageProps['data']['entries'][number]['changes']>;
 	/** Leaves out what stayed the same, unless everything did. */
 	const worthShowing = (changes: Changes) => {
 		const changed = changes.filter(({ before, after }) => before !== after);
-		return changed.length ? changed : changes;
+		return changed.length ? changed : changes.filter(({ after }) => after !== null);
 	};
 </script>
 

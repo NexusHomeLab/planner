@@ -8,7 +8,9 @@ export type Action =
 	| 'log_amount'
 	| 'log_step'
 	| 'log_mood'
-	| 'create_tracker';
+	| 'create_tracker'
+	| 'edit_tracker'
+	| 'archive_tracker';
 
 /** One value that was there before and after, as text. Null means there was none. */
 export interface Change {

@@ -21,7 +21,8 @@ const safeFields = [
 ];
 /** The same for creating and changing trackers. They have names here that would be a mistake elsewhere. */
 const trackerFields = [
-	...['tracker', 'kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero']
+	...['tracker', 'kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero'],
+	...['archived', 'archivedDay']
 ];
 const fieldsKept = (action: Action) => (action.endsWith('_tracker') ? trackerFields : safeFields);
 
@@ -95,7 +96,7 @@ function nameOf(db: DatabaseSync, userId: number, { tracker, step }: Sent): stri
 }
 
 function changesOf({ before, after, unit = '' }: Answer, fields: string[]): Change[] {
-	const [old, now] = [fieldsOf(before), fieldsOf(after)];
+	const [old, now] = [fieldsOf(before, after), fieldsOf(after, before)];
 	const text = (value: Fields[string]) => {
 		if (typeof value === 'number') return formatAmount(value, unit);
 		if (typeof value === 'boolean') return value ? 'yes' : 'no';
@@ -110,15 +111,22 @@ function changesOf({ before, after, unit = '' }: Answer, fields: string[]): Chan
 type Fields = Record<string, string | number | boolean | string[] | null | undefined>;
 
 /** An answer has a mood's or a tracker's fields, a total, the day a step was finished, or null for nothing. */
-function fieldsOf(value: unknown): Fields {
+function fieldsOf(value: unknown, other: unknown): Fields {
 	if (typeof value === 'number') return { amount: value };
 	if (typeof value === 'string') return { finished: formatDay(value) };
 	if (typeof value === 'object' && value && 'steps' in value) {
-		const { unit, target, dueDay, steps, ...others } = value as ReturnType<typeof answerFor>;
+		type Tracker = ReturnType<typeof answerFor>;
+		const { unit, target, dueDay, archivedDay, steps, ...others } = value as Tracker;
+		// Only the steps that changed. All of them could be too long to keep.
+		const otherSteps = (other as Tracker | null)?.steps ?? [];
+		const changed = steps.filter(
+			({ id, name }) => !otherSteps.some((step) => step.id === id && step.name === name)
+		);
 		return {
 			...{ ...others, unit, target: formatAmount(target, unit) },
 			dueDay: dueDay && formatDay(dueDay),
-			steps: steps.map(({ name }) => name)
+			archivedDay: archivedDay && formatDay(archivedDay),
+			steps: changed.map(({ name }) => name)
 		};
 	}
 	return (value ?? {}) as Fields;
