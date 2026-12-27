@@ -1,7 +1,7 @@
 # Connect an assistant
 
 Lets an assistant that supports MCP read from Pillar and log for you, so you can write "two coffees and a 4 km run" instead
-of tapping. It follows the same rules as the [API](api.md) and uses the same keys.
+of tapping. If you allow it, it can also set up and change your trackers. It follows the same rules as the [API](api.md) and uses the same keys.
 
 **What the assistant reads goes to the company that runs it.** Choose what the key can read with that in mind.
 
@@ -36,6 +36,10 @@ Claude Code asks before it uses a tool. To let it read without asking, but not l
 }
 ```
 
+To let it do more without asking, add more tools from the list below in the same way, such as `mcp__pillar__log_amount`.
+Pillar itself never asks: what the key allows is the only limit. "What your keys did", under "Access keys for other apps",
+shows what it changed.
+
 ## Other assistants
 
 They need the address ending in `/mcp`, the "streamable HTTP" type and the header `Authorization: Bearer` with your key.
@@ -46,17 +50,21 @@ private network.
 
 An assistant only sees the ones its key can use.
 
-| Tool            | Does                                                                      |
-| --------------- | ------------------------------------------------------------------------- |
-| `list_trackers` | Habits, budgets and goals, and the feelings and tags to choose from       |
-| `read_day`      | What was logged on a day                                                  |
-| `read_progress` | The numbers for a week, month or year                                     |
-| `log_amount`    | Adds to a day's total or replaces it. It can also clear it, to undo a log |
-| `log_step`      | Marks a goal's step as finished, or takes that back                       |
-| `log_mood`      | Saves a day's mood                                                        |
+| Tool              | Does                                                                      |
+| ----------------- | ------------------------------------------------------------------------- |
+| `list_trackers`   | Habits, budgets and goals, and the feelings and tags to choose from       |
+| `read_day`        | What was logged on a day                                                  |
+| `read_progress`   | The numbers for a week, month or year                                     |
+| `log_amount`      | Adds to a day's total or replaces it. It can also clear it, to undo a log |
+| `log_step`        | Marks a goal's step as finished, or takes that back                       |
+| `log_mood`        | Saves a day's mood                                                        |
+| `create_tracker`  | Starts a habit, budget or goal                                            |
+| `edit_tracker`    | Changes a tracker. A new target applies from today                        |
+| `archive_tracker` | Archives a tracker, or brings it back                                     |
 
-It can't create, change or delete trackers. Each time it logs, it gets the value from before, so you can say "undo that".
+The last three need a key with "Read, log and change". None of the tools deletes a tracker. After each change it has the values
+from before, so you can say "undo that".
 
-Pillar records what an assistant reads, logs and is refused, for 90 days. [What's recorded](api.md#what-pillar-records)
+Pillar records what an assistant reads, logs, changes and is refused, for 90 days. [What's recorded](api.md#what-pillar-records)
 is the same as for the API. That includes calls that don't fit a tool's description. A call to a tool that the key can't use
 isn't recorded.

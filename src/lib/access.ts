@@ -25,7 +25,10 @@ const order = Object.keys(levels);
 export const allows = (level: Level, needed: Level) =>
 	order.indexOf(level) >= order.indexOf(needed);
 
-/** What a new key can be given. Changing isn't on offer until there's something to use it for. */
-export const choices = ['none', 'read', 'log'] as const;
-export const isChoice = (value: string): value is (typeof choices)[number] =>
-	(choices as readonly string[]).includes(value);
+/** What a key can be given for each part. */
+export const choices = {
+	habits: ['none', 'read', 'log', 'change'],
+	budgets: ['none', 'read', 'log', 'change'],
+	mood: ['none', 'read', 'log'],
+	notes: ['none', 'read', 'log']
+} as const satisfies { [P in Part]: readonly Access[P][] };

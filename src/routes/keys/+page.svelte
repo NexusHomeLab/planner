@@ -7,6 +7,12 @@
 
 	let { data, form }: PageProps = $props();
 
+	const hints: Partial<Record<Part, string>> = {
+		habits: 'change-hint',
+		budgets: 'change-hint',
+		notes: 'notes-hint'
+	};
+
 	/** Only what the key can use. */
 	const allowed = (access: Access) =>
 		(Object.keys(parts) as Part[]).filter((part) => access[part] !== 'none');
@@ -39,17 +45,22 @@
 				<label for="name">Name</label>
 				<input id="name" name="name" maxlength="30" placeholder="iPhone shortcut" required />
 			</div>
-			{#each Object.entries(parts) as [part, title] (part)}
+			{#each Object.keys(parts) as Part[] as part (part)}
 				<div>
-					<label for={part}>{title}</label>
-					<select id={part} name={part} aria-describedby={part === 'notes' ? 'hint' : undefined}>
-						{#each choices as level (level)}
+					<label for={part}>{parts[part]}</label>
+					<select id={part} name={part} aria-describedby={hints[part]}>
+						{#each choices[part] as level (level)}
 							<option value={level}>{levels[level]}</option>
 						{/each}
 					</select>
 				</div>
 			{/each}
-			<small id="hint" class="wide">
+			<small id="change-hint" class="wide">
+				With “{levels.change}”, an app or assistant can also start, edit and archive trackers, and
+				you aren’t asked first. It can’t delete them. Every change is listed under “What your keys
+				did”.
+			</small>
+			<small id="notes-hint" class="wide">
 				Written notes are the line you add to a mood and your change for the week.
 			</small>
 			<button class="button">Create key</button>
