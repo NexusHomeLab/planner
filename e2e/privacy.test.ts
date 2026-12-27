@@ -7,7 +7,7 @@ import {
 	type APIResponse,
 	type PlaywrightWorkerArgs
 } from '@playwright/test';
-import { listActivity } from '../src/lib/server/db/activity.ts';
+import { addActivity, listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey, listKeys, useKey } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
@@ -46,6 +46,12 @@ const missing: Ids = {
 
 /** Addresses to read, by route. */
 const pages: Record<string, (ids: Ids) => string[]> = {
+	// Before the API, because using that adds to it.
+	'GET /keys/activity': () => [
+		'/keys/activity',
+		'/keys/activity?show=all',
+		'/keys/activity?show=all&before=999999999'
+	],
 	// First, because using a key shows on the page with keys.
 	'GET /api/trackers': () => ['/api/trackers'],
 	'GET /api/day': () => ['/api/day', `/api/day?day=${day}`],
@@ -144,7 +150,8 @@ test('no page shows anything of another person', async ({ playwright, baseURL })
 	const own = fill(me.username, 'Visible');
 	// With no data of their own, nothing can hide what belongs to someone else.
 	const newcomer = await signIn(playwright, baseURL!);
-	const read = async (asker: APIRequestContext, ids: Ids) => {
+	const read = async ({ username, request: asker }: typeof me, ids: Ids) => {
+		const [newest] = activityOf(username);
 		const answers: Record<string, string> = {};
 		for (const [route, addresses] of Object.entries(pages)) {
 			for (const address of addresses(ids)) {
@@ -152,21 +159,27 @@ test('no page shows anything of another person', async ({ playwright, baseURL })
 				answers[`${route} ${address}`] = `${answer.status()} ${await answer.text()}`;
 			}
 		}
+		// Reading was recorded too. Without those entries, the next time has to give exactly the same.
+		using db = openDatabase(databasePath);
+		db.prepare('DELETE FROM activity WHERE user_id = ? AND id > ?').run(
+			findLogin(db, username)!.id,
+			newest?.id ?? 0
+		);
 		return answers;
 	};
-	const before = [await read(me.request, own), await read(newcomer.request, missing)];
+	const before = [await read(me, own), await read(newcomer, missing)];
 
 	const other = await signIn(playwright, baseURL!);
 	const theirs = fill(other.username, 'Hidden');
 	// Their own pages do show it, so looking for it means something.
-	for (const [page, answer] of Object.entries(await read(other.request, theirs))) {
+	for (const [page, answer] of Object.entries(await read(other, theirs))) {
 		if (withoutData.some((route) => page.startsWith(route))) continue;
 		expect(answer.startsWith('200 '), page).toBe(true);
 		expect(answer.includes('Hidden'), page).toBe(true);
 	}
 
 	// Not even a count or an average may be different.
-	const after = [await read(me.request, own), await read(newcomer.request, missing)];
+	const after = [await read(me, own), await read(newcomer, missing)];
 	for (const [i, answers] of before.entries()) {
 		for (const page of Object.keys(answers)) {
 			expect(after[i][page] === answers[page], page).toBe(true);
@@ -200,6 +213,7 @@ for (const [action, attempts] of Object.entries(actions)) {
 			const theirs = fill(other.username, 'Hidden');
 			const mineBefore = everything(me.username);
 			const theirsBefore = everything(other.username);
+			const activityBefore = activityOf(other.username);
 			const usesIds =
 				JSON.stringify(attempt(theirs, own)) !== JSON.stringify(attempt(missing, own));
 
@@ -216,7 +230,7 @@ for (const [action, attempts] of Object.entries(actions)) {
 			await post(me.request, baseURL!, ...attempt(own, own));
 			expect(everything(me.username)).not.toEqual(mineBefore);
 			expect(everything(other.username)).toEqual(theirsBefore);
-			expect(activityOf(other.username)).toEqual([]);
+			expect(activityOf(other.username)).toEqual(activityBefore);
 		});
 	}
 }
@@ -350,6 +364,8 @@ function fill(username: string, word: string): Ids {
 		notes: 'none'
 	});
 	const key = listKeys(db, id).at(-1)!;
+	const entry = { keyName: 'Test', action: 'log_amount', about: `${word} budget` } as const;
+	addActivity(db, id, { ...entry, outcome: 'change', changes: [] }, new Date());
 	return {
 		budget,
 		archived,

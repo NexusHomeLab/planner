@@ -4,6 +4,7 @@ import {
 	formatAmount,
 	formatPart,
 	formatPeriod,
+	formatTime,
 	formatWeekday,
 	goalStatus
 } from './format.ts';
@@ -25,6 +26,11 @@ test.each([
 
 test('a day is written with its weekday', () => {
 	expect(formatWeekday('2026-12-25')).toBe('Friday 25 December');
+});
+
+test('a moment is written as it is where the person is', () => {
+	const time = Date.parse('2026-12-25T23:30:00Z');
+	expect(formatTime(time, 'Europe/Paris')).toBe('26 December 2026 at 00:30');
 });
 
 const tracker: Tracker = {

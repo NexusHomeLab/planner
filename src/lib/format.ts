@@ -25,6 +25,15 @@ export function formatDay(day: string): string {
 	);
 }
 
+/** A moment in milliseconds since 1970 as `25 December 2026 at 18:30` for someone in `timeZone`. */
+export function formatTime(time: number, timeZone: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		dateStyle: 'long',
+		timeStyle: 'short',
+		timeZone
+	}).format(time);
+}
+
 /** A day such as 2026-12-25 as `Friday 25 December`. */
 export function formatWeekday(day: string): string {
 	return new Intl.DateTimeFormat('en-GB', {

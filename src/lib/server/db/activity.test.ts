@@ -32,6 +32,13 @@ test('entries are listed as they were added, newest first, and only to their own
 		{ id: 1, time: now.getTime(), ...entry }
 	]);
 	expect(listActivity(db, sam)).toMatchObject([{ keyName: 'Laptop' }]);
+
+	const ids = (options: Parameters<typeof listActivity>[2]) =>
+		listActivity(db, robin, options).map(({ id }) => id);
+	expect(ids({ reads: false })).toEqual([1]);
+	expect(ids({ limit: 1 })).toEqual([3]);
+	expect(ids({ before: 3 })).toEqual([1]);
+	expect(ids({ before: 1 })).toEqual([]);
 });
 
 test('entries stay without the key, for 90 days, and go with the person', () => {
