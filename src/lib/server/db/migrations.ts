@@ -171,5 +171,18 @@ export const migrations = [
 	ALTER TABLE api_key ADD COLUMN mood TEXT NOT NULL DEFAULT 'none' CHECK (mood IN ('none', 'read', 'log'));
 	ALTER TABLE api_key ADD COLUMN notes TEXT NOT NULL DEFAULT 'none' CHECK (notes IN ('none', 'read', 'log'));
 	ALTER TABLE api_key ADD COLUMN last_used_day TEXT CHECK (last_used_day IS date(last_used_day));
+	`,
+	/* 7: what access keys did. It has the key's name and not its id, so it stays when the key is revoked. */ `
+	CREATE TABLE activity (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		time INTEGER NOT NULL, -- milliseconds since 1970
+		key_name TEXT NOT NULL,
+		action TEXT NOT NULL, -- the name of the tool, also for the API
+		outcome TEXT NOT NULL CHECK (outcome IN ('read', 'change', 'refused')),
+		details TEXT NOT NULL -- JSON
+	) STRICT;
+	CREATE INDEX activity_user ON activity (user_id, id);
+	CREATE INDEX activity_time ON activity (time);
 	`
 ];

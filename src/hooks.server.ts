@@ -1,6 +1,7 @@
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { readSessionCookie, readThemeCookie } from '#lib/server/cookie.ts';
+import { removeOldActivity } from '#lib/server/db/activity.ts';
 import { useKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
 import { sessionUser } from '#lib/server/db/session.ts';
@@ -8,7 +9,18 @@ import { sessionUser } from '#lib/server/db/session.ts';
 // Open the database now, so a problem with it stops the app at start and not at the first request.
 export const init: ServerInit = () => {
 	db();
+	cleanUp();
+	setInterval(cleanUp, 24 * 60 * 60 * 1000).unref();
 };
+
+/** A problem here, such as a full disk, shouldn't stop the app. The next day tries again. */
+function cleanUp() {
+	try {
+		removeOldActivity(db(), new Date());
+	} catch (problem) {
+		console.error(problem);
+	}
+}
 
 // Everything needs a session, including pages added later, unless it's named here.
 const withoutSession: (string | null)[] = ['/login', '/health'];

@@ -27,6 +27,7 @@ test('a fresh start creates every table', () => {
 		.map((row) => row.name);
 	db.close();
 	expect(tables).toEqual([
+		'activity',
 		'api_key',
 		'entry',
 		'label',
