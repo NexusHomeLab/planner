@@ -1,0 +1,5 @@
+# Only for check-image.sh: checks the health more often than the image does, so the last test doesn't take 90 seconds.
+services:
+  planner:
+    healthcheck:
+      interval: 2s

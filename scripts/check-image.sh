@@ -5,7 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-compose() { docker compose --project-name planner-check "$@"; }
+compose() {
+	docker compose --project-name planner-check --file compose.yaml --file scripts/check-image.compose.yaml "$@"
+}
 jar=$(mktemp)
 finish() {
 	status=$?
