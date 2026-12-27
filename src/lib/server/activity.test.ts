@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 type Run = Parameters<typeof recorded>[4];
-const send = (action: Action, run: Run, sent: Sent) =>
+const send = (action: Action, run: Run, sent?: Sent) =>
 	recorded(db, { ...useKey(db, key, new Date())!, today }, action, sent, run);
 const refused = (message: string) =>
 	expect.objectContaining({
@@ -97,6 +97,12 @@ test('a day that can’t be used is recorded as it was sent', () => {
 	expect(() => send('log_mood', logMood, { day: '2026-07-11', value: 5 })).toThrow();
 	expect(() => send('log_mood', logMood, { value: 11 })).toThrow();
 	expect(days().slice(0, 2)).toEqual([today, '2026-07-11']);
+});
+
+test('a request without a JSON object is refused and recorded', () => {
+	expect(() => send('log_amount', logAmount)).toThrow(refused('Send a JSON object.'));
+	expect(last()).toMatchObject({ outcome: 'refused', day: today, reason: 'Send a JSON object.' });
+	expect(last().sent).toBeUndefined();
 });
 
 test('a change isn’t saved when it can’t be recorded', () => {
