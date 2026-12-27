@@ -103,6 +103,9 @@ const actions: Record<string, Attempt[]> = {
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: 'Changed' }],
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: '' }]
 	],
+	'POST /api/trackers': [
+		() => ['/api/trackers', { kind: 'habit', name: 'Changed', period: 'day', target: 1 }]
+	],
 	'POST /api/log/amount': [
 		({ budget }) => ['/api/log/amount', { tracker: budget, day, set: 5 }],
 		({ budget }) => ['/api/log/amount', { tracker: budget, day, add: 5 }]
@@ -115,7 +118,8 @@ const actions: Record<string, Attempt[]> = {
 	'POST /mcp': [
 		({ budget }) => ['/mcp', use('log_amount', { tracker: budget, day, set: 5 })],
 		({ openStep }) => ['/mcp', use('log_step', { step: openStep, day, finished: true })],
-		() => ['/mcp', use('log_mood', { day, value: 9, note: 'Changed' })]
+		() => ['/mcp', use('log_mood', { day, value: 9, note: 'Changed' })],
+		() => ['/mcp', use('create_tracker', { kind: 'goal', name: 'Changed', target: 1 })]
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
@@ -272,12 +276,12 @@ test('every route and action is in a list above', async () => {
 	expect(listed.sort()).toEqual(found.sort());
 });
 
-/** A new person, and requests with their session and with a key that can read and log everything. */
+/** A new person, and requests with their session and with a key that can do everything. */
 async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: string) {
 	const username = addPerson();
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
-	const access = { habits: 'log', budgets: 'log', mood: 'log', notes: 'log' } as const;
+	const access = { habits: 'change', budgets: 'change', mood: 'log', notes: 'log' } as const;
 	const key = createKey(db, id, 'Test', access);
 	// Now, so that using it later in the test doesn't change when it was last used.
 	useKey(db, key, new Date());

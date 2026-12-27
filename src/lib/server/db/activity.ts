@@ -2,7 +2,13 @@ import type { DatabaseSync } from 'node:sqlite';
 
 /** What an access key can be used for. The tools for assistants have the same names. */
 export type Action =
-	'list_trackers' | 'read_day' | 'read_progress' | 'log_amount' | 'log_step' | 'log_mood';
+	| 'list_trackers'
+	| 'read_day'
+	| 'read_progress'
+	| 'log_amount'
+	| 'log_step'
+	| 'log_mood'
+	| 'create_tracker';
 
 /** One value that was there before and after, as text. Null means there was none. */
 export interface Change {

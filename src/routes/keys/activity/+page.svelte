@@ -11,7 +11,8 @@
 		read_progress: 'Read progress',
 		log_amount: 'Log amount',
 		log_step: 'Log step',
-		log_mood: 'Log mood'
+		log_mood: 'Log mood',
+		create_tracker: 'Create tracker'
 	} as const;
 
 	const fields: Record<string, string> = {
@@ -19,7 +20,15 @@
 		finished: 'Finished on',
 		value: 'Mood',
 		feelings: 'Feelings',
-		tags: 'Tags'
+		tags: 'Tags',
+		kind: 'Kind',
+		name: 'Name',
+		unit: 'Unit',
+		period: 'Every',
+		target: 'Target',
+		dueDay: 'By',
+		steps: 'Steps',
+		missingIsZero: 'Counts missing days as zero'
 	};
 
 	type Changes = NonNullable<PageProps['data']['entries'][number]['changes']>;

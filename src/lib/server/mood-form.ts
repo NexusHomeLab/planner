@@ -48,4 +48,4 @@ export function parseLabels(form: FormData, labels: Label[]): LabelChanges {
 	return { names, added };
 }
 
-const oneLine = (value: string) => value.trim().replace(/\s+/g, ' ');
+export const oneLine = (value: string) => value.trim().replace(/\s+/g, ' ');

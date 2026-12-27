@@ -22,17 +22,20 @@ export const levelFor = ({ access }: KeyUse, { rule }: Tracker) =>
 const readable = (db: DatabaseSync, key: KeyUse, lastDay: string) =>
 	listTracked(db, key.user.id, lastDay).filter(({ tracker }) => levelFor(key, tracker) !== 'none');
 
+/** A tracker as every answer has it. */
+export function answerFor(tracker: Tracker, today: string) {
+	const { id, name, unit, rule, period, startDay, dueDay, archivedDay } = tracker;
+	return {
+		...{ id, kind: kinds[rule], name, unit, period, target: targetOn(tracker, today) },
+		...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
+		steps: tracker.steps
+	};
+}
+
 export function readTrackers(db: DatabaseSync, key: KeyUse, today: string) {
 	return {
 		today,
-		trackers: readable(db, key, today).map(({ tracker }) => {
-			const { id, name, unit, rule, period, startDay, dueDay, archivedDay } = tracker;
-			return {
-				...{ id, kind: kinds[rule], name, unit, period, target: targetOn(tracker, today) },
-				...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
-				steps: tracker.steps
-			};
-		}),
+		trackers: readable(db, key, today).map(({ tracker }) => answerFor(tracker, today)),
 		...(key.access.mood !== 'none' && {
 			feelings: listLabels(db, key.user.id, 'feeling').map(({ name }) => name),
 			tags: listLabels(db, key.user.id, 'tag').map(({ name }) => name)

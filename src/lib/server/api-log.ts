@@ -130,17 +130,17 @@ export function dayOf({ day }: Sent, today: string): string {
 }
 
 /** Shortcuts often send a number as text. */
-const asText = (value: unknown) =>
+export const asText = (value: unknown) =>
 	typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
 
 /** So that a field with a typing error isn't ignored without a word. */
-function onlyFields(sent: Sent, fields: string[]): void {
+export function onlyFields(sent: Sent, fields: string[]): void {
 	const other = Object.keys(sent).find((field) => !fields.includes(field));
 	if (other !== undefined) error(400, `There is no field “${other}”. Use: ${fields.join(', ')}.`);
 }
 
 /** Turns what's wrong with a form into an answer. */
-function explained<T>(parse: () => T): T {
+export function explained<T>(parse: () => T): T {
 	try {
 		return parse();
 	} catch (problem) {
