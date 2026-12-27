@@ -1,11 +1,11 @@
 # API
 
-Lets another app or an assistant read one person's data from Pillar, and log amounts, goal steps and moods. It can't
-create, change or delete trackers.
+Lets another app or an assistant read one person's data from Pillar, log amounts, goal steps and moods, and create, edit
+and archive trackers. It can't delete trackers.
 
 ## Connect
 
-1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read or log, and copy it.
+1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read, log or change, and copy it.
 2. Send it with every request, to the address where you open Pillar:
 
 ```bash
@@ -178,6 +178,51 @@ are the day it was finished, or `null`. A step that's already finished keeps its
 - `note` is one line of up to 140 characters, and needs a key that can log written notes.
 - A mood can be changed but not removed. The person can do that in Pillar.
 
+## Changing trackers
+
+This needs "Read, log and change": for budgets to change a budget, and for habits and goals to change those. The level
+includes reading and logging. **Pillar doesn't ask the person first.** Send JSON with `POST`, as for logging.
+
+**Every answer has `tracker` with the `id`, and the whole tracker `before` and `after`,** as in `/api/trackers`. To undo a
+change, send the old values again. The limits are the same as in Pillar. A field that doesn't apply is refused, for example
+`steps` for a habit.
+
+### `POST /api/trackers`
+
+Starts a tracker today, so `before` is `null`.
+
+```json
+{ "kind": "budget", "name": "Eating out", "unit": "$", "period": "week", "target": 60 }
+```
+
+| Field           | For                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `kind`, `name`  | Always needed. `kind` is `habit`, `budget` or `goal`                                               |
+| `period`        | Needed for a habit (`day` or `week`) and a budget (`day`, `week` or `month`)                       |
+| `target`        | Needed, except for a goal with `steps`. For a habit every `week`, it's the number of days, up to 7 |
+| `unit`          | Optional. Not for a habit every `week` or a goal with `steps`                                      |
+| `dueDay`        | Optional, for a goal                                                                               |
+| `steps`         | For a goal, in place of `target`: a list of names such as `["Book the train", "Pack"]`             |
+| `missingIsZero` | Optional, for a budget: `true` counts a day without an entry as zero                               |
+
+### `POST /api/trackers/edit`
+
+```json
+{ "tracker": 2, "target": 50 }
+```
+
+- Send `tracker` and what should change: `name`, `unit`, `target`, `dueDay`, `steps` or `missingIsZero`. The rest stays.
+- **A new `target` applies from today,** and earlier days keep theirs. Only the person can change it for earlier days, in
+  Pillar.
+- `"dueDay": null` removes the date.
+- `steps` only has the ones to change. `{ "id": 2, "name": "Pack bags" }` gives a step a new name, and
+  `{ "name": "Buy snacks" }` adds one. `{ "id": 2, "name": "" }` removes a step, unless it's finished.
+- `kind` and `period` can't be changed. Archive the tracker and create another one.
+
+### `POST /api/trackers/archive`
+
+`{ "tracker": 2, "archived": true }` hides a tracker from today and keeps its history. `"archived": false` brings it back.
+
 ## What Pillar records
 
 Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
@@ -215,6 +260,6 @@ These come with a `message`. Two are plain text: 405, and 403 when the `Content-
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | Something in the request is wrong. The message says what                                                                                                                   |
 | 401    | The key is missing, wrong or revoked                                                                                                                                       |
-| 403    | This key can't log that. Or `Content-Type: application/json` is missing                                                                                                    |
+| 403    | This key can't log or change that. Or `Content-Type: application/json` is missing                                                                                          |
 | 404    | No such address, nothing with that `id` that this key can read, or it wasn't in use that day. When reading, also a day that isn't real, is in the future or is before 2000 |
 | 405    | `POST` where only `GET` works, or the other way around                                                                                                                     |

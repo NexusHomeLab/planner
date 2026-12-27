@@ -111,8 +111,7 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	for (const [name, habits] of [
 		['', 'read'],
 		['x'.repeat(31), 'read'],
-		['Phone', 'everything'],
-		['Phone', 'change']
+		['Phone', 'everything']
 	]) {
 		expect(await create({ name, habits })).toMatchObject({ type: 'failure', status: 400 });
 	}
@@ -121,6 +120,36 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	await page.goto('/keys');
 	await expect(page.getByRole('listitem')).toHaveCount(1);
 	await expect(page.getByRole('definition')).toHaveText(['Read']);
+});
+
+test('only habits and goals, and budgets, can be given the level for changes', async ({
+	page,
+	request
+}) => {
+	await logIn(page, addPerson());
+	await page.goto('/keys');
+	const levels = ['No access', 'Read', 'Read and log'];
+	for (const [part, offered] of [
+		['Habits and goals', [...levels, 'Read, log and change']],
+		['Budgets', [...levels, 'Read, log and change']],
+		['Mood', levels],
+		['Written notes', levels]
+	] as const) {
+		await expect(page.getByLabel(part)).toHaveValue('none');
+		await expect(page.getByLabel(part).getByRole('option')).toHaveText(offered);
+	}
+	await expect(page.getByLabel('Budgets')).toHaveAccessibleDescription(/aren’t asked first/);
+	await page.getByLabel('Name').fill('Assistant');
+	await page.getByLabel('Budgets').selectOption('Read, log and change');
+	await page.getByRole('button', { name: 'Create key' }).click();
+	await expect(page.getByRole('definition')).toHaveText(['Read, log and change']);
+
+	const headers = { authorization: `Bearer ${await page.locator('code').innerText()}` };
+	const create = async (kind: string) => {
+		const data = { kind, name: 'Snacks', period: 'day', target: 2 };
+		return (await request.post('/api/trackers', { headers, data })).status();
+	};
+	expect([await create('budget'), await create('habit')]).toEqual([200, 403]);
 });
 
 test.describe('without JavaScript', () => {
