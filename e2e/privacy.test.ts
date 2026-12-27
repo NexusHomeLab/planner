@@ -7,6 +7,7 @@ import {
 	type APIResponse,
 	type PlaywrightWorkerArgs
 } from '@playwright/test';
+import { listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey, listKeys, useKey } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
@@ -206,6 +207,8 @@ for (const [action, attempts] of Object.entries(actions)) {
 			if (usesIds) {
 				expect(await post(me.request, baseURL!, ...attempt(theirs, own))).toEqual(absent);
 				expect(everything(me.username)).toEqual(mineBefore);
+				// What was refused is recorded, but not what it's called.
+				expect(JSON.stringify(activityOf(me.username))).not.toContain('Hidden');
 			}
 			expect(everything(other.username)).toEqual(theirsBefore);
 
@@ -213,6 +216,7 @@ for (const [action, attempts] of Object.entries(actions)) {
 			await post(me.request, baseURL!, ...attempt(own, own));
 			expect(everything(me.username)).not.toEqual(mineBefore);
 			expect(everything(other.username)).toEqual(theirsBefore);
+			expect(activityOf(other.username)).toEqual([]);
 		});
 	}
 }
@@ -355,6 +359,12 @@ function fill(username: string, word: string): Ids {
 		tag: tag.id,
 		key: key.id
 	};
+}
+
+/** Not part of everything a person has, because it also grows when nothing else changes. */
+function activityOf(username: string) {
+	using db = openDatabase(databasePath);
+	return listActivity(db, findLogin(db, username)!.id);
 }
 
 /** All a person has. If a new kind of data is missing here, the test of the action that changes it fails. */

@@ -178,6 +178,19 @@ are the day it was finished, or `null`. A step that's already finished keeps its
 - `note` is one line of up to 140 characters, and needs a key that can log written notes.
 - A mood can be changed but not removed. The person can do that in Pillar.
 
+## What Pillar records
+
+Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
+time, the key's name, what was done and with which tracker, step or day.
+
+- A change also has the values before and after.
+- A refused request has the reason and what was sent. Fields that Pillar doesn't know are named without their value.
+- The text of a note is never recorded, only that one was sent. Access keys aren't either.
+- Feelings and tags are recorded as they were sent, so don't put a note there.
+- Long texts are cut off.
+
+It stays when the key is revoked, and goes when the person's account does.
+
 ## An iPhone shortcut that logs one number
 
 You need the tracker's `id`, which is the number at the end of the address when you open it from Trackers, and Tailscale or whatever else connects your phone to Pillar. In the

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { recorded } from './activity.ts';
 import { logAmount, logMood, logStep, type Sent } from './api-log.ts';
 import { listActivity, type Action } from './db/activity.ts';
@@ -103,9 +103,10 @@ test('a change isn’t saved when it can’t be recorded', () => {
 	const tracker = { ...common, name: 'Guitar', rule: 'reach', amount: 5 } as const;
 	const id = createTracker(db, robin, tracker, today);
 	db.exec('DROP TABLE activity');
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	onTestFinished(() => log.mockRestore());
 	expect(() => send('log_amount', logAmount, { tracker: id, add: 1 })).toThrow('activity');
 	expect(listEntries(db, robin, today).size).toBe(0);
 	// What was refused anyway still says why.
-	vi.spyOn(console, 'error').mockImplementationOnce(() => {});
 	expect(() => send('log_amount', logAmount, { tracker: id })).toThrow(refused('either'));
 });
