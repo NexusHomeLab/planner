@@ -55,7 +55,8 @@ A new password logs that person out everywhere. Their access keys keep working u
 ## Other apps and assistants
 
 Access keys, at the bottom of Trackers, let another app or an assistant read your data and log for you. [`docs/api.md`](docs/api.md)
-explains how.
+explains how. [`docs/mcp.md`](docs/mcp.md)
+shows how to connect an assistant such as Claude Code, so you can log by chatting.
 
 ## Backups
 

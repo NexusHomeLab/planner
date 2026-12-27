@@ -15,6 +15,8 @@ WORKDIR /app
 COPY package.json ./
 COPY src ./src
 COPY --from=build /app/build ./build
+# The MCP package needs this one, and SvelteKit never includes it in the build.
+COPY --from=build /app/node_modules/@opentelemetry ./node_modules/@opentelemetry
 COPY --from=build --chown=node:node /data /data
 USER node
 VOLUME /data

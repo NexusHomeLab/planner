@@ -120,7 +120,7 @@ function names(
 	return [...new Set(chosen)];
 }
 
-function dayOf({ day }: Sent, today: string): string {
+export function dayOf({ day }: Sent, today: string): string {
 	if (day === undefined) return today;
 	const usable = usableDay(asText(day), today);
 	if (!usable) error(400, '“day” is a real day such as 2026-07-08, from 2000 until today.');

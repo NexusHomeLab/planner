@@ -180,7 +180,7 @@ are the day it was finished, or `null`. A step that's already finished keeps its
 
 ## An iPhone shortcut that logs one number
 
-You need the tracker's `id` from `/api/trackers`, and Tailscale or whatever else connects your phone to Pillar. In the
+You need the tracker's `id`, which is the number at the end of the address when you open it from Trackers, and Tailscale or whatever else connects your phone to Pillar. In the
 Shortcuts app, make a new shortcut with these actions:
 
 1. **Ask for Input**, with the type **Number** and a question such as "How many glasses?".

@@ -1,0 +1,131 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, expect, test } from 'vitest';
+import type { Access } from '#lib/access.ts';
+import { readDay, readProgress, readTrackers } from './api.ts';
+import { answerMcp } from './mcp.ts';
+import { setMood } from './db/mood.ts';
+import { openDatabase } from './db/open.ts';
+import { createTracker } from './db/tracker.ts';
+import { addUser, findLogin } from './db/user.ts';
+
+let db: DatabaseSync;
+let water: number;
+const today = '2026-07-10';
+const all: Access = { habits: 'log', budgets: 'log', mood: 'log', notes: 'log' };
+const none: Access = { habits: 'none', budgets: 'none', mood: 'none', notes: 'none' };
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	addUser(db, 'robin', 'x', 'UTC');
+	const common = { unit: '', period: 'day', dueDay: null, missingIsZero: false } as const;
+	const { id } = findLogin(db, 'robin')!;
+	water = createTracker(db, id, { ...common, name: 'Water', rule: 'at_least', amount: 8 }, today);
+	createTracker(db, id, { ...common, name: 'Coffees', rule: 'under', amount: 2 }, today);
+	setMood(db, id, today, { value: 3, feelings: [], tags: [], note: 'Private' });
+	return () => db.close();
+});
+
+const keyOf = (access: Access) => ({
+	user: { id: findLogin(db, 'robin')!.id, username: 'robin', timeZone: 'UTC' },
+	access
+});
+
+interface Tool {
+	name: string;
+	annotations: { readOnlyHint: boolean };
+}
+interface Result {
+	tools: Tool[];
+	content: { text: string }[];
+	isError?: boolean;
+}
+
+/** Asks like assistants do that use the version of MCP from 2025. */
+async function ask(access: Access, method: string, params: object = {}): Promise<Response> {
+	const request = new Request('http://localhost/mcp', {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/json',
+			accept: 'application/json, text/event-stream',
+			'mcp-protocol-version': '2025-11-25'
+		},
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+	});
+	return answerMcp(db, { ...keyOf(access), today }, request);
+}
+
+/** The answer is JSON, or one event that holds it. */
+async function resultOf(answer: Response): Promise<Result> {
+	const text = await answer.text();
+	const json = text.startsWith('{') ? text : /^data: (\{.*)$/m.exec(text)![1];
+	return (JSON.parse(json) as { result: Result }).result;
+}
+
+const toolsFor = async (access: Access) =>
+	(await resultOf(await ask(access, 'tools/list'))).tools.map(({ name }) => name);
+
+async function call(access: Access, name: string, args: object = {}) {
+	const result = await resultOf(await ask(access, 'tools/call', { name, arguments: args }));
+	const { text } = result.content[0];
+	return result.isError ? text : (JSON.parse(text) as object);
+}
+
+test('a key is only offered the tools it can use', async () => {
+	const reading = ['list_trackers', 'read_day', 'read_progress'];
+	expect(await toolsFor(all)).toEqual([...reading, 'log_amount', 'log_step', 'log_mood']);
+	expect(await toolsFor({ ...none, habits: 'log' })).toEqual([
+		...reading,
+		'log_amount',
+		'log_step'
+	]);
+	expect(await toolsFor({ ...none, budgets: 'log' })).toEqual([...reading, 'log_amount']);
+	expect(await toolsFor({ ...none, mood: 'log' })).toEqual([...reading, 'log_mood']);
+	expect(await toolsFor({ habits: 'read', budgets: 'read', mood: 'read', notes: 'log' })).toEqual(
+		reading
+	);
+	expect(await toolsFor({ ...none, notes: 'read' })).toEqual(['read_day']);
+	// Nor can it use one that wasn't offered.
+	const refused = await ask({ ...all, mood: 'read' }, 'tools/call', {
+		name: 'log_mood',
+		arguments: { value: 9 }
+	});
+	expect(await refused.text()).toContain('log_mood not found');
+	expect(await call(all, 'read_day')).toMatchObject({ mood: { value: 3 } });
+});
+
+test('only tools that log aren’t marked as read-only', async () => {
+	const { tools } = await resultOf(await ask(all, 'tools/list'));
+	for (const { name, annotations } of tools) {
+		expect(annotations.readOnlyHint, name).toBe(!name.startsWith('log_'));
+	}
+});
+
+test('reading gives the same as the API', async () => {
+	for (const access of [all, { ...none, budgets: 'read' }] as Access[]) {
+		const key = keyOf(access);
+		expect(await call(access, 'list_trackers')).toEqual(readTrackers(db, key, today));
+		expect(await call(access, 'read_day', { day: today })).toEqual(readDay(db, key, today));
+		for (const view of ['week', 'month'] as const) {
+			const progress = readProgress(db, key, { day: today, view, today });
+			expect(await call(access, 'read_progress', { by: view })).toEqual(progress);
+		}
+	}
+});
+
+test('logging changes the day, and what’s wrong is explained', async () => {
+	expect(await call(all, 'log_amount', { tracker: water, add: 2 })).toMatchObject({ after: 2 });
+	expect(await call(all, 'log_amount', { tracker: water, set: null })).toMatchObject({ before: 2 });
+	expect(await call(all, 'log_mood', { value: 6 })).toMatchObject({
+		before: { value: 3 },
+		after: { value: 6, note: 'Private' }
+	});
+	expect(await call(all, 'log_amount', { tracker: 999, add: 1 })).toMatch(/no such thing/);
+	expect(await call(all, 'read_day', { day: '2026-07-11' })).toMatch(/until today/);
+	expect(await call(all, 'read_day', { dya: today })).toMatch(/dya|additional/);
+	expect(await call(all, 'log_mood', { feelings: ['Hungry'] })).toMatch(/Choose from: Happy/);
+});
+
+test('an unexpected problem isn’t shown to the assistant', async () => {
+	db.exec('DROP TABLE mood_label');
+	expect(await call(all, 'read_day')).toBe('Something went wrong in Pillar.');
+});

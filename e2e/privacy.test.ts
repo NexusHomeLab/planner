@@ -69,7 +69,12 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 const withoutData = ['GET /login', 'GET /health'];
 
 type Form = Record<string, string | number | boolean>;
-type Attempt = (ids: Ids, own: Ids) => [address: string, form: Form];
+/** A request to use one of the tools for assistants. */
+const use = (name: string, args: Form) => ({
+	...{ jsonrpc: '2.0', id: 1, method: 'tools/call' },
+	params: { name, arguments: args }
+});
+type Attempt = (ids: Ids, own: Ids) => [address: string, form: Form | ReturnType<typeof use>];
 
 /** Every action that changes someone's data. Each one works with the person's own ids. */
 const actions: Record<string, Attempt[]> = {
@@ -100,6 +105,11 @@ const actions: Record<string, Attempt[]> = {
 		({ finishedStep }) => ['/api/log/step', { step: finishedStep, day, finished: false }]
 	],
 	'POST /api/log/mood': [() => ['/api/log/mood', { day, value: 9, note: 'Changed' }]],
+	'POST /mcp': [
+		({ budget }) => ['/mcp', use('log_amount', { tracker: budget, day, set: 5 })],
+		({ openStep }) => ['/mcp', use('log_step', { step: openStep, day, finished: true })],
+		() => ['/mcp', use('log_mood', { day, value: 9, note: 'Changed' })]
+	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
 	'POST /progress': [() => ['/progress', { change: 'Changed' }]],
@@ -260,10 +270,19 @@ async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: 
 }
 
 /** Sends a form like the app does, or JSON to the API, and returns the answer. */
-async function post(request: APIRequestContext, baseURL: string, address: string, form: Form) {
+async function post(
+	request: APIRequestContext,
+	baseURL: string,
+	...[address, form]: ReturnType<Attempt>
+) {
+	const forKeys = /^\/(api|mcp)/.test(address);
 	const answer = await request.post(address, {
-		...(address.startsWith('/api/') ? { data: form } : { form }),
-		headers: { origin: baseURL, accept: 'application/json', 'x-sveltekit-action': 'true' },
+		...(forKeys ? { data: form } : { form: form as Form }),
+		headers: {
+			origin: baseURL,
+			accept: `application/json${address === '/mcp' ? ', text/event-stream' : ''}`,
+			'x-sveltekit-action': 'true'
+		},
 		maxRedirects: 0
 	});
 	return { status: answer.status(), body: await textOf(answer) };
