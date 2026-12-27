@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Access } from '../src/lib/access.ts';
 import { addDays, localDay } from '../src/lib/day.ts';
+import { listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey } from '../src/lib/server/db/api-key.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
@@ -157,4 +158,20 @@ test('what’s logged shows on Today, and a wrong request is explained', async (
 	for (const data of ['[]', 'not json', '5']) {
 		expect(await log('amount', data)).toMatchObject([400, { message: 'Send a JSON object.' }]);
 	}
+	expect((await request.get('/api/progress?by=decade', { headers })).status()).toBe(400);
+
+	using db = openDatabase(databasePath);
+	const day = localDay(new Date(), 'UTC');
+	const wrong = { action: 'log_amount', outcome: 'refused', reason: 'Send a JSON object.' };
+	expect(listActivity(db, findLogin(db, username)!.id)).toMatchObject([
+		{ action: 'read_progress', outcome: 'refused', sent: 'by: "decade"' },
+		...[wrong, wrong, wrong],
+		{ ...{ action: 'log_amount', about: 'Water', day }, sent: `tracker: ${id}, set: -1` },
+		{ action: 'log_mood', outcome: 'change', day, note: true },
+		{
+			...{ keyName: 'Test', action: 'log_amount', outcome: 'change', about: 'Water', day },
+			changes: [{ field: 'amount', before: null, after: '5 glasses' }]
+		},
+		{ action: 'list_trackers', outcome: 'read' }
+	]);
 });

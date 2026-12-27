@@ -56,3 +56,7 @@ An assistant only sees the ones its key can use.
 | `log_mood`      | Saves a day's mood                                                        |
 
 It can't create, change or delete trackers. Each time it logs, it gets the value from before, so you can say "undo that".
+
+Pillar records what an assistant reads, logs and is refused, for 90 days. [What's recorded](api.md#what-pillar-records)
+is the same as for the API. A call that doesn't fit the tool's description, such as one with an unknown field, is turned
+down before it reaches Pillar's own code and isn't recorded.

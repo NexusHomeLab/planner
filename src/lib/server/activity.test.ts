@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { recorded } from './activity.ts';
 import { logAmount, logMood, logStep, type Sent } from './api-log.ts';
 import { listActivity, type Action } from './db/activity.ts';
@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 type Run = Parameters<typeof recorded>[4];
-const send = (action: Action, run: Run, sent: Sent) =>
+const send = (action: Action, run: Run, sent?: Sent) =>
 	recorded(db, { ...useKey(db, key, new Date())!, today }, action, sent, run);
 const refused = (message: string) =>
 	expect.objectContaining({
@@ -99,13 +99,20 @@ test('a day that can’t be used is recorded as it was sent', () => {
 	expect(days().slice(0, 2)).toEqual([today, '2026-07-11']);
 });
 
+test('a request without a JSON object is refused and recorded', () => {
+	expect(() => send('log_amount', logAmount)).toThrow(refused('Send a JSON object.'));
+	expect(last()).toMatchObject({ outcome: 'refused', day: today, reason: 'Send a JSON object.' });
+	expect(last().sent).toBeUndefined();
+});
+
 test('a change isn’t saved when it can’t be recorded', () => {
 	const tracker = { ...common, name: 'Guitar', rule: 'reach', amount: 5 } as const;
 	const id = createTracker(db, robin, tracker, today);
 	db.exec('DROP TABLE activity');
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	onTestFinished(() => log.mockRestore());
 	expect(() => send('log_amount', logAmount, { tracker: id, add: 1 })).toThrow('activity');
 	expect(listEntries(db, robin, today).size).toBe(0);
 	// What was refused anyway still says why.
-	vi.spyOn(console, 'error').mockImplementationOnce(() => {});
 	expect(() => send('log_amount', logAmount, { tracker: id })).toThrow(refused('either'));
 });

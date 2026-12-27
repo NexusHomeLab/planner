@@ -147,11 +147,9 @@ function explained<T>(parse: () => T): T {
 	}
 }
 
-/** The JSON object in a request. */
-export async function readSent(request: Request): Promise<Sent> {
+/** The JSON object in a request, or nothing if it's something else. */
+export async function readSent(request: Request): Promise<Sent | undefined> {
 	const sent: unknown = await request.json().catch(() => undefined);
-	if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
-		error(400, 'Send a JSON object.');
-	}
-	return sent as Sent;
+	const isObject = typeof sent === 'object' && sent !== null && !Array.isArray(sent);
+	return isObject ? (sent as Sent) : undefined;
 }
