@@ -19,6 +19,7 @@ const month = { day: today, view: 'month', today } as const;
 
 const keyOf = (username: string, access: Access) => ({
 	user: { id: findLogin(db, username)!.id, username, timeZone: 'UTC' },
+	name: 'Test',
 	access
 });
 

@@ -6,6 +6,8 @@ import { moods } from '#lib/mood.ts';
 import type { View } from '#lib/review.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
 import { dayOf, logAmount, logMood, logStep, type Sent } from './api-log.ts';
+import { recorded } from './activity.ts';
+import type { Action } from './db/activity.ts';
 import type { KeyUse } from './db/api-key.ts';
 
 /*
@@ -29,7 +31,7 @@ const input = (properties: Record<string, object>, required: string[] = []) =>
 	fromJsonSchema<Sent>({ type: 'object', properties, required, additionalProperties: false });
 
 interface Tool {
-	name: string;
+	name: Action;
 	description: string;
 	input: ReturnType<typeof input>;
 	/** Tools that a key can't use aren't offered. */
@@ -127,7 +129,7 @@ const tools: Tool[] = [
 
 export function answerMcp(
 	db: DatabaseSync,
-	{ today, ...key }: KeyUse & { today: string },
+	key: KeyUse & { today: string },
 	request: Request
 ): Promise<Response> {
 	const handler = createMcpHandler(
@@ -137,7 +139,7 @@ export function answerMcp(
 				if (!offered(key.access)) continue;
 				const annotations = { readOnlyHint: !logs, openWorldHint: false };
 				server.registerTool(name, { description, inputSchema: input, annotations }, (sent) =>
-					answer(() => run(db, key, today, sent))
+					answer(() => recorded(db, key, name, sent, run))
 				);
 			}
 			return server;
