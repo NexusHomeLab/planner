@@ -41,17 +41,23 @@ export function addActivity(
 	).run(userId, now.getTime(), keyName, action, outcome, JSON.stringify(details));
 }
 
-/** Newest first. */
+/** Newest first: only the ones `before` an id, and without reading unless `reads` is true. */
 export function listActivity(
 	db: DatabaseSync,
-	userId: number
+	userId: number,
+	{ reads = true, before = Number.MAX_SAFE_INTEGER, limit = -1 } = {}
 ): (Activity & { id: number; time: number })[] {
 	const rows = db
 		.prepare(
 			`SELECT id, time, key_name AS keyName, action, outcome, details
-			FROM activity WHERE user_id = ? ORDER BY id DESC`
+			FROM activity WHERE user_id = ? AND id < ? AND (? OR outcome <> 'read')
+			ORDER BY id DESC LIMIT ?`
 		)
-		.all(userId) as unknown as (Activity & { id: number; time: number; details: string })[];
+		.all(userId, before, Number(reads), limit) as unknown as (Activity & {
+		id: number;
+		time: number;
+		details: string;
+	})[];
 	return rows.map(({ details, ...row }) => ({
 		...row,
 		...(JSON.parse(details) as Partial<Activity>)

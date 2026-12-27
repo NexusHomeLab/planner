@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import { levels, parts, type Access, type Part } from '#lib/access.ts';
 	import { formatDay } from '#lib/format.ts';
 	import type { PageProps } from './$types';
@@ -18,6 +19,7 @@
 <main class="page">
 	<h1>Access keys</h1>
 	<p>A key lets another app or an assistant use your data without your password.</p>
+	<p><a class="quiet" href={resolve('/keys/activity')}>What your keys did</a></p>
 
 	{#if form?.message}
 		<p class="notice" role="alert">{form.message}</p>
@@ -88,6 +90,10 @@
 <style>
 	p {
 		margin: 0;
+	}
+
+	.quiet {
+		color: inherit;
 	}
 
 	section > :is(p, code, form) {

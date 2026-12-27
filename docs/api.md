@@ -181,7 +181,8 @@ are the day it was finished, or `null`. A step that's already finished keeps its
 ## What Pillar records
 
 Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
-time, the key's name, what was done and with which tracker, step or day.
+time, the key's name, what was done and with which tracker, step or day. They can see it in Pillar under
+"Access keys for other apps", then "What your keys did".
 
 - A change also has the values before and after.
 - A refused request has the reason and what was sent. Fields that Pillar doesn't know are named without their value.
