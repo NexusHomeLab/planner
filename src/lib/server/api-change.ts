@@ -7,7 +7,9 @@ import { asText, explained, onlyFields, type Sent } from './api-log.ts';
 import type { KeyUse } from './db/api-key.ts';
 import {
 	archiveTracker,
+	countEntries,
 	createTracker,
+	deleteTracker,
 	getTracker,
 	listTrackers,
 	updateTracker
@@ -17,7 +19,7 @@ import { isKind, parseChanges, parseNewTracker, type Kind } from './tracker-form
 
 /*
  * What other apps and assistants can change about trackers, with the same limits as the pages. Every change answers
- * with the tracker before and after. Nothing can be deleted for good.
+ * with the tracker before and after.
  */
 
 /** Starts a habit, a budget or a goal today. */
@@ -77,12 +79,30 @@ export function setArchived(db: DatabaseSync, key: KeyUse, today: string, sent: 
 	return changed(db, key, today, tracker);
 }
 
+/** Deletes a tracker for good, with everything logged for it. The name has to match, in case the id is a mistake. */
+export function removeTracker(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
+	onlyFields(sent, ['tracker', 'name']);
+	const tracker = findTracker(db, key, sent.tracker, 'delete');
+	const { id, name } = tracker;
+	if (textOf('name', sent.name) !== oneLine(name)) {
+		error(400, '“name” has to be the name of that tracker. Nothing was deleted.');
+	}
+	const before = { ...answerFor(tracker, today), daysLogged: countEntries(db, key.user.id, id) };
+	deleteTracker(db, key.user.id, id);
+	return { tracker: id, name, before, after: null };
+}
+
 /** What the key can't read is as good as missing. */
-function findTracker(db: DatabaseSync, key: KeyUse, id: unknown): Tracker {
+function findTracker(
+	db: DatabaseSync,
+	key: KeyUse,
+	id: unknown,
+	needed: 'change' | 'delete' = 'change'
+): Tracker {
 	const tracker = listTrackers(db, key.user.id).find((tracker) => tracker.id === id);
 	const level = tracker ? levelFor(key, tracker) : 'none';
 	if (!tracker || level === 'none') error(404, 'There is no such tracker.');
-	if (!allows(level, 'change')) error(403, 'This key can’t change that tracker.');
+	if (!allows(level, needed)) error(403, `This key can’t ${needed} that tracker.`);
 	return tracker;
 }
 

@@ -57,8 +57,9 @@
 			{/each}
 			<small id="change-hint" class="wide">
 				With “{levels.change}”, an app or assistant can also start, edit and archive trackers, and
-				you aren’t asked first. It can’t delete them. Every change is listed under “What your keys
-				did”.
+				you aren’t asked first. With “{levels.delete}”, it can also delete them with everything you
+				logged. That can’t be undone, so make a backup first. Every change is listed under “What
+				your keys did”.
 			</small>
 			<small id="notes-hint" class="wide">
 				Written notes are the line you add to a mood and your change for the week.

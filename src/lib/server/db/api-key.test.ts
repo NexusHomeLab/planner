@@ -104,8 +104,24 @@ test('keys from before the level for changes keep their access and still work', 
 	expect(updated.prepare('SELECT DISTINCT user_id FROM api_key').all()).toEqual([{ user_id: 2 }]);
 });
 
-test('moods and notes can’t be given the level for changes', () => {
-	const change = 'change' as 'log';
+test('keys that can change trackers don’t get to delete them', () => {
+	const folder = mkdtempSync(path.join(tmpdir(), 'planner-'));
+	onTestFinished(() => rmSync(folder, { recursive: true }));
+	const file = path.join(folder, 'planner.db');
+	const before = { habits: 'change', budgets: 'log', mood: 'read', notes: 'none' } as const;
+	let key: string;
+	{
+		using old = openDatabase(file, migrations.slice(0, 8));
+		addUser(old, 'robin', 'x', 'UTC');
+		key = createKey(old, 1, 'Phone', before);
+	}
+	using updated = openDatabase(file);
+	expect(useKey(updated, key, now)?.access).toEqual(before);
+	createKey(updated, 1, 'New', { ...before, habits: 'delete', budgets: 'delete' });
+});
+
+test.each(['change', 'delete'])('moods and notes can’t be given the level %s', (level) => {
+	const change = level as 'log';
 	expect(() => createKey(db, robin, 'Phone', { ...access, mood: change })).toThrow('CHECK');
 	expect(() => createKey(db, robin, 'Phone', { ...access, notes: change })).toThrow('CHECK');
 	const key = createKey(db, robin, 'Phone', { ...access, habits: 'change', budgets: 'change' });
