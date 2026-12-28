@@ -93,6 +93,8 @@ test('a key is only offered the tools it can use', async () => {
 		reading
 	);
 	expect(await toolsFor({ ...none, notes: 'read' })).toEqual(['read_day']);
+	const deleting = [...budgets, 'delete_tracker'];
+	expect(await toolsFor({ ...none, budgets: 'delete' })).toEqual(deleting);
 	// Nor can it use one that wasn't offered.
 	const refused = await ask({ ...all, mood: 'read' }, 'tools/call', {
 		name: 'log_mood',
@@ -103,7 +105,7 @@ test('a key is only offered the tools it can use', async () => {
 });
 
 test('only tools that log or change aren’t marked as read-only', async () => {
-	const { tools } = await resultOf(await ask({ ...all, habits: 'change' }, 'tools/list'));
+	const { tools } = await resultOf(await ask({ ...all, habits: 'delete' }, 'tools/list'));
 	for (const { name, annotations } of tools) {
 		expect(annotations.readOnlyHint, name).toBe(/^(list|read)_/.test(name));
 	}
@@ -176,7 +178,7 @@ test('a call that doesn’t fit the tool’s description is explained and record
 	expect(listActivity(db, findLogin(db, 'robin')!.id)[0].outcome).toBe('read');
 });
 
-test('a tracker is created, edited and archived, and what’s wrong is explained and recorded', async () => {
+test('a tracker is created, edited, archived and deleted, and what’s wrong is explained and recorded', async () => {
 	const access: Access = { ...all, habits: 'change' };
 	const goal = { kind: 'goal', name: 'Trip', steps: ['Book', 'Pack'] };
 	expect(await call(access, 'create_tracker', goal)).toMatchObject({
@@ -192,10 +194,16 @@ test('a tracker is created, edited and archived, and what’s wrong is explained
 		before: { archivedDay: null },
 		after: { archivedDay: today }
 	});
+	const remove = { tracker: water, name: 'Water' };
+	expect(await call({ ...all, habits: 'delete' }, 'delete_tracker', remove)).toMatchObject({
+		before: { name: 'Water' },
+		after: null
+	});
 	const budget = { kind: 'budget', name: 'Snacks', period: 'day', target: 2 };
 	expect(await call(access, 'create_tracker', budget)).toBe('This key can’t create a budget.');
 	expect(listActivity(db, findLogin(db, 'robin')!.id)).toMatchObject([
 		{ action: 'create_tracker', outcome: 'refused', reason: 'This key can’t create a budget.' },
+		{ action: 'delete_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'archive_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'edit_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'create_tracker', outcome: 'change', about: 'Trip' }
