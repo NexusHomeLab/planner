@@ -115,23 +115,24 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	]) {
 		expect(await create({ name, habits })).toMatchObject({ type: 'failure', status: 400 });
 	}
-	const mixed = { name: 'x'.repeat(30), habits: 'read', mood: 'change', notes: 'change' };
+	const mixed = { name: 'x'.repeat(30), habits: 'read', mood: 'change', notes: 'delete' };
 	expect(await create(mixed)).toMatchObject({ type: 'success' });
 	await page.goto('/keys');
 	await expect(page.getByRole('listitem')).toHaveCount(1);
 	await expect(page.getByRole('definition')).toHaveText(['Read']);
 });
 
-test('only habits and goals, and budgets, can be given the level for changes', async ({
+test('only habits and goals, and budgets, can be given the levels for changing and deleting', async ({
 	page,
 	request
 }) => {
 	await logIn(page, addPerson());
 	await page.goto('/keys');
+	const more = ['Read, log and change', 'Read, log, change and delete'];
 	const levels = ['No access', 'Read', 'Read and log'];
 	for (const [part, offered] of [
-		['Habits and goals', [...levels, 'Read, log and change']],
-		['Budgets', [...levels, 'Read, log and change']],
+		['Habits and goals', [...levels, ...more]],
+		['Budgets', [...levels, ...more]],
 		['Mood', levels],
 		['Written notes', levels]
 	] as const) {

@@ -2,10 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { recorded } from './activity.ts';
-import { addTracker, editTracker, setArchived } from './api-change.ts';
+import { addTracker, editTracker, removeTracker, setArchived } from './api-change.ts';
 import type { Sent } from './api-log.ts';
 import { listActivity } from './db/activity.ts';
-import { changeStep } from './db/entry.ts';
+import { changeEntry, changeStep, listEntries } from './db/entry.ts';
 import { openDatabase } from './db/open.ts';
 import { createTracker, listTrackers } from './db/tracker.ts';
 import { addUser, findLogin } from './db/user.ts';
@@ -31,6 +31,8 @@ const edit = (sent: Sent, access = all, day = today) =>
 	recorded(db, { ...key(access), today: day }, 'edit_tracker', sent, editTracker);
 const archive = (sent: Sent, access = all) =>
 	recorded(db, key(access), 'archive_tracker', sent, setArchived);
+const remove = (sent: Sent, habits: Access['habits'] = 'delete') =>
+	recorded(db, key({ ...all, habits }), 'delete_tracker', sent, removeTracker);
 const refused = (status: number, message: string) =>
 	expect.objectContaining({
 		body: { status, message: expect.stringContaining(message) as string }
@@ -228,4 +230,37 @@ test('a tracker that can’t be read looks missing, and one that can isn’t cha
 	}
 	expect(() => edit({ tracker: 999, name: 'x' })).toThrow(refused(404, 'no such tracker'));
 	expect(() => edit({ tracker: '1', name: 'x' })).toThrow(refused(404, 'no such tracker'));
+});
+
+test('a tracker is deleted with its entries, and the record says what went', () => {
+	const { tracker, after } = create(habit);
+	const { tracker: kept } = create({ ...habit, name: 'Tea' });
+	for (const id of [tracker, kept]) changeEntry(db, userId, id, today, () => 5);
+	const deleted = remove({ tracker, name: 'Water' });
+	expect(deleted).toMatchObject({ tracker, name: 'Water', after: null });
+	expect(deleted.before).toMatchObject({ name: 'Water', target: after.target, daysLogged: 1 });
+	expect(listTrackers(db, userId).map(({ name }) => name)).toEqual(['Tea']);
+	expect([...listEntries(db, userId, today).keys()]).toEqual([kept]);
+	const [{ about, changes }] = listActivity(db, userId);
+	expect(about).toBe('Water');
+	expect(changes).toContainEqual({ field: 'target', before: '8 glasses', after: null });
+	expect(changes).toContainEqual({ field: 'daysLogged', before: '1', after: null });
+});
+
+test('deleting needs its own level and the right name', () => {
+	const { tracker } = create(habit);
+	const { tracker: other } = create(budget);
+	const sent = { tracker, name: 'Water' };
+	expect(() => remove(sent, 'none')).toThrow(refused(404, 'no such tracker'));
+	for (const level of ['read', 'log', 'change'] as const) {
+		expect(() => remove(sent, level)).toThrow(refused(403, 'can’t delete'));
+	}
+	// This key can delete habits, but only change budgets.
+	expect(() => remove({ tracker: other, name: 'Eating out' })).toThrow(refused(403, 'delete'));
+	for (const name of ['Tea', 'water', '', undefined]) {
+		expect(() => remove({ tracker, name })).toThrow(refused(400, ''));
+	}
+	expect(() => remove({ tracker: 999, name: 'Water' })).toThrow(refused(404, 'no such tracker'));
+	expect(listTrackers(db, userId)).toHaveLength(2);
+	expect(edit({ tracker, target: 6 }, { ...all, habits: 'delete' }).after.target).toBe(6);
 });

@@ -14,7 +14,8 @@
 		log_mood: 'Log mood',
 		create_tracker: 'Create tracker',
 		edit_tracker: 'Edit tracker',
-		archive_tracker: 'Archive tracker'
+		archive_tracker: 'Archive tracker',
+		delete_tracker: 'Delete tracker'
 	} as const;
 
 	const fields: Record<string, string> = {
@@ -31,7 +32,8 @@
 		dueDay: 'By',
 		steps: 'Steps',
 		missingIsZero: 'Counts missing days as zero',
-		archivedDay: 'Archived on'
+		archivedDay: 'Archived on',
+		daysLogged: 'Logged days'
 	};
 
 	type Changes = NonNullable<PageProps['data']['entries'][number]['changes']>;

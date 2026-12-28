@@ -22,13 +22,14 @@ const safeFields = [
 /** The same for creating and changing trackers. They have names here that would be a mistake elsewhere. */
 const trackerFields = [
 	...['tracker', 'kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero'],
-	...['archived', 'archivedDay']
+	...['archived', 'archivedDay', 'daysLogged']
 ];
 const fieldsKept = (action: Action) => (action.endsWith('_tracker') ? trackerFields : safeFields);
 
 /** What the answers of `run` can have that's worth keeping. */
 interface Answer {
 	tracker?: unknown;
+	name?: string;
 	day?: string;
 	unit?: string;
 	before?: unknown;
@@ -52,11 +53,11 @@ export function recorded<T extends object>(
 		return transaction(db, () => {
 			if (!sent) error(400, 'Send a JSON object.');
 			const answer = run(db, key, key.today, sent);
-			const { tracker = sent.tracker, day, by, first, last, ...change }: Answer = answer;
+			const { tracker = sent.tracker, name, day, by, first, last, ...change }: Answer = answer;
 			const period = by && first && last ? formatPeriod(first, last, by) : undefined;
 			add({
 				outcome: 'after' in answer ? 'change' : 'read',
-				about: period ?? nameOf(db, key.user.id, { ...sent, tracker }),
+				about: period ?? nameOf(db, key.user.id, { ...sent, tracker }) ?? (name && short(name)),
 				day,
 				...('after' in answer && { changes: changesOf(change, fieldsKept(action)) }),
 				...(sent.note !== undefined && { note: true })

@@ -1,11 +1,11 @@
 # API
 
 Lets another app or an assistant read one person's data from Pillar, log amounts, goal steps and moods, and create, edit
-and archive trackers. It can't delete trackers.
+archive and delete trackers.
 
 ## Connect
 
-1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read, log or change, and copy it.
+1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read, log, change or delete, and copy it.
 2. Send it with every request, to the address where you open Pillar:
 
 ```bash
@@ -223,6 +223,16 @@ Starts a tracker today, so `before` is `null`.
 
 `{ "tracker": 2, "archived": true }` hides a tracker from today and keeps its history. `"archived": false` brings it back.
 
+### `POST /api/trackers/delete`
+
+`{ "tracker": 2, "name": "Eating out" }` deletes a tracker with everything logged for it. **It can't be undone,** so archive
+it instead unless the person asked for this. It needs "Read, log, change and delete".
+
+- `name` has to be the tracker's own name. If it isn't, nothing is deleted.
+- `before` also has `daysLogged`, the number of days that went with it, and `after` is `null`. The logged amounts aren't in
+  the answer or in the record.
+- Make a [backup](../README.md#backups) before a big clean-up.
+
 ## What Pillar records
 
 Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
@@ -260,6 +270,6 @@ These come with a `message`. Two are plain text: 405, and 403 when the `Content-
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | Something in the request is wrong. The message says what                                                                                                                   |
 | 401    | The key is missing, wrong or revoked                                                                                                                                       |
-| 403    | This key can't log or change that. Or `Content-Type: application/json` is missing                                                                                          |
+| 403    | This key can't log, change or delete that. Or `Content-Type: application/json` is missing                                                                                  |
 | 404    | No such address, nothing with that `id` that this key can read, or it wasn't in use that day. When reading, also a day that isn't real, is in the future or is before 2000 |
 | 405    | `POST` where only `GET` works, or the other way around                                                                                                                     |
