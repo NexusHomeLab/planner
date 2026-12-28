@@ -6,7 +6,7 @@ import { answerMcp } from './mcp.ts';
 import { listActivity } from './db/activity.ts';
 import { setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
-import { createTracker } from './db/tracker.ts';
+import { createTracker, listTrackers } from './db/tracker.ts';
 import { addUser, findLogin } from './db/user.ts';
 
 let db: DatabaseSync;
@@ -208,6 +208,28 @@ test('a tracker is created, edited, archived and deleted, and what’s wrong is 
 		{ action: 'edit_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'create_tracker', outcome: 'change', about: 'Trip' }
 	]);
+});
+
+test('a deletion that’s refused deletes nothing and is recorded', async () => {
+	const { id } = findLogin(db, 'robin')!;
+	const remove = { tracker: water, name: 'Water' };
+	const calls: [access: Access, sent: object, reason: RegExp][] = [
+		// The tool is offered because of the budgets, but Water is a habit.
+		[{ ...all, habits: 'change', budgets: 'delete' }, remove, /can’t delete that tracker/],
+		[{ ...all, habits: 'delete' }, { ...remove, name: 'Coffees' }, /Nothing was deleted/],
+		[{ ...all, habits: 'delete' }, { tracker: water }, /name/]
+	];
+	for (const [access, sent, reason] of calls) {
+		expect(await call(access, 'delete_tracker', sent)).toMatch(reason);
+		const [entry] = listActivity(db, id);
+		expect(entry).toMatchObject({ action: 'delete_tracker', outcome: 'refused' });
+		expect(entry.reason).toMatch(reason);
+	}
+	// A key that can only change trackers doesn't have the tool, also when it asks for it by name.
+	const change: Access = { ...all, habits: 'change', budgets: 'change' };
+	expect(await toolsFor(change)).not.toContain('delete_tracker');
+	await ask(change, 'tools/call', { name: 'delete_tracker', arguments: remove });
+	expect(listTrackers(db, id).map(({ name }) => name)).toEqual(['Water', 'Coffees']);
 });
 
 test('an unexpected problem isn’t shown to the assistant', async () => {
