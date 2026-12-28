@@ -61,9 +61,14 @@ An assistant only sees the ones its key can use.
 | `create_tracker`  | Starts a habit, budget or goal                                            |
 | `edit_tracker`    | Changes a tracker. A new target applies from today                        |
 | `archive_tracker` | Archives a tracker, or brings it back                                     |
+| `delete_tracker`  | Deletes a tracker for good, with everything logged for it                 |
 
-The last three need a key with "Read, log and change". None of the tools deletes a tracker. After each change it has the values
-from before, so you can say "undo that".
+Creating, editing and archiving need a key with "Read, log and change". After each change the assistant has the values from
+before, so you can say "undo that".
+
+**Deleting can't be undone.** It needs a key with "Read, log, change and delete". Make a [backup](../README.md#backups)
+first, and let your assistant ask before it uses `delete_tracker`. An assistant can misunderstand you, or follow
+instructions in something it reads.
 
 Pillar records what an assistant reads, logs, changes and is refused, for 90 days. [What's recorded](api.md#what-pillar-records)
 is the same as for the API. That includes calls that don't fit a tool's description. A call to a tool that the key can't use

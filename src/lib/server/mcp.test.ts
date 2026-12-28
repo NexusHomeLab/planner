@@ -6,7 +6,7 @@ import { answerMcp } from './mcp.ts';
 import { listActivity } from './db/activity.ts';
 import { setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
-import { createTracker } from './db/tracker.ts';
+import { createTracker, listTrackers } from './db/tracker.ts';
 import { addUser, findLogin } from './db/user.ts';
 
 let db: DatabaseSync;
@@ -93,6 +93,8 @@ test('a key is only offered the tools it can use', async () => {
 		reading
 	);
 	expect(await toolsFor({ ...none, notes: 'read' })).toEqual(['read_day']);
+	const deleting = [...budgets, 'delete_tracker'];
+	expect(await toolsFor({ ...none, budgets: 'delete' })).toEqual(deleting);
 	// Nor can it use one that wasn't offered.
 	const refused = await ask({ ...all, mood: 'read' }, 'tools/call', {
 		name: 'log_mood',
@@ -103,7 +105,7 @@ test('a key is only offered the tools it can use', async () => {
 });
 
 test('only tools that log or change aren’t marked as read-only', async () => {
-	const { tools } = await resultOf(await ask({ ...all, habits: 'change' }, 'tools/list'));
+	const { tools } = await resultOf(await ask({ ...all, habits: 'delete' }, 'tools/list'));
 	for (const { name, annotations } of tools) {
 		expect(annotations.readOnlyHint, name).toBe(/^(list|read)_/.test(name));
 	}
@@ -176,7 +178,7 @@ test('a call that doesn’t fit the tool’s description is explained and record
 	expect(listActivity(db, findLogin(db, 'robin')!.id)[0].outcome).toBe('read');
 });
 
-test('a tracker is created, edited and archived, and what’s wrong is explained and recorded', async () => {
+test('a tracker is created, edited, archived and deleted, and what’s wrong is explained and recorded', async () => {
 	const access: Access = { ...all, habits: 'change' };
 	const goal = { kind: 'goal', name: 'Trip', steps: ['Book', 'Pack'] };
 	expect(await call(access, 'create_tracker', goal)).toMatchObject({
@@ -192,14 +194,42 @@ test('a tracker is created, edited and archived, and what’s wrong is explained
 		before: { archivedDay: null },
 		after: { archivedDay: today }
 	});
+	const remove = { tracker: water, name: 'Water' };
+	expect(await call({ ...all, habits: 'delete' }, 'delete_tracker', remove)).toMatchObject({
+		before: { name: 'Water' },
+		after: null
+	});
 	const budget = { kind: 'budget', name: 'Snacks', period: 'day', target: 2 };
 	expect(await call(access, 'create_tracker', budget)).toBe('This key can’t create a budget.');
 	expect(listActivity(db, findLogin(db, 'robin')!.id)).toMatchObject([
 		{ action: 'create_tracker', outcome: 'refused', reason: 'This key can’t create a budget.' },
+		{ action: 'delete_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'archive_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'edit_tracker', outcome: 'change', about: 'Water' },
 		{ action: 'create_tracker', outcome: 'change', about: 'Trip' }
 	]);
+});
+
+test('a deletion that’s refused deletes nothing and is recorded', async () => {
+	const { id } = findLogin(db, 'robin')!;
+	const remove = { tracker: water, name: 'Water' };
+	const calls: [access: Access, sent: object, reason: RegExp][] = [
+		// The tool is offered because of the budgets, but Water is a habit.
+		[{ ...all, habits: 'change', budgets: 'delete' }, remove, /can’t delete that tracker/],
+		[{ ...all, habits: 'delete' }, { ...remove, name: 'Coffees' }, /Nothing was deleted/],
+		[{ ...all, habits: 'delete' }, { tracker: water }, /name/]
+	];
+	for (const [access, sent, reason] of calls) {
+		expect(await call(access, 'delete_tracker', sent)).toMatch(reason);
+		const [entry] = listActivity(db, id);
+		expect(entry).toMatchObject({ action: 'delete_tracker', outcome: 'refused' });
+		expect(entry.reason).toMatch(reason);
+	}
+	// A key that can only change trackers doesn't have the tool, also when it asks for it by name.
+	const change: Access = { ...all, habits: 'change', budgets: 'change' };
+	expect(await toolsFor(change)).not.toContain('delete_tracker');
+	await ask(change, 'tools/call', { name: 'delete_tracker', arguments: remove });
+	expect(listTrackers(db, id).map(({ name }) => name)).toEqual(['Water', 'Coffees']);
 });
 
 test('an unexpected problem isn’t shown to the assistant', async () => {

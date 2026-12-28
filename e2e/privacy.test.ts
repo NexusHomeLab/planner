@@ -136,7 +136,8 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/mcp', use('log_mood', { day, value: 9, note: 'Changed' })],
 		() => ['/mcp', use('create_tracker', { kind: 'goal', name: 'Changed', target: 1 })],
 		({ budget }) => ['/mcp', use('edit_tracker', { tracker: budget, name: 'Changed' })],
-		({ budget }) => ['/mcp', use('archive_tracker', { tracker: budget, archived: true })]
+		({ budget }) => ['/mcp', use('archive_tracker', { tracker: budget, archived: true })],
+		({ budget }) => ['/mcp', use('delete_tracker', { tracker: budget, name: 'Visible budget' })]
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
