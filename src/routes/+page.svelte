@@ -68,17 +68,23 @@
 			<section class="card">
 				<h2>{isToday ? 'Today’s focus' : 'Habits'}</h2>
 				{#if isToday && focus}
-					<form method="POST" action="?/set&day={data.day}" class="first" {@attach enhance()}>
+					<div class="first">
 						<div>
 							<h3>Start with: {focus.name}</h3>
 							<small>Least on track over the last 4 weeks.</small>
 						</div>
-						<input type="hidden" name="tracker" value={focus.id} />
-						<input type="hidden" name="amount" value={focus.weekly ? 1 : focus.target} />
-						<button class="button">Mark done</button>
-					</form>
+						<!-- One with an amount is logged in its own row, so a guess never replaces a real number. -->
+						{#if !focus.hasAmount}
+							<form method="POST" action="?/set&day={data.day}" {@attach enhance()}>
+								<input type="hidden" name="tracker" value={focus.id} />
+								<input type="hidden" name="amount" value="1" />
+								<button class="button">Mark done</button>
+							</form>
+						{/if}
+					</div>
 				{/if}
-				{#each data.habits as habit (habit.id)}
+				<!-- The day is in the key, so a number typed on one day doesn't move to another. -->
+				{#each data.habits as habit (`${data.day} ${habit.id}`)}
 					<HabitRow {habit} day={data.day} />
 				{/each}
 			</section>

@@ -89,7 +89,7 @@ test('an amount can be corrected for earlier days, and a tracker deleted', async
 	addEntries(username, 'Walk', [[day, 20]]);
 	await logIn(page, username);
 	await page.goto(`/?day=${day}`);
-	await expect(page.getByRole('button', { name: 'Walk 20 of 30 min' })).toBeVisible();
+	await expect(page.getByText('20 min of 30 min')).toBeVisible();
 	const pencil = page.getByRole('link', { name: 'Edit Walk' });
 	expect((await pencil.boundingBox())!.width).toBeGreaterThanOrEqual(44);
 	await pencil.click();
@@ -98,7 +98,7 @@ test('an amount can be corrected for earlier days, and a tracker deleted', async
 	await page.getByRole('button', { name: 'Save' }).click();
 	await page.waitForURL('/trackers');
 	await page.goto(`/?day=${day}`);
-	await expect(page.getByRole('button', { name: 'Walk Done' })).toBeVisible();
+	await expect(page.getByText('20 min of 20 min, done')).toBeVisible();
 
 	await page.getByRole('link', { name: 'Edit Walk' }).click();
 	await expect(page.getByRole('button', { name: 'Delete Walk' })).toBeHidden();

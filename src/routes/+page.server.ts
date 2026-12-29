@@ -46,8 +46,12 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				name: tracker.name,
 				unit: tracker.unit,
 				weekly: tracker.period === 'week',
+				/** Otherwise it's only done or not. */
+				hasAmount:
+					tracker.period !== 'week' && (targetOn(tracker, day) !== 1 || tracker.unit !== ''),
 				target: targetOn(tracker, day),
-				amount: days.get(day) ?? 0,
+				/** Null when nothing was logged, which isn't the same as 0. */
+				amount: days.get(day) ?? null,
 				done: isDone(tracker, days, day),
 				doneThisWeek: daysDone(tracker, days, periodAround(day, 'week')[0], day),
 				onTrack: onTrack({ tracker, entries: days }, day)
