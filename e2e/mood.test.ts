@@ -145,6 +145,7 @@ test('feelings are chosen, removed, searched and added with the keyboard', async
 	await closed.press('Enter');
 	await expect(page.getByRole('checkbox')).toHaveCount(12);
 	expect(await lineAt()).toBe(line);
+	await expect(page.locator('.panel:focus, .search:focus')).toHaveCount(1);
 	// With a touch screen the list comes first, and the arrow leads to the text field.
 	if (page.viewportSize()!.width === 375) await page.keyboard.press('ArrowDown');
 	await expect(search(page, 'Feelings')).toBeFocused();
@@ -172,6 +173,10 @@ test('feelings are chosen, removed, searched and added with the keyboard', async
 	await expect(search(page, 'Feelings')).toHaveValue('');
 	await page.keyboard.type('quite PROUD');
 	await expect(page.getByRole('button', { name: /^Create/ })).toHaveCount(0);
+	// Chosen already, so it stays.
+	await page.keyboard.press('Enter');
+	await expect(search(page, 'Feelings')).toHaveValue('');
+	await expect(page.getByRole('checkbox', { name: 'Quite proud' })).toBeChecked();
 
 	await page.getByRole('button', { name: 'Remove Excited' }).press('Enter');
 	await page.keyboard.press('Escape');

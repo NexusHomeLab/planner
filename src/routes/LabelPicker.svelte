@@ -58,7 +58,8 @@
 	});
 
 	function choose(id: number, on = !chosen.includes(id)) {
-		chosen = on ? [...chosen, id] : chosen.filter((other) => other !== id);
+		const others = chosen.filter((other) => other !== id);
+		chosen = on ? [...others, id] : others;
 	}
 
 	async function opened() {
@@ -118,7 +119,7 @@
 		// Otherwise it would save the mood.
 		event.preventDefault();
 		if (first) {
-			choose(first.id);
+			choose(first.id, true);
 			query = '';
 		} else if (canCreate) void create();
 	}
