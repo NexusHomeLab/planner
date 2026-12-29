@@ -24,7 +24,11 @@ const trackerFields = [
 	...['tracker', 'kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero'],
 	...['archived', 'archivedDay', 'daysLogged']
 ];
-const fieldsKept = (action: Action) => (action.endsWith('_tracker') ? trackerFields : safeFields);
+const labelFields = ['kind', 'add', 'rename', 'remove', 'feelings', 'tags'];
+const fieldsKept = (action: Action) => {
+	if (action === 'edit_labels') return labelFields;
+	return action.endsWith('_tracker') ? trackerFields : safeFields;
+};
 
 /** What the answers of `run` can have that's worth keeping. */
 interface Answer {

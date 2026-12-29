@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { error } from '@sveltejs/kit';
 import { allows, type Access } from '#lib/access.ts';
-import { dayOf, onlyFields, type Sent } from './api-log.ts';
+import { asText, dayOf, explained, onlyFields, type Sent } from './api-log.ts';
 import type { KeyUse } from './db/api-key.ts';
-import { listMoods, removeMood } from './db/mood.ts';
+import { listLabels, listMoods, removeMood } from './db/mood.ts';
+import { oneLine, saveLabels } from './mood-form.ts';
 
 /*
  * What other apps and assistants can change about moods, feelings, tags and notes, apart from logging them. The limits
@@ -26,4 +27,46 @@ export function deleteMood(db: DatabaseSync, { user, access }: KeyUse, today: st
 	if (!before) error(404, 'There is no mood on that day.');
 	removeMood(db, user.id, day);
 	return { day, before, after: null };
+}
+
+/** Changes the list of feelings or tags to choose from. Past days keep a name that's taken off it. */
+export function editLabels(db: DatabaseSync, { user, access }: KeyUse, _: string, sent: Sent) {
+	onlyFields(sent, ['kind', 'add', 'rename', 'remove']);
+	if (!allows(access.mood, 'change')) error(403, 'This key can’t change feelings and tags.');
+	const { kind } = sent;
+	if (kind !== 'feeling' && kind !== 'tag') error(400, '“kind” is feeling or tag.');
+
+	const labels = listLabels(db, user.id, kind);
+	const form = new FormData();
+	const change = (old: unknown, name: string) => {
+		const label = labels.find(({ name }) => name.toLowerCase() === nameOf(old).toLowerCase());
+		if (!label) error(400, `There is no ${kind} “${nameOf(old)}” on the list.`);
+		if (form.has(`label-${label.id}`)) error(400, `Change “${label.name}” only once.`);
+		form.set(`label-${label.id}`, name);
+	};
+	for (const name of listOf(sent, 'remove')) change(name, '');
+	for (const pair of listOf(sent, 'rename')) {
+		const { from, to, ...others } = Object(pair) as Sent;
+		if (Object.keys(others).length) error(400, '“rename” is a list with “from” and “to”.');
+		change(from, nameOf(to));
+	}
+	form.set('added', listOf(sent, 'add').map(nameOf).join('\n'));
+	explained(() => saveLabels(db, user.id, kind, form));
+
+	const field = kind === 'feeling' ? 'feelings' : 'tags';
+	const names = (labels: { name: string }[]) => ({ [field]: labels.map(({ name }) => name) });
+	return { kind, before: names(labels), after: names(listLabels(db, user.id, kind)) };
+}
+
+function listOf(sent: Sent, field: string): unknown[] {
+	const list = sent[field] ?? [];
+	if (!Array.isArray(list)) error(400, `“${field}” is a list.`);
+	return list;
+}
+
+/** On one line, because the form has one name on each. An empty one would take a name off the list. */
+function nameOf(value: unknown): string {
+	const name = oneLine(asText(value));
+	if (!name) error(400, 'A name can’t be empty.');
+	return name;
 }

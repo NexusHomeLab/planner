@@ -96,11 +96,15 @@ test('a key is only offered the tools it can use', async () => {
 	const deleting = [...budgets, 'delete_tracker'];
 	expect(await toolsFor({ ...none, budgets: 'delete' })).toEqual(deleting);
 	const moods = [...reading, 'log_mood'];
-	expect(await toolsFor({ ...none, mood: 'delete', notes: 'read' })).toEqual(moods);
+	expect(await toolsFor({ ...none, mood: 'delete', notes: 'read' })).toEqual([
+		...moods,
+		'edit_labels'
+	]);
 	expect(await toolsFor({ ...none, mood: 'delete', notes: 'log' })).toEqual([
 		...moods,
-		'delete_mood'
+		...['delete_mood', 'edit_labels']
 	]);
+	expect(await toolsFor({ ...none, mood: 'change' })).toEqual([...moods, 'edit_labels']);
 	// Nor can it use one that wasn't offered.
 	const refused = await ask({ ...all, mood: 'read' }, 'tools/call', {
 		name: 'log_mood',

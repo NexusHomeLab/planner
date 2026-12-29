@@ -13,9 +13,9 @@ import {
 	type EntryChange
 } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
-import { changeLabels, listLabels, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
+import { listLabels, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
-import { parseLabels, parseMood } from '#lib/server/mood-form.ts';
+import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { getWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay } from '#lib/server/chosen-day.ts';
@@ -198,13 +198,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const kind = text(form, 'kind') === 'feeling' ? 'feeling' : 'tag';
 		try {
-			const changes = parseLabels(form, listLabels(db(), userId, kind));
-			const taken = changeLabels(db(), userId, kind, changes);
-			if (taken) {
-				throw new FormError(
-					`Past days already use “${taken}”. Add it as a new name to bring it back.`
-				);
-			}
+			saveLabels(db(), userId, kind, form);
 			return { message: kind === 'feeling' ? 'Feelings saved.' : 'Tags saved.' };
 		} catch (error) {
 			return explain(error);
