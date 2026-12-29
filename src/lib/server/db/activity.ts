@@ -11,7 +11,8 @@ export type Action =
 	| 'create_tracker'
 	| 'edit_tracker'
 	| 'archive_tracker'
-	| 'delete_tracker';
+	| 'delete_tracker'
+	| 'delete_mood';
 
 /** One value that was there before and after, as text. Null means there was none. */
 export interface Change {

@@ -19,8 +19,8 @@ export const actions: Actions = {
 		if (name.length > 30) return fail(400, { message: 'A name can have up to 30 characters.' });
 
 		/** Anything that isn't a choice for that part gives no access. */
-		const level = <P extends Part>(part: P) =>
-			(choices[part] as readonly Access[P][]).find((level) => level === text(form, part)) ?? 'none';
+		const level = (part: Part) =>
+			choices[part].find((level) => level === text(form, part)) ?? 'none';
 		const access: Access = {
 			habits: level('habits'),
 			budgets: level('budgets'),
