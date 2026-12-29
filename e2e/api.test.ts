@@ -24,7 +24,7 @@ interface Progress {
 	habitsDone: Compared;
 	withinBudget: Compared;
 	mood: { average: Compared; checkedIn: Compared; counts: number[] };
-	habits: { name: string; value: number }[];
+	habits: { name: string; value: number; amounts: { average: { logged: number } } | null }[];
 	budgets: { name: string; total: number }[];
 	goals: { name: string; reached: number; target: number }[];
 }
@@ -37,6 +37,7 @@ test('Progress and the API show the same numbers', async ({ page, request }) => 
 	addTrackers(username, [
 		{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
 		{ ...common, name: 'Coffees', rule: 'under', period: 'day', amount: 4 },
+		{ ...common, name: 'Read', unit: 'pages', rule: 'at_least', period: 'day', amount: 5 },
 		{ ...common, name: 'Guitar', rule: 'reach', period: null, amount: 200 }
 	]);
 	const days = Array.from({ length: 80 }, (_, i) => addDays('2026-07-06', i));
@@ -52,6 +53,11 @@ test('Progress and the API show the same numbers', async ({ page, request }) => 
 		username,
 		'Coffees',
 		allBut(4, (i) => (i % 7) + 0.5)
+	);
+	addEntries(
+		username,
+		'Read',
+		allBut(4, (i) => i % 7)
 	);
 	addEntries(
 		username,
@@ -78,6 +84,9 @@ test('Progress and the API show the same numbers', async ({ page, request }) => 
 		await expect(card('Average mood')).toContainText(numbers.mood.average.value!.toFixed(1));
 		await expect(card('Days checked in')).toContainText(percent(numbers.mood.checkedIn.value));
 		await expect(card('Habits')).toContainText(percent(numbers.habits[0].value));
+		expect(numbers.habits[0].amounts).toBeNull();
+		const pages = Math.round(numbers.habits[1].amounts!.average.logged * 10) / 10;
+		await expect(card('Average amounts')).toContainText(`${pages} pages a day`);
 		await expect(card('Budgets')).toContainText(`limit 4, ${numbers.budgets[0].total} in total`);
 		const [{ reached, target }] = numbers.goals;
 		await expect(card('Goals')).toContainText(`${reached} of ${target}`);

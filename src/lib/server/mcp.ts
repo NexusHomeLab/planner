@@ -91,7 +91,8 @@ const tools: Tool[] = [
 	{
 		name: 'read_progress',
 		description:
-			'Reads the numbers for a week, month or year, compared with the one before. Shares go from 0 to 1.',
+			'Reads the numbers for a week, month or year, compared with the one before. Shares go from 0 to 1. ' +
+			'A habit with an amount also has its average a day, and what’s needed a day from today to reach its target.',
 		input: input({
 			by: { type: 'string', enum: views, description: 'The default is week.' },
 			day: { ...day, description: `Any day in it. ${day.description}` }

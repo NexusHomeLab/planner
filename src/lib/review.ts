@@ -86,6 +86,42 @@ export function habitShare({ tracker, entries }: Tracked, span: Span): number | 
 	return asked ? done / asked : null;
 }
 
+/** Whether a habit asks for an amount each day. Others are only done or not. */
+export const hasAmounts = ({ period, unit, targets }: Tracker) =>
+	period === 'day' && (unit !== '' || targets.some(({ amount }) => amount !== 1));
+
+export interface HabitAverage {
+	/** What was logged on average. */
+	logged: number;
+	/** The average target on those same days. */
+	target: number;
+	/** How many days have an entry. The others are left out. */
+	days: number;
+}
+
+/** The average amount a day of a daily habit, over the days with an entry. */
+export function habitAverage({ tracker, entries }: Tracked, span: Span): HabitAverage | null {
+	const days = daysIn(span).filter((day) => isActive(tracker, day) && entries.has(day));
+	if (days.length === 0) return null;
+	return {
+		logged: average(days.map((day) => entries.get(day)!))!,
+		target: average(days.map((day) => targetOn(tracker, day)))!,
+		days: days.length
+	};
+}
+
+/**
+ * The amount a day, from today to the end of the span, that brings the average to the target. What was logged today is
+ * left out, because today isn't over. Null when the span is over, or nothing was logged in it before today.
+ */
+export function habitNeeded(habit: Tracked, span: Span, today: string): number | null {
+	if (span.until !== today) return null;
+	const before = habitAverage(habit, { ...span, until: addDays(today, -1) });
+	if (!before) return null;
+	const missing = (before.target - before.logged) * before.days;
+	return Math.max(0, targetOn(habit.tracker, today) + missing / lengthOf(today, span.last));
+}
+
 /**
  * How well a habit has kept up over the 4 weeks up to and including `day`, or since it started. It's the days it was
  * done, divided by the days it asked for. Unlike in `habitShare`, extra days make up for others.

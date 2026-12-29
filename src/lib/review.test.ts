@@ -7,8 +7,11 @@ import {
 	budgetAverage,
 	change,
 	daysCheckedIn,
+	habitAverage,
+	habitNeeded,
 	habitsDone,
 	habitShare,
+	hasAmounts,
 	isWithin,
 	moodByWeekday,
 	moodCounts,
@@ -285,4 +288,41 @@ test('with too few entries there is no number', () => {
 	expect(change(0.5, null)).toBeNull();
 	expect(change(null, 0.5)).toBeNull();
 	expect(change(0.75, 0.5)).toBe(0.25);
+});
+
+test('a habit’s average is over the days with an entry, and their own targets', () => {
+	// 8 + 8 + 5 + 8 + 9 + 8 = 46 on 6 days. The 10th has no entry.
+	expect(habitAverage(water, firstWeek)).toEqual({ logged: 46 / 6, target: 8, days: 6 });
+	// An entry of 0 isn't a missing one.
+	expect(habitAverage(tracked({ amount: 8 }, { 6: 8, 7: 0 }), firstWeek)?.logged).toBe(4);
+	expect(habitAverage(tracked({ amount: 8 }, {}), firstWeek)).toBeNull();
+	// The target went from 8 to 10 on the 8th. Days before the start don't count.
+	const targets = [
+		{ fromDay: '2026-07-06', amount: 8 },
+		{ fromDay: '2026-07-08', amount: 10 }
+	];
+	const changed = tracked({ amount: 0, targets, startDay: '2026-07-07' }, { 6: 90, 7: 6, 8: 10 });
+	expect(habitAverage(changed, firstWeek)).toEqual({ logged: 8, target: 9, days: 2 });
+});
+
+test('what’s needed from today brings the average to the target', () => {
+	const week = spanAround(today, 'week', today);
+	// 6 + 7 before today, then 8.6 on 5 days, is 56 on 7 days: 8 a day. Today's 1 isn't final.
+	const behind = tracked({ amount: 8 }, { 20: 6, 21: 7, 22: 1 });
+	expect(habitNeeded(behind, week, today)).toBeCloseTo(8.6);
+	// A day without an entry isn't made up for: 6, then 8.4 on 5 days, is 48 on 6 days.
+	expect(habitNeeded(tracked({ amount: 8 }, { 20: 6 }), week, today)).toBeCloseTo(8.4);
+	expect(habitNeeded(tracked({ amount: 8 }, { 20: 90 }), week, today)).toBe(0);
+	expect(habitNeeded(tracked({ amount: 8 }, { 22: 1 }), week, today)).toBeNull();
+	expect(habitNeeded(water, secondWeek, today)).toBeNull();
+	// On the last day only that day is left.
+	const sunday = '2026-07-26';
+	expect(habitNeeded(behind, spanAround(sunday, 'week', sunday), sunday)).toBeCloseTo(18);
+});
+
+test('only a daily habit with a unit or a target other than 1 has amounts', () => {
+	expect(hasAmounts(water.tracker)).toBe(true);
+	expect(hasAmounts(tracked({ amount: 1, unit: 'pages' }, {}).tracker)).toBe(true);
+	expect(hasAmounts(tracked({ amount: 1 }, {}).tracker)).toBe(false);
+	expect(hasAmounts(swim.tracker)).toBe(false);
 });

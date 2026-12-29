@@ -63,15 +63,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				habitsOn(day).map(({ done }) => done)
 			])
 		),
-		monthMoods: Object.fromEntries([...inMonth].map(([day, { value }]) => [day, value])),
-		budgets: review.budgets.map((budget) => ({
-			...budget,
-			/** The top of the chart. */
-			top:
-				Math.max(
-					...budget.byPart.map((part) => (part ? Math.max(part.used, part.limit ?? 0) : 0))
-				) * 1.05 || 1
-		}))
+		monthMoods: Object.fromEntries([...inMonth].map(([day, { value }]) => [day, value]))
 	};
 };
 
