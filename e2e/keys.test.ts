@@ -146,6 +146,14 @@ test('every part has every level, and a key can only do what it was given', asyn
 		return (await request.post('/api/trackers', { headers, data })).status();
 	};
 	expect([await create('budget'), await create('habit')]).toEqual([200, 403]);
+
+	await page.getByLabel('Name').fill('Moods');
+	await page.getByLabel('Mood').selectOption('Read, log, change and delete');
+	await page.getByLabel('Written notes').selectOption('Read, log and change');
+	await page.getByRole('button', { name: 'Create key' }).click();
+	await expect(
+		page.getByRole('listitem').filter({ hasText: 'Moods' }).getByRole('definition')
+	).toHaveText(['Read, log, change and delete', 'Read, log and change']);
 });
 
 test.describe('without JavaScript', () => {
