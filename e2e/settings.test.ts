@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { addPerson, logIn } from './person.ts';
+import type { Access } from '../src/lib/access.ts';
+import { localDay } from '../src/lib/day.ts';
+import { formatTime } from '../src/lib/format.ts';
+import { createKey } from '../src/lib/server/db/api-key.ts';
+import { openDatabase } from '../src/lib/server/db/open.ts';
+import { findLogin } from '../src/lib/server/db/user.ts';
+import { addEntries, addMoods, addPerson, addTrackers, databasePath, logIn } from './person.ts';
+
+/** It's always at least one date later in the first than in the second. */
+const [early, late] = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 
 test('the icons have a name, a tooltip and enough room', async ({ page }) => {
 	const username = addPerson();
@@ -32,6 +41,18 @@ test('the icons have a name, a tooltip and enough room', async ({ page }) => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
+	test('the time zone can be changed', async ({ page }) => {
+		await logIn(page, addPerson());
+		await page.goto('/settings');
+		const zone = page.getByRole('combobox', { name: 'Time zone' });
+		await expect(zone).toHaveValue('UTC');
+		await zone.selectOption('America/New_York');
+		await page.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('status')).toHaveText('Saved.');
+		await expect(zone).toHaveValue('America/New_York');
+		await expect(page.getByText(/^It’s .* in America\/New York\.$/)).toBeVisible();
+	});
+
 	test('old addresses of access keys lead to the new ones', async ({ page }) => {
 		await logIn(page, addPerson());
 		for (const rest of ['/keys', '/keys/activity', '/keys/activity?show=all']) {
@@ -46,4 +67,76 @@ test.describe('without JavaScript', () => {
 		);
 		expect(overflow).toBe(0);
 	});
+});
+
+test('another time zone changes what today is, and not the days that were logged', async ({
+	page,
+	request
+}) => {
+	const username = addPerson(early);
+	const common = { unit: '', dueDay: null, missingIsZero: false };
+	addTrackers(username, [
+		{ ...common, name: 'Water', unit: 'glasses', rule: 'at_least', period: 'day', amount: 8 }
+	]);
+	const logged = localDay(new Date(), early);
+	addEntries(username, 'Water', [[logged, 5]]);
+	addMoods(username, [[logged, 7]]);
+	const access: Access = { habits: 'read', budgets: 'none', mood: 'read', notes: 'none' };
+	using db = openDatabase(databasePath);
+	const key = createKey(db, findLogin(db, username)!.id, 'Test', access);
+	const askApi = (path: string) =>
+		request.get(path, { headers: { authorization: `Bearer ${key}` } });
+
+	await logIn(page, username);
+	const water = page.getByRole('spinbutton', { name: /Water/ });
+	await expect(water).toHaveValue('5');
+	expect(await (await askApi('/api/day')).json()).toMatchObject({ day: logged });
+
+	await page.goto('/settings');
+	const zone = page.getByRole('combobox', { name: 'Time zone' });
+	const save = page.getByRole('button', { name: 'Save' });
+	await expect(zone).toHaveValue(early);
+	await zone.selectOption({ label: 'Pago Pago' });
+	await zone.press('Tab');
+	await expect(save).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+	await expect(zone).toHaveValue(late);
+	const today = localDay(new Date(), late);
+	expect(today < logged).toBe(true);
+	await expect(page.getByText(/^It’s .* in Pacific\/Pago Pago\.$/)).toContainText(
+		formatTime(Date.now(), late).split(' at ')[0]
+	);
+
+	// Today is a day without anything logged, and the one that was logged hasn't come yet.
+	await page.goto('/');
+	await expect(water).toHaveValue('');
+	await expect(page.locator('.mood .title small')).toHaveText(/^\s*0 of \d+\s+days?\s+this month/);
+	expect((await page.request.get(`/?day=${logged}`)).status()).toBe(404);
+	expect((await page.goto('/progress'))?.status()).toBe(200);
+	expect(await (await askApi('/api/day')).json()).toMatchObject({ day: today, mood: null });
+	expect((await askApi(`/api/day?day=${logged}`)).status()).toBe(404);
+
+	// It's all still there once that day comes.
+	await page.goto('/settings');
+	await zone.selectOption(early);
+	await save.click();
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+	await page.goto(`/?day=${logged}`);
+	await expect(water).toHaveValue('5');
+	await expect(page.getByRole('radio', { checked: true })).toHaveValue('7');
+});
+
+test('only a time zone from the list is accepted', async ({ page, baseURL }) => {
+	await logIn(page, addPerson('Europe/Paris'));
+	for (const timeZone of ['', 'Paris', '+01:00', 'Europe/Nowhere']) {
+		const answer = await page.request.post('/settings?/setTimeZone', {
+			form: { timeZone },
+			headers: { origin: baseURL!, accept: 'text/html' }
+		});
+		expect(answer.status()).toBe(400);
+		expect(await answer.text()).toContain('Choose a time zone from the list.');
+	}
+	await page.goto('/settings');
+	await expect(page.getByRole('combobox', { name: 'Time zone' })).toHaveValue('Europe/Paris');
 });

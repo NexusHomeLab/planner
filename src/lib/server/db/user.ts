@@ -43,6 +43,11 @@ export function findLogin(
 		.get(username) as { id: number; passwordHash: string } | undefined;
 }
 
+/** Only changes what counts as today. Days that were logged keep their date. */
+export function setTimeZone(db: DatabaseSync, userId: number, timeZone: string): void {
+	db.prepare('UPDATE user SET time_zone = ? WHERE id = ?').run(timeZone, userId);
+}
+
 /** Also logs the person out everywhere, in case someone else knew the old password. */
 export function setPassword(db: DatabaseSync, userId: number, passwordHash: string): void {
 	transaction(db, () => {

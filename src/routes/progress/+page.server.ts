@@ -19,7 +19,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const { span } = review;
 
 	const [monthStart, monthEnd] = periodAround(day, 'month');
-	const inMonth = listMoods(db(), userId, monthStart, monthEnd);
+	const monthUntil = monthEnd < today ? monthEnd : today;
+	const inMonth = listMoods(db(), userId, monthStart, monthUntil);
 	/** The habits in use on a day, and whether each was done. */
 	const habitsOn = (day: string) =>
 		trackers
@@ -53,10 +54,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			tracker.steps.filter(({ finishedDay }) => finishedDay === day)
 		),
 		monthHabits: Object.fromEntries(
-			daysFrom(monthStart, monthEnd < today ? monthEnd : today).map((day) => [
-				day,
-				habitsOn(day).map(({ done }) => done)
-			])
+			daysFrom(monthStart, monthUntil).map((day) => [day, habitsOn(day).map(({ done }) => done)])
 		),
 		monthMoods: Object.fromEntries([...inMonth].map(([day, { value }]) => [day, value]))
 	};
