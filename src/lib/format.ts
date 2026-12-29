@@ -18,6 +18,10 @@ export function formatAmount(amount: number, unit: string): string {
 	return unit ? `${numbers.format(amount)} ${unit}` : numbers.format(amount);
 }
 
+/** An amount that was worked out. From 10 up it has no decimals, and below that one. */
+export const formatAverage = (amount: number, unit: string) =>
+	formatAmount(amount >= 10 ? Math.round(amount) : Math.round(amount * 10) / 10, unit);
+
 /** A day such as 2027-03-31 as `31 March 2027`. */
 export function formatDay(day: string): string {
 	return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(

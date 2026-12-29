@@ -100,9 +100,10 @@ export function readProgress(
 		parts: review.parts.map(({ first, last }) => ({ first, last })),
 		...(access.habits !== 'none' && {
 			habitsDone: summary.habits,
-			habits: review.habits.map(({ id, name, value, change, byPart, bricks }) => ({
+			habits: review.habits.map(({ id, name, value, change, byPart, bricks, amounts }) => ({
 				...{ id, name, value, change, byPart },
-				daysDone: bricks.total
+				daysDone: bricks.total,
+				amounts
 			})),
 			goals: review.goals.map(({ id, name, unit, value, target, daysLeft }) => ({
 				...{ id, name, unit, reached: value, target, daysLeft }

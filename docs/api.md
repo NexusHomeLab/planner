@@ -123,11 +123,30 @@ The same numbers as the Progress page, for the week, month or year around a day:
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `habitsDone`, `withinBudget`     | `value` is the share of habits done, or of budget periods within the limit                                                                     |
 | `habits`                         | `value` is the share done, `daysDone` the days since the habit started                                                                         |
+| `habits.amounts`                 | For a daily habit with an amount, otherwise `null`. See below                                                                                  |
 | `budgets`                        | `average` is per day, week or month of the budget, with its `limit`. `total` is all that was logged. `change` is a share, so `0.1` is 10% more |
 | `goals`                          | `reached` of `target`, with `daysLeft` until it's due                                                                                          |
 | `mood.average`, `mood.checkedIn` | The average mood, and the share of days with one                                                                                               |
 | `mood.counts`, `mood.byWeekday`  | Days with each mood from 1 to 10, and the average from Monday to Sunday                                                                        |
 | `mood.differences`               | The average mood on days with a habit or tag, minus days without. It needs `neededDays` of both. **It isn't a cause**                          |
+
+`habits.amounts` says how much was logged, where `value` only says how often the target was met:
+
+```json
+{
+	"unit": "glasses",
+	"average": { "logged": 6.5, "target": 8, "days": 4 },
+	"change": 0.5,
+	"needed": 10,
+	"byPart": [{ "logged": 6, "target": 8, "days": 1 }, null]
+}
+```
+
+- `average` is a day, over the `days` with an entry. `target` is the average target on those days. It's `null` without
+  entries.
+- `change` is in the habit's own unit.
+- `needed` is the amount a day, from today to the end of the period, that brings the average to the target. It leaves out
+  what was logged today. It's `null` when the period is over, or nothing was logged in it before today.
 
 A budget's `limit` is `null` in a part that's shorter than the budget's own period, such as one day of a weekly budget.
 

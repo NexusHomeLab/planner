@@ -302,3 +302,46 @@ test('a year of data takes less than a second', async ({ page }) => {
 	}
 	expect(Math.min(...times)).toBeLessThan(1000);
 });
+
+test('a habit with an amount shows its average and what’s missing', async ({ page }) => {
+	const username = addPerson();
+	const water = { ...habit, name: 'Water', unit: 'glasses', amount: 8 };
+	const walk = { ...habit, name: 'A walk with quite a long name', unit: 'steps', amount: 10000 };
+	addTrackers(username, [water, walk, { ...habit, name: 'Stretch' }], '2020-01-01');
+	addEntries(username, 'Water', [
+		[addDays(lastMonday, -7), 5],
+		[lastMonday, 6],
+		[addDays(lastMonday, 2), 7]
+	]);
+	await logIn(page, username);
+	await page.goto(lastWeek);
+	const card = page.locator('section').filter({
+		has: page.getByRole('heading', { name: 'Average amounts', exact: true })
+	});
+	const row = (name: string) => card.getByRole('listitem').filter({ hasText: name });
+
+	await expect(row('Water')).toContainText('6.5 glasses a day');
+	await expect(row('Water')).toContainText('up 1.5 glasses');
+	await expect(row('Water')).toContainText('target 8 glasses, 1.5 glasses below, 2 days logged');
+	await expect(row('Water').getByRole('img')).toHaveAccessibleName(
+		'Mon 6 glasses, below target; Tue none; Wed 7 glasses, below target; Thu none; Fri none; Sat none; Sun none'
+	);
+	await expect(row('Water')).not.toContainText('from today');
+	await expect(row('A walk')).toContainText('Not enough yet');
+	await expect(row('Stretch')).toHaveCount(0);
+
+	// A year that isn't over, unless it's the first day of one.
+	const yesterday = addDays(today, -1);
+	addEntries(username, 'A walk with quite a long name', [[yesterday, 7400]]);
+	await page.goto(`/progress?by=year&day=${today}`);
+	if (yesterday.slice(0, 4) === today.slice(0, 4)) {
+		await expect(row('A walk')).toContainText('7,400 steps a day');
+		await expect(row('A walk')).toContainText(
+			'steps a day from today brings this year’s average to the target.'
+		);
+	}
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBe(0);
+});

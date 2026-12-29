@@ -6,8 +6,11 @@ import {
 	budgetAverage,
 	change,
 	daysCheckedIn,
+	habitAverage,
+	habitNeeded,
 	habitsDone,
 	habitShare,
+	hasAmounts,
 	isWithin,
 	moodByWeekday,
 	moodCounts,
@@ -49,6 +52,16 @@ export function reviewPeriod(
 		return { value, change: change(value, rule(before)) };
 	};
 	const habits = trackers.filter(({ tracker }) => tracker.rule === 'at_least');
+	const amountsOf = (habit: Tracked) => {
+		const average = habitAverage(habit, span);
+		return {
+			unit: habit.tracker.unit,
+			average,
+			change: change(average?.logged ?? null, habitAverage(habit, before)?.logged ?? null),
+			needed: habitNeeded(habit, span, today),
+			byPart: parts.map((part) => habitAverage(habit, part))
+		};
+	};
 	const budgets = trackers.filter(({ tracker }) => tracker.rule === 'under');
 	const moods = listMoods(db, userId, before.first, span.until);
 	const firstMood = firstMoodDay(db, userId);
@@ -71,7 +84,9 @@ export function reviewPeriod(
 				name: habit.tracker.name,
 				...compared((span) => habitShare(habit, span)),
 				byPart: parts.map((part) => habitShare(habit, part)),
-				bricks: bricks(habit, span.until)
+				bricks: bricks(habit, span.until),
+				/** Null for a habit that's only done or not. */
+				amounts: hasAmounts(habit.tracker) ? amountsOf(habit) : null
 			})),
 		moodCounts: moodCounts(moods, span),
 		moodByWeekday: moodByWeekday(moods, span),
