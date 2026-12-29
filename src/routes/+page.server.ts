@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
-import { periodAround } from '#lib/day.ts';
+import { addDays, periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import type { Label, Mood } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
@@ -18,7 +18,7 @@ import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { getWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import { chosenDay } from '#lib/server/chosen-day.ts';
+import { chosenDay, usableDay } from '#lib/server/chosen-day.ts';
 import { FormError, parseAmount, parseTotal, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -39,6 +39,9 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	return {
 		day,
 		today,
+		/** Null where there's nothing to open: `chosenDay` has the same limits. */
+		dayBefore: usableDay(addDays(day, -1), today) ?? null,
+		dayAfter: usableDay(addDays(day, 1), today) ?? null,
 		habits: active
 			.filter(({ tracker }) => tracker.rule === 'at_least')
 			.map(({ tracker, days }) => ({
@@ -61,7 +64,17 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			.map(({ tracker, days }) => {
 				const { id, name, unit, period } = tracker;
 				const { used, limit, pace } = budgetProgress(tracker, days, day);
-				return { id, name, unit, period, value: used, target: limit, pace };
+				return {
+					id,
+					name,
+					unit,
+					period,
+					value: used,
+					target: limit,
+					pace,
+					/** What was logged on this day alone, or null. */
+					amount: days.get(day) ?? null
+				};
 			}),
 		goals: active
 			.filter(({ tracker }) => tracker.rule === 'reach')
@@ -76,6 +89,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 					target,
 					pace,
 					daysLeft,
+					amount: days.get(day) ?? null,
 					hasSteps: steps.length > 0,
 					steps: steps.length
 						? { next: nextStep, finishedThatDay: steps.filter((step) => step.finishedDay === day) }
@@ -87,15 +101,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		choices: choicesFor(labels.feeling, labels.tag, moods.get(day)),
 		labels,
 		monthEnd,
-		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value])),
-		// Goals with steps have no amounts.
-		totals: active
-			.filter(({ tracker }) => tracker.steps.length === 0)
-			.map(({ tracker, days }) => ({
-				id: tracker.id,
-				name: tracker.name,
-				logged: days.has(day) ? formatAmount(days.get(day)!, tracker.unit) : null
-			}))
+		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value]))
 	};
 };
 
@@ -113,29 +119,24 @@ function explain(error: unknown) {
 	throw error;
 }
 
-/** Changes the day's total, and tells the page what happened and how to undo it. */
-async function change({ locals, request, url }: RequestEvent, adding: boolean) {
+/** Replaces the day's total, and tells the page what happened and how to undo it. Without an amount it removes the entry. */
+async function setTotal({ locals, request, url }: RequestEvent) {
 	const { id: userId, today } = signedIn(locals);
 	const day = chosenDay(url, today);
 	const form = await request.formData();
 	const typed = text(form, 'amount');
 	let amount: number | null;
 	try {
-		amount = typed === '' && !adding ? null : parseAmount(typed);
+		amount = typed === '' ? null : parseAmount(typed);
 	} catch (error) {
 		return explain(error);
 	}
 	const trackerId = Number(text(form, 'tracker'));
-	const undo = changeEntry(db(), userId, trackerId, day, (before) =>
-		adding && amount !== null ? Math.round(((before ?? 0) + amount) * 100) / 100 : amount
-	);
+	const undo = changeEntry(db(), userId, trackerId, day, () => amount);
 	if (!undo) error(404, 'There is no such tracker on that day.');
 
 	const { name, unit, rule } = getTracker(db(), userId, trackerId)!;
 	if (undo.after === null) return { message: `${name}: cleared`, undo };
-	if (adding && amount !== null && rule !== 'at_least') {
-		return { message: `${name}: added ${formatAmount(amount, unit)}`, undo };
-	}
 	const done = rule === 'at_least' && !unit && undo.after > 0;
 	return { message: `${name}: ${done ? 'done' : formatAmount(undo.after, unit)}`, undo };
 }
@@ -153,10 +154,7 @@ async function step({ locals, request, url }: RequestEvent, finish: boolean) {
 }
 
 export const actions: Actions = {
-	/** Adds to the day's total. */
-	add: (event) => change(event, true),
-	/** Replaces the day's total. Without an amount it removes the entry. */
-	set: (event) => change(event, false),
+	set: setTotal,
 	finishStep: (event) => step(event, true),
 	reopenStep: (event) => step(event, false),
 	undo: async ({ locals, request, url }) => {

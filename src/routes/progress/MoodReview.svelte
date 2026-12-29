@@ -86,7 +86,7 @@
 					<li>Finished: {name}</li>
 				{/each}
 			</ul>
-			<a href={resolve(`/?day=${data.day}`)}>Change what’s logged</a>
+			<a href={resolve(`/?day=${data.day}`)} class="button">Change what’s logged</a>
 		</div>
 	</div>
 
@@ -208,10 +208,7 @@
 	}
 
 	.day a {
-		display: inline-block;
-		padding: 10px 0;
-		color: inherit;
-		font-weight: 600;
+		margin-top: 12px;
 	}
 
 	.mood {

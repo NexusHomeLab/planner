@@ -211,7 +211,19 @@ small {
 	white-space: nowrap;
 }
 
-/* A round link to the month before or after. */
+/* A link that looks like a button. */
+a:is(.button, .pill) {
+	display: inline-grid;
+	min-height: 44px;
+	align-items: center;
+	text-decoration: none;
+}
+
+a.pill {
+	color: inherit;
+}
+
+/* A round link to the day, week or month before or after. */
 .arrow {
 	display: grid;
 	width: 44px;

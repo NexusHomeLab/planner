@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDays } from '#lib/day.ts';
+import { formatWeekday } from '#lib/format.ts';
 import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
 
 test('today is the date where the person is', async ({ page }) => {
@@ -22,7 +23,7 @@ test('a day that hasn’t come can’t be opened or changed', async ({ page, bas
 		expect((await page.goto(`/?day=${day}`))?.status()).toBe(404);
 		expect((await page.goto(`/progress?day=${day}`))?.status()).toBe(404);
 	}
-	for (const action of ['add', 'set', 'setMood', 'finishStep']) {
+	for (const action of ['set', 'setMood', 'finishStep']) {
 		const response = await page.request.post(`/?/${action}&day=2999-01-01`, {
 			form: { tracker: 1, amount: 1, mood: 3, step: 1 },
 			headers: { origin: baseURL! }
@@ -71,17 +72,20 @@ test('one tap logs a habit without an amount, and undo restores it exactly', asy
 	await logIn(page, username);
 	const status = page.getByRole('status');
 
-	await page.getByRole('button', { name: 'Stretch Not yet' }).click();
-	await expect(page.getByRole('button', { name: 'Stretch Done', pressed: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Mark done: Stretch' }).click();
+	await expect(
+		page.getByRole('button', { name: 'Done: Stretch', exact: true, pressed: true })
+	).toBeVisible();
 	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
-	await page.getByRole('button', { name: 'Stretch Done' }).click();
+	await page.getByRole('button', { name: 'Done: Stretch', exact: true }).click();
 	await expect(status).toContainText('Stretch: cleared');
 	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(page.getByRole('button', { name: 'Stretch Done' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Done: Stretch', exact: true })).toBeVisible();
 
-	await page.getByRole('button', { name: 'Swim 0 of 3 days' }).click();
+	await page.getByRole('button', { name: 'Mark done: Swim' }).click();
 	await expect(status).toContainText('Swim: done');
-	await expect(page.getByRole('button', { name: 'Swim 1 of 3 days', pressed: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Done: Swim', pressed: true })).toBeVisible();
+	await expect(page.getByText('1 of 3 days this week')).toBeVisible();
 });
 
 test('a habit with an amount takes any total, also above its target', async ({ page }) => {
@@ -106,10 +110,9 @@ test('a habit with an amount takes any total, also above its target', async ({ p
 	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
 	await expect(total).toHaveValue('9.5');
 
-	// Adding past the target goes on counting instead of clearing it.
-	await page.getByRole('button', { name: `Add 1 to ${name}` }).click();
+	await total.fill('10.5');
+	await total.press('Enter');
 	await expect(page.getByText('10.5 of 8 glasses, done')).toBeVisible();
-	await expect(total).toHaveValue('10.5');
 	await undo.click();
 	await expect(total).toHaveValue('9.5');
 
@@ -138,8 +141,8 @@ test('a number that isn’t saved stays off other days', async ({ page }) => {
 	await page.goto(`/?day=${yesterday}`);
 	const total = page.getByLabel('Total for Drink water', { exact: true });
 	await total.fill('5');
-	await page.getByRole('link', { name: 'Today', exact: true }).click();
-	await expect(page.getByRole('link', { name: 'Back to the month' })).toBeHidden();
+	await page.getByRole('link', { name: 'Next day' }).click();
+	await expect(page).toHaveURL('/');
 	await expect(total).toHaveValue('');
 });
 
@@ -151,10 +154,10 @@ test('bad input and an undo that’s too late change nothing', async ({ page, ba
 	const send = (action: string, form: Record<string, string>) =>
 		page.request.post(`/?/${action}`, { form, headers: { origin: baseURL! } });
 
-	for (const amount of ['lots', '', '-1']) {
-		expect((await send('add', { tracker, amount })).status()).toBe(400);
+	for (const amount of ['lots', '-1']) {
+		expect((await send('set', { tracker, amount })).status()).toBe(400);
 	}
-	expect((await send('add', { tracker: 'x', amount: '1' })).status()).toBe(404);
+	expect((await send('set', { tracker: 'x', amount: '1' })).status()).toBe(404);
 	await send('set', { tracker, amount: '2' });
 	const late = await send('undo', { tracker, before: '', after: '1' });
 	expect(await late.text()).toContain('It has changed since');
@@ -167,7 +170,9 @@ test('logging yesterday doesn’t change today', async ({ page }) => {
 	addTrackers(username, [{ ...water, amount: 1 }]);
 	await logIn(page, username);
 	await page.goto(`/?day=${yesterday}`);
-	await page.getByRole('button', { name: 'Add 1 to Drink water' }).click();
+	const total = page.getByLabel('Total for Drink water', { exact: true });
+	await total.fill('1');
+	await total.press('Enter');
 	await expect(page.getByText('1 of 1 glasses, done')).toBeVisible();
 	await page.getByRole('link', { name: 'Today', exact: true }).click();
 	await expect(page.getByText('At least 1 glasses')).toBeVisible();
@@ -182,18 +187,40 @@ test.describe('without JavaScript', () => {
 			{ ...water, amount: 8 }
 		]);
 		await logIn(page, username);
-		await page.getByRole('button', { name: 'Mark done' }).click();
-		await expect(page.getByRole('button', { name: 'Stretch Done' })).toBeVisible();
+		await page.getByRole('button', { name: 'Mark done', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Done: Stretch', exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Undo' }).click();
-		await expect(page.getByRole('button', { name: 'Stretch Not yet' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Mark done: Stretch' })).toBeVisible();
 
 		await page.getByLabel('Total for Drink water', { exact: true }).fill('9');
 		await page.getByRole('button', { name: 'Save total for Drink water' }).click();
 		await expect(page.getByText('9 of 8 glasses, done')).toBeVisible();
 	});
+
+	test('yesterday’s total for a budget can be set, cleared and undone', async ({ page }) => {
+		const username = addPerson();
+		addTrackers(username, [
+			{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'week', amount: 20 }
+		]);
+		await logIn(page, username);
+		await page.getByRole('link', { name: 'Previous day' }).click();
+		const total = page.getByLabel('Total for Snacks', { exact: true });
+		const save = page.getByRole('button', { name: 'Save total for Snacks' });
+		await total.fill('6');
+		await save.click();
+		await expect(total).toHaveValue('6');
+		await total.fill('');
+		await save.click();
+		await expect(total).toHaveValue('');
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(total).toHaveValue('6');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(formatWeekday(yesterday));
+	});
 });
 
-test('a budget is added to with a quick amount or another one', async ({ page }) => {
+test('a budget’s total for the day can be lowered, set to 0, cleared and undone', async ({
+	page
+}) => {
 	const username = addPerson();
 	addTrackers(username, [
 		{ ...common, name: 'Eating out', unit: '$', rule: 'under', period: 'month', amount: 40 },
@@ -202,16 +229,35 @@ test('a budget is added to with a quick amount or another one', async ({ page })
 	await logIn(page, username);
 	const status = page.getByRole('status');
 
-	await expect(page.getByRole('button', { name: 'Add $1 to Snacks' })).toBeVisible();
-	await page.getByRole('button', { name: 'Add $2 to Eating out' }).click();
-	await expect(status).toContainText('Eating out: added $2');
+	const total = page.getByLabel('Total for Eating out', { exact: true });
+	const save = page.getByRole('button', { name: 'Save total for Eating out' });
+	const undo = page.getByRole('button', { name: 'Undo' });
+	await expect(total).toHaveValue('');
+	await total.fill('2');
+	await save.click();
+	await expect(status).toContainText('Eating out: $2');
 	await expect(page.getByText('$38 left')).toBeVisible();
-	await page.getByLabel('Other amount for Eating out').fill('40.50');
-	await page.getByLabel('Other amount for Eating out').press('Enter');
+	await total.fill('42.50');
+	await total.press('Enter');
 	await expect(page.getByText('$2.50 over')).toBeVisible();
-	await expect(page.getByLabel('Other amount for Eating out')).toHaveValue('');
-	await page.getByRole('button', { name: 'Undo' }).click();
+	await undo.click();
 	await expect(page.getByText('$2 of $40 this month')).toBeVisible();
+	await expect(total).toHaveValue('2');
+
+	await total.fill('0.50');
+	await save.click();
+	await expect(status).toContainText('Eating out: $0.50');
+	await total.fill('0');
+	await save.click();
+	await expect(status).toContainText('Eating out: $0');
+	await page.reload();
+	await expect(total).toHaveValue('0');
+	await total.fill('');
+	await save.click();
+	await expect(status).toContainText('Eating out: cleared');
+	await expect(total).toHaveValue('');
+	await undo.click();
+	await expect(total).toHaveValue('0');
 
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -226,7 +272,8 @@ test('a goal goes up by amounts or by finishing steps', async ({ page }) => {
 		{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['Run 2K', 'Run 4K'] }
 	]);
 	await logIn(page, username);
-	await page.getByRole('button', { name: 'Add one to Read 5 books' }).click();
+	await page.getByLabel('Total for Read 5 books', { exact: true }).fill('1');
+	await page.getByRole('button', { name: 'Save total for Read 5 books' }).click();
 	await expect(page.getByText('1 of 5 books')).toBeVisible();
 	await expect(page.getByText('20%', { exact: true })).toBeVisible();
 
@@ -241,18 +288,111 @@ test('a goal goes up by amounts or by finishing steps', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Finish “Run 4K”' })).toBeVisible();
 });
 
-test('a total from yesterday can be corrected or removed', async ({ page }) => {
+test('a total for a week, a month or a goal is for the chosen day only', async ({ page }) => {
 	const username = addPerson();
-	addTrackers(username, [{ ...water, amount: 8 }]);
+	addTrackers(username, [
+		{ ...common, name: 'Eating out', unit: '$', rule: 'under', period: 'month', amount: 200 },
+		{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'day', amount: 5 },
+		{ ...common, name: 'Savings', unit: '$', rule: 'reach', period: null, amount: 100 }
+	]);
+	const [day, before] = ['2026-07-08', '2026-07-07'];
+	addEntries(username, 'Eating out', [[before, 30]]);
+	addEntries(username, 'Savings', [
+		[before, 10],
+		[day, 20]
+	]);
 	await logIn(page, username);
-	await page.goto(`/?day=${yesterday}`);
-	const correct = page.getByText('Correct a total');
-	expect((await correct.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-	await correct.click();
-	await page.getByLabel('Total for the day').fill('6');
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText('6 of 8 glasses')).toBeVisible();
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText('At least 8 glasses')).toBeVisible();
-	await expect(page.getByLabel('Tracker', { exact: true })).toContainText('nothing logged');
+	await page.goto(`/?day=${day}`);
+	const total = (name: string) => page.getByLabel(`Total for ${name}`, { exact: true });
+	const forOneDay = 'For this day only';
+	await expect(total('Eating out')).toHaveAccessibleDescription(forOneDay);
+	await expect(total('Savings')).toHaveAccessibleDescription(forOneDay);
+	await expect(total('Snacks')).toHaveAccessibleDescription('');
+
+	await expect(total('Eating out')).toHaveValue('');
+	await total('Eating out').fill('5');
+	await total('Eating out').press('Enter');
+	await expect(page.getByText('$35 of $200 that month')).toBeVisible();
+	await expect(total('Savings')).toHaveValue('20');
+	await total('Savings').fill('15');
+	await total('Savings').press('Enter');
+	await expect(page.getByText('$25 of $100')).toBeVisible();
+	await total('Savings').fill('');
+	await total('Savings').press('Enter');
+	await expect(page.getByText('$10 of $100')).toBeVisible();
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('$25 of $100')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Previous day' }).click();
+	await expect(total('Eating out')).toHaveValue('30');
+	await expect(total('Savings')).toHaveValue('10');
+});
+
+test('fields and buttons line up in every row, and fill a narrow one', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{ ...water, amount: 8 },
+		{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
+		{
+			...common,
+			name: 'A budget with quite a long name',
+			rule: 'under',
+			period: 'week',
+			amount: 9
+		},
+		{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['A step with a long name', 'B'] }
+	]);
+	await logIn(page, username);
+	await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+	const box = async (name: string) => (await page.getByRole('button', { name }).boundingBox())!;
+	const field = async (name: string) => {
+		const input = (await page.getByLabel(`Total for ${name}`, { exact: true }).boundingBox())!;
+		const save = await box(`Save total for ${name}`);
+		return { x: input.x, width: save.x + save.width - input.x, height: input.height };
+	};
+	const drink = await field('Drink water');
+	const done = await box('Mark done: Stretch');
+	const budget = await field('A budget with quite a long name');
+	const step = await box('Finish “A step');
+	expect([done.x, done.width]).toEqual([drink.x, drink.width]);
+	expect(budget.width).toBe(drink.width);
+	expect(step.width).toBe(drink.width);
+	for (const { height } of [drink, done, step]) expect(height).toBeGreaterThanOrEqual(44);
+	if (page.viewportSize()!.width === 375) {
+		// 20 px beside the card and 24 px in it, on both sides.
+		expect([drink.x, drink.width]).toEqual([44, 287]);
+	}
+});
+
+test('buttons lead to the days around it, but not to one that hasn’t come', async ({ page }) => {
+	const today = addDays(yesterday, 1);
+	await logIn(page, addPerson());
+	const heading = page.getByRole('heading', { level: 1 });
+	const previous = page.getByRole('link', { name: 'Previous day' });
+	const next = page.getByRole('link', { name: 'Next day' });
+	const pick = page.getByRole('link', { name: 'Pick a day' });
+
+	await expect(heading).toHaveText(formatWeekday(today));
+	await expect(next).toHaveCount(0);
+	for (const link of [previous, pick]) {
+		expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	}
+	await previous.press('Enter');
+	await expect(heading).toHaveText(formatWeekday(yesterday));
+	await previous.click();
+	await expect(heading).toHaveText(formatWeekday(addDays(today, -2)));
+	await next.click();
+	await expect(heading).toHaveText(formatWeekday(yesterday));
+	await pick.click();
+	await expect(page).toHaveURL(`/progress?day=${yesterday}#month`);
+	await page.getByRole('link', { name: 'Change what’s logged' }).click();
+	await expect(heading).toHaveText(formatWeekday(yesterday));
+	await next.click();
+	await expect(page).toHaveURL('/');
+	await expect(next).toHaveCount(0);
+
+	// Days before 2000 don't exist here.
+	await page.goto('/?day=2000-01-01');
+	await expect(next).toBeVisible();
+	await expect(previous).toHaveCount(0);
 });
