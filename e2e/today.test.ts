@@ -364,6 +364,55 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 	}
 });
 
+test('the columns fill up separately, and the keyboard goes card by card', async ({ page }) => {
+	const username = addPerson();
+	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
+	addTrackers(username, [
+		...Array.from({ length: 10 }, (_, i) => ({ ...habit, name: `Habit ${i}` })),
+		{ ...common, name: 'Snacks', rule: 'under', period: 'day', amount: 5 },
+		{ ...common, name: 'Savings', rule: 'reach', period: null, amount: 100 }
+	]);
+	await logIn(page, username);
+	const names = ['Today’s focus', 'Mood', 'Budgets', 'Goals'];
+	const boxes = await Promise.all(
+		names.map(async (name) => {
+			const heading = page.getByRole('heading', { name, exact: true });
+			return (await page.locator('section').filter({ has: heading }).boundingBox())!;
+		})
+	);
+	const [habits, mood, budgets, goals] = boxes;
+	const under = (lower: typeof habits, upper: typeof habits) =>
+		expect(lower.y).toBeCloseTo(upper.y + upper.height + 20, 0);
+	const phone = page.viewportSize()!.width === 375;
+	if (phone) {
+		under(mood, habits);
+		under(budgets, mood);
+		under(goals, budgets);
+	} else {
+		expect(mood.y).toBe(habits.y);
+		expect(mood.width).toBeLessThan(habits.width);
+		under(budgets, habits);
+		under(goals, mood);
+	}
+
+	await page.getByRole('button', { name: 'Mark done: Habit 9' }).focus();
+	// On a phone the mood is shown before the budgets, but each card is still gone through as a whole.
+	const passed: string[] = [];
+	for (let i = 0; i < 20; i++) {
+		await page.keyboard.press('Tab');
+		const card = await page.evaluate(
+			() => document.activeElement?.closest('section')?.querySelector('h2')?.textContent
+		);
+		if (card && card !== passed.at(-1)) passed.push(card);
+	}
+	expect(passed).toEqual(['Budgets', 'Mood', 'Goals']);
+
+	const columns = await page
+		.locator('.scale')
+		.evaluate((scale) => getComputedStyle(scale).gridTemplateColumns.split(' ').length);
+	expect(columns).toBe(phone ? 5 : 10);
+});
+
 test('buttons lead to the days around it, but not to one that hasn’t come', async ({ page }) => {
 	const today = addDays(yesterday, 1);
 	await logIn(page, addPerson());

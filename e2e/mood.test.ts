@@ -28,7 +28,7 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 	await page.getByRole('checkbox', { name: 'Tired' }).check();
 	// A tap elsewhere closes it too.
 	await page.getByRole('heading', { level: 1 }).click();
-	await page.getByLabel('One line about today').fill('An invented line');
+	await page.getByLabel('How was your day?').fill('An invented line');
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByRole('status')).toContainText('Mood saved.');
 	await expect(page.getByText('1 of')).toContainText('this month have a mood');
@@ -39,7 +39,7 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 	await expect(field(page, 'What shaped the day')).toHaveAccessibleName(
 		says('What shaped the day', 'Tired')
 	);
-	await expect(page.getByLabel('One line about today')).toHaveValue('An invented line');
+	await expect(page.getByLabel('How was your day?')).toHaveValue('An invented line');
 
 	await page.locator('.moods').getByText('8', { exact: true }).click();
 	await page.getByRole('button', { name: 'Save mood' }).click();
@@ -51,7 +51,7 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 	await page.getByRole('button', { name: 'Remove mood' }).click();
 	await expect(page.getByText('0 of')).toBeVisible();
 	await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
-	await expect(page.getByLabel('One line about today')).toHaveValue('');
+	await expect(page.getByLabel('How was your day?')).toHaveValue('');
 });
 
 test('yesterday has its own mood', async ({ page }) => {
@@ -93,7 +93,7 @@ test('a feeling can be renamed, removed and brought back', async ({ page }) => {
 	await expect(page.getByText('Mood saved.')).toBeVisible();
 
 	// What isn't saved yet stays while the list changes.
-	await page.getByLabel('One line about today').fill('Not saved yet');
+	await page.getByLabel('How was your day?').fill('Not saved yet');
 	await field(page, 'Feelings').click();
 	await page.getByRole('checkbox', { name: 'Calm' }).check();
 	await page.getByRole('button', { name: 'Edit Sad' }).click();
@@ -101,7 +101,7 @@ test('a feeling can be renamed, removed and brought back', async ({ page }) => {
 	await page.getByLabel('New name for Sad').press('Enter');
 	await expect(page.getByRole('checkbox', { name: 'Down' })).toBeChecked();
 	await expect(page.getByRole('checkbox', { name: 'Calm' })).toBeChecked();
-	await expect(page.getByLabel('One line about today')).toHaveValue('Not saved yet');
+	await expect(page.getByLabel('How was your day?')).toHaveValue('Not saved yet');
 
 	await page.getByRole('button', { name: 'Edit Happy' }).click();
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();

@@ -77,57 +77,59 @@
 		<p class="notice"><b>{isToday ? 'This week' : 'That week'}:</b> {data.weeklyChange}</p>
 	{/if}
 
-	<div class="pair">
-		{#if data.habits.length}
-			<section class="card">
-				<h2>{isToday ? 'Today’s focus' : 'Habits'}</h2>
-				{#if isToday && focus}
-					<div class="first">
-						<div>
-							<h3>Start with: {focus.name}</h3>
-							<small>Least on track over the last 4 weeks.</small>
-						</div>
-						<!-- One with an amount is logged in its own row, so a guess never replaces a real number. -->
-						{#if !focus.hasAmount}
-							<form method="POST" action="?/set&day={data.day}" {@attach enhance()}>
-								<input type="hidden" name="tracker" value={focus.id} />
-								<input type="hidden" name="amount" value="1" />
-								<button class="button">Mark done</button>
-							</form>
+	<!-- Each column fills up by itself. On a phone they're one, in the order of `order` below. -->
+	<div class={['columns', { both: data.habits.length || data.budgets.length }]}>
+		{#if data.habits.length || data.budgets.length}
+			<div>
+				{#if data.habits.length}
+					<section class="card habits">
+						<h2>{isToday ? 'Today’s focus' : 'Habits'}</h2>
+						{#if isToday && focus}
+							<div class="first">
+								<div>
+									<h3>Start with: {focus.name}</h3>
+									<small>Least on track over the last 4 weeks.</small>
+								</div>
+								<!-- One with an amount is logged in its own row, so a guess never replaces a real number. -->
+								{#if !focus.hasAmount}
+									<form method="POST" action="?/set&day={data.day}" {@attach enhance()}>
+										<input type="hidden" name="tracker" value={focus.id} />
+										<input type="hidden" name="amount" value="1" />
+										<button class="button">Mark done</button>
+									</form>
+								{/if}
+							</div>
 						{/if}
-					</div>
+						<!-- The day is in the key, so a number typed on one day doesn't move to another. -->
+						{#each data.habits as habit (`${data.day} ${habit.id}`)}
+							<HabitRow {habit} day={data.day} />
+						{/each}
+					</section>
 				{/if}
-				<!-- The day is in the key, so a number typed on one day doesn't move to another. -->
-				{#each data.habits as habit (`${data.day} ${habit.id}`)}
-					<HabitRow {habit} day={data.day} />
-				{/each}
-			</section>
+				{#if data.budgets.length}
+					<section class="card budgets">
+						<div class="head">
+							<h2>Budgets</h2>
+							<small>The mark is an even pace</small>
+						</div>
+						{#each data.budgets as budget (`${data.day} ${budget.id}`)}
+							<TotalRow
+								row={budget}
+								day={data.day}
+								oneDay={budget.period !== 'day'}
+								headline={left(budget)}
+								detail={spent(budget)}
+								over={budget.value > budget.target}
+							/>
+						{/each}
+					</section>
+				{/if}
+			</div>
 		{/if}
-		{#key data.day}<MoodCard {data} />{/key}
-	</div>
-
-	{#if data.budgets.length || data.goals.length}
-		<div class="pair">
-			{#if data.budgets.length}
-				<section class="card">
-					<div class="head">
-						<h2>Budgets</h2>
-						<small>The mark is an even pace</small>
-					</div>
-					{#each data.budgets as budget (`${data.day} ${budget.id}`)}
-						<TotalRow
-							row={budget}
-							day={data.day}
-							oneDay={budget.period !== 'day'}
-							headline={left(budget)}
-							detail={spent(budget)}
-							over={budget.value > budget.target}
-						/>
-					{/each}
-				</section>
-			{/if}
+		<div>
+			{#key data.day}<MoodCard {data} />{/key}
 			{#if data.goals.length}
-				<section class="card">
+				<section class="card goals">
 					<div class="head">
 						<h2>Goals</h2>
 						<small>The mark is an even pace</small>
@@ -138,7 +140,7 @@
 				</section>
 			{/if}
 		</div>
-	{/if}
+	</div>
 
 	{#if !data.habits.length && !data.budgets.length && !data.goals.length}
 		<p class="card">
@@ -210,10 +212,44 @@
 		overflow-wrap: anywhere;
 	}
 
-	.pair {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+	/*
+	 * A phone shows the mood between habits and budgets. The keyboard and screen readers go through the cards as on a wide
+	 * screen: there's no order of the HTML that fits both.
+	 */
+	.columns {
+		display: flex;
+		flex-direction: column;
 		gap: 20px;
+	}
+
+	.columns > div {
+		display: contents;
+	}
+
+	.budgets {
+		order: 1;
+	}
+
+	.goals {
+		order: 2;
+	}
+
+	@media (min-width: 860px) {
+		.columns {
+			display: grid;
+			grid-template-columns: minmax(0, 620px);
+			align-items: start;
+		}
+
+		.both {
+			grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+		}
+
+		.columns > div {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 20px;
+		}
 	}
 
 	section > h2 {
