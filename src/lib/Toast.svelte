@@ -20,7 +20,7 @@
 		position: fixed;
 		bottom: 24px;
 		left: 50%;
-		z-index: 2;
+		z-index: 3;
 		display: flex;
 		gap: 10px;
 		align-items: center;

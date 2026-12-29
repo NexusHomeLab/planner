@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Label, LabelKind, Mood } from '#lib/mood.ts';
+import type { Label, LabelChoice, LabelKind, Mood } from '#lib/mood.ts';
 import { transaction } from './transaction.ts';
 
 /** The person's moods from `first` to `last`, by day. Days without one aren't in it. */
@@ -70,6 +70,28 @@ export function listLabels(db: DatabaseSync, userId: number, kind: LabelKind): L
 		.map((row) => ({ id: row.id as number, name: row.name as string }));
 }
 
+/** What the person can choose for `day`: their list, and what the day already has. */
+export function listChoices(
+	db: DatabaseSync,
+	userId: number,
+	kind: LabelKind,
+	day: string
+): (LabelChoice & { chosen: boolean })[] {
+	return db
+		.prepare(
+			`SELECT id, name, hidden, day IS NOT NULL AS chosen
+			FROM label LEFT JOIN mood_label ON label_id = id AND mood_label.user_id = label.user_id AND day = ?
+			WHERE label.user_id = ? AND kind = ? AND (hidden = 0 OR day IS NOT NULL) ORDER BY hidden, position`
+		)
+		.all(day, userId, kind)
+		.map((row) => ({
+			id: row.id as number,
+			name: row.name as string,
+			listed: !row.hidden,
+			chosen: !!row.chosen
+		}));
+}
+
 export interface LabelChanges {
 	/** By id. A new name also shows on past days. '' takes it off the list, and past days keep it. */
 	names: Map<number, string>;
@@ -104,6 +126,16 @@ export function changeLabels(
 			SELECT ?1, ?2, ?3, coalesce(max(position), 0) + 1 FROM label WHERE user_id = ?1 AND kind = ?2
 			ON CONFLICT (user_id, kind, name) DO UPDATE SET hidden = 0, name = excluded.name, position = excluded.position`
 		);
-		for (const name of added) add.run(userId, kind, name);
+		// SQLite only ignores upper and lower case in A to Z.
+		const all = db.prepare('SELECT id, name FROM label WHERE user_id = ? AND kind = ?');
+		for (const name of added) {
+			const old =
+				!other.get(userId, kind, name) &&
+				all
+					.all(userId, kind)
+					.find((label) => (label.name as string).toLowerCase() === name.toLowerCase());
+			if (old) rename.run(name, old.id, userId);
+			add.run(userId, kind, name);
+		}
 	});
 }

@@ -39,7 +39,10 @@ test('contrast is worked out as in WCAG', () => {
 
 test.each(['light', 'dark'] as const)('text is readable in %s mode', (mode) => {
 	const pairs = [
-		...['bg', 'card', 'soft', 'field', 'quote'].map((name) => ['ink', name] as const),
+		...[
+			...['bg', 'card', 'soft', 'field', 'quote'],
+			...Array.from({ length: 8 }, (_, i) => `tag-${i + 1}`)
+		].map((name) => ['ink', name] as const),
 		...['bg', 'card', 'soft', 'field'].map((name) => ['mute', name] as const),
 		['on-ink', 'ink'],
 		['on-accent', 'accent'],

@@ -21,6 +21,15 @@
 	--over: light-dark(#e4572e, #ff7148);
 	--toast: #2b1738;
 	--on-toast: #ffeadb;
+	/* Behind the names of feelings and tags. */
+	--tag-1: light-dark(#f6dcd6, #6a3a3f);
+	--tag-2: light-dark(#f8e0c4, #6b4530);
+	--tag-3: light-dark(#f3e6b8, #5f4d2a);
+	--tag-4: light-dark(#dcebcd, #3f5638);
+	--tag-5: light-dark(#cfe9e2, #2c5653);
+	--tag-6: light-dark(#d5e4f5, #38507a);
+	--tag-7: light-dark(#e3dcf5, #55447f);
+	--tag-8: light-dark(#f3d8ea, #6b3a62);
 	--sky-top: light-dark(#cdbfe9, #4b3c7e);
 	--sky-middle: light-dark(#f8c3c3, #6f467f);
 	--sky-bottom: light-dark(#ffddb0, #8f5488);

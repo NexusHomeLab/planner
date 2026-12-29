@@ -2,7 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
-import type { Label, Mood } from '#lib/mood.ts';
+import type { LabelKind } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
 import { targetOn } from '#lib/tracker.ts';
 import {
@@ -13,7 +13,7 @@ import {
 	type EntryChange
 } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
-import { listLabels, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
+import { listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { getWeeklyChange } from '#lib/server/db/weekly-change.ts';
@@ -32,10 +32,11 @@ export const load: PageServerLoad = ({ locals, url }) => {
 
 	const [monthStart, monthEnd] = periodAround(day, 'month');
 	const moods = listMoods(db(), userId, monthStart, monthEnd);
-	const labels = {
-		feeling: listLabels(db(), userId, 'feeling'),
-		tag: listLabels(db(), userId, 'tag')
+	const choices = {
+		feeling: listChoices(db(), userId, 'feeling', day),
+		tag: listChoices(db(), userId, 'tag', day)
 	};
+	const mood = moods.get(day);
 	return {
 		day,
 		today,
@@ -97,21 +98,12 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				};
 			}),
 		weeklyChange: getWeeklyChange(db(), userId, periodAround(day, 'week')[0]),
-		mood: moods.get(day) ?? null,
-		choices: choicesFor(labels.feeling, labels.tag, moods.get(day)),
-		labels,
+		mood: mood ? { value: mood.value, note: mood.note } : null,
+		choices,
 		monthEnd,
 		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value]))
 	};
 };
-
-/** The feelings and tags to choose from, and any the day already has. */
-function choicesFor(feelings: Label[], tags: Label[], mood: Mood | undefined) {
-	const names = (own: Label[], onDay: string[] = []) => [
-		...new Set([...own.map(({ name }) => name), ...onDay])
-	];
-	return { feelings: names(feelings, mood?.feelings), tags: names(tags, mood?.tags) };
-}
 
 /** Shows what's wrong with a form. Other errors aren't the person's to fix. */
 function explain(error: unknown) {
@@ -178,13 +170,10 @@ export const actions: Actions = {
 		const day = chosenDay(url, today);
 		const form = await request.formData();
 		try {
-			const old = listMoods(db(), userId, day, day).get(day);
-			const choices = choicesFor(
-				listLabels(db(), userId, 'feeling'),
-				listLabels(db(), userId, 'tag'),
-				old
-			);
-			setMood(db(), userId, day, parseMood(form, choices));
+			const names = (kind: LabelKind) =>
+				listChoices(db(), userId, kind, day).map(({ name }) => name);
+			const mood = parseMood(form, { feelings: names('feeling'), tags: names('tag') });
+			setMood(db(), userId, day, mood);
 			return { message: 'Mood saved.' };
 		} catch (error) {
 			return explain(error);

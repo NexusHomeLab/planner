@@ -1,34 +1,55 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { moods, type LabelKind, type Mood } from '#lib/mood.ts';
+	import { moods, type LabelKind } from '#lib/mood.ts';
 	import MoodIcon from '#lib/MoodIcon.svelte';
 	import MoodMonth from '#lib/MoodMonth.svelte';
+	import LabelPicker from './LabelPicker.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	const isToday = $derived(data.day === data.today);
+	const chosen = (choices: PageData['choices']['tag']) =>
+		choices.filter((choice) => choice.chosen).map(({ id }) => id);
 	// As text, so loading the same mood again doesn't throw away what's being filled in.
-	const saved = $derived(JSON.stringify(data.mood));
-	const mood = $derived(JSON.parse(saved) as Mood | null);
+	const saved = $derived(
+		JSON.stringify({
+			mood: data.mood,
+			feelings: chosen(data.choices.feeling).sort(),
+			tags: chosen(data.choices.tag).sort()
+		})
+	);
+	const day = $derived(
+		JSON.parse(saved) as { mood: PageData['mood']; feelings: number[]; tags: number[] }
+	);
+	const mood = $derived(day.mood);
 	let value = $derived(mood?.value);
-	let feelings = $derived(mood?.feelings ?? []);
-	let tags = $derived(mood?.tags ?? []);
+	let feelings = $derived(day.feelings);
+	let tags = $derived(day.tags);
 	let note = $derived(mood?.note ?? '');
+
+	let listForm: HTMLFormElement;
+	let sending: { fields: Record<string, string>; done: (worked: boolean) => void };
+	const saveList = (kind: LabelKind, fields: Record<string, string>) =>
+		new Promise<boolean>((done) => {
+			sending = { fields: { kind, ...fields }, done };
+			listForm.requestSubmit();
+		});
 
 	const daysSoFar = $derived(
 		Number((data.today < data.monthEnd ? data.today : data.monthEnd).slice(8))
 	);
 </script>
 
+<!-- With JavaScript, the names are changed where they're chosen. -->
 {#snippet edit(kind: LabelKind, title: string)}
 	<details>
 		<summary>{title}</summary>
-		<!-- The lists belong to no day, but the day keeps this page open without JavaScript. -->
-		<form method="POST" action="?/setLabels&day={data.day}" {@attach enhance()}>
+		<!-- The lists belong to no day, but the day keeps this page open. -->
+		<form method="POST" action="?/setLabels&day={data.day}">
 			<input type="hidden" name="kind" value={kind} />
 			<div class="names">
-				{#each data.labels[kind] as { id, name } (id)}
+				{#each data.choices[kind].filter(({ listed }) => listed) as { id, name } (id)}
 					<input name="label-{id}" aria-label="Name of {name}" maxlength="30" value={name} />
 				{/each}
 			</div>
@@ -75,28 +96,24 @@
 				1 is the worst, 10 is the best.
 			{/if}
 		</p>
-		{#if data.choices.feelings.length}
-			<fieldset class="labels">
-				<legend>Feelings</legend>
-				{#each data.choices.feelings as name (name)}
-					<label class="pill">
-						<input type="checkbox" name="feeling" value={name} bind:group={feelings} />
-						{name}
-					</label>
-				{/each}
-			</fieldset>
-		{/if}
-		{#if data.choices.tags.length}
-			<fieldset class="labels">
-				<legend>What shaped the day</legend>
-				{#each data.choices.tags as name (name)}
-					<label class="pill">
-						<input type="checkbox" name="tag" value={name} bind:group={tags} />
-						{name}
-					</label>
-				{/each}
-			</fieldset>
-		{/if}
+		<div class="labels">
+			<LabelPicker
+				kind="feeling"
+				title="Feelings"
+				choices={data.choices.feeling}
+				bind:chosen={feelings}
+				save={saveList}
+			/>
+		</div>
+		<div class="labels">
+			<LabelPicker
+				kind="tag"
+				title="What shaped the day"
+				choices={data.choices.tag}
+				bind:chosen={tags}
+				save={saveList}
+			/>
+		</div>
 		<label for="note">One line about {isToday ? 'today' : 'the day'}</label>
 		<input id="note" name="note" maxlength="140" placeholder="Optional" bind:value={note} />
 		<div class="buttons">
@@ -116,8 +133,25 @@
 			{isToday ? 'this' : 'that'} month have a mood.
 		</small>
 	</div>
-	{@render edit('feeling', 'Edit feelings')}
-	{@render edit('tag', 'Edit tags')}
+	<!-- Sends the changes that the two fields above make to the lists. A form can't be inside another one. -->
+	<form
+		bind:this={listForm}
+		method="POST"
+		action="?/setLabels&day={data.day}"
+		hidden
+		{@attach enhance(({ formData }) => {
+			for (const [name, value] of Object.entries(sending.fields)) formData.set(name, value);
+			const { done } = sending;
+			return async ({ result, update }) => {
+				await update({ reset: false });
+				done(result.type === 'success');
+			};
+		})}
+	></form>
+	<div class="plain">
+		{@render edit('feeling', 'Edit feelings')}
+		{@render edit('tag', 'Edit tags')}
+	</div>
 </section>
 
 <style>
@@ -191,28 +225,8 @@
 		width: 44px;
 	}
 
-	.labels legend {
-		padding: 0;
-		margin-bottom: 8px;
-		font-weight: 600;
-	}
-
 	.labels {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-
-	.labels label {
-		min-height: 44px;
-		align-content: center;
-		font-weight: 400;
-	}
-
-	.labels label:has(:checked) {
-		border-color: var(--ink);
-		background: var(--ink);
-		color: var(--on-ink);
+		margin: 16px 0;
 	}
 
 	.buttons {
@@ -241,5 +255,15 @@
 
 	details {
 		margin-top: 10px;
+	}
+
+	.plain {
+		display: none;
+	}
+
+	@media (scripting: none) {
+		.plain {
+			display: block;
+		}
 	}
 </style>

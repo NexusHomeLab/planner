@@ -1,7 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { migrations } from './migrations.ts';
-import { changeLabels, firstMoodDay, listLabels, listMoods, removeMood, setMood } from './mood.ts';
+import {
+	changeLabels,
+	firstMoodDay,
+	listChoices,
+	listLabels,
+	listMoods,
+	removeMood,
+	setMood
+} from './mood.ts';
 import { openDatabase } from './open.ts';
 import { addUser } from './user.ts';
 
@@ -110,6 +118,27 @@ test('a removed tag stays on past days, and comes back when it’s added again',
 	changeLabels(db, robin, 'tag', { names: new Map(), added: ['Work'] });
 	expect(names().at(-1)).toBe('Work');
 	expect(july()[monday].tags).toEqual(['Work']);
+});
+
+test('adding a name in other letters brings the old one back and makes no double', () => {
+	changeLabels(db, robin, 'tag', { names: new Map(), added: ['Été'] });
+	const id = idOf('Été');
+	setMood(db, robin, monday, { value: 3, feelings: [], tags: ['Été'], note: '' });
+	changeLabels(db, robin, 'tag', { names: new Map([[id, '']]), added: [] });
+	changeLabels(db, robin, 'tag', { names: new Map(), added: ['été'] });
+	expect(idOf('été')).toBe(id);
+	expect(july()[monday].tags).toEqual(['été']);
+});
+
+test('a day offers the list and what it already has', () => {
+	setMood(db, robin, monday, { value: 3, feelings: ['Sad'], tags: ['Work'], note: '' });
+	setMood(db, sam, monday, { value: 3, feelings: [], tags: ['Family'], note: '' });
+	changeLabels(db, robin, 'tag', { names: new Map([[idOf('Work'), '']]), added: [] });
+	const choices = (day: string) =>
+		listChoices(db, robin, 'tag', day).map(({ name, listed, chosen }) => [name, listed, chosen]);
+	const rest = ['Slept well', 'Outside', 'Family', 'Tired', 'Stressful'];
+	expect(choices(tuesday)).toEqual(rest.map((name) => [name, true, false]));
+	expect(choices(monday)).toEqual([...choices(tuesday), ['Work', false, true]]);
 });
 
 test('nobody sees or changes another person’s moods and tags', () => {
