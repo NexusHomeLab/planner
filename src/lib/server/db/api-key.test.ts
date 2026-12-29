@@ -120,10 +120,22 @@ test('keys that can change trackers don’t get to delete them', () => {
 	createKey(updated, 1, 'New', { ...before, habits: 'delete', budgets: 'delete' });
 });
 
-test.each(['change', 'delete'])('moods and notes can’t be given the level %s', (level) => {
-	const change = level as 'log';
-	expect(() => createKey(db, robin, 'Phone', { ...access, mood: change })).toThrow('CHECK');
-	expect(() => createKey(db, robin, 'Phone', { ...access, notes: change })).toThrow('CHECK');
-	const key = createKey(db, robin, 'Phone', { ...access, habits: 'change', budgets: 'change' });
-	expect(useKey(db, key, now)?.access).toMatchObject({ habits: 'change', budgets: 'change' });
+test('keys from before moods and notes had every level keep their access', () => {
+	const folder = mkdtempSync(path.join(tmpdir(), 'planner-'));
+	onTestFinished(() => rmSync(folder, { recursive: true }));
+	const file = path.join(folder, 'planner.db');
+	const before = { habits: 'delete', budgets: 'change', mood: 'log', notes: 'read' } as const;
+	let key: string;
+	{
+		using old = openDatabase(file, migrations.slice(0, 9));
+		addUser(old, 'robin', 'x', 'UTC');
+		key = createKey(old, 1, 'Phone', before);
+		expect(() => createKey(old, 1, 'New', { ...before, mood: 'change' })).toThrow('CHECK');
+	}
+	using updated = openDatabase(file);
+	expect(useKey(updated, key, now)?.access).toEqual(before);
+	const every = { habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' } as const;
+	expect(useKey(updated, createKey(updated, 1, 'New', every), now)?.access).toEqual(every);
+	const unknown = { ...every, notes: 'everything' as 'log' };
+	expect(() => createKey(updated, 1, 'Wrong', unknown)).toThrow('CHECK');
 });

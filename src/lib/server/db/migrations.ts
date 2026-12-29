@@ -220,5 +220,23 @@ export const migrations = [
 	DROP TABLE api_key;
 	ALTER TABLE new_api_key RENAME TO api_key;
 	CREATE INDEX api_key_user ON api_key (user_id);
+	`,
+	/* 10: moods and notes can have every level too. Copied as in 8. */ `
+	CREATE TABLE new_api_key (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		key_hash TEXT NOT NULL UNIQUE,
+		habits TEXT NOT NULL DEFAULT 'none' CHECK (habits IN ('none', 'read', 'log', 'change', 'delete')),
+		budgets TEXT NOT NULL DEFAULT 'none' CHECK (budgets IN ('none', 'read', 'log', 'change', 'delete')),
+		mood TEXT NOT NULL DEFAULT 'none' CHECK (mood IN ('none', 'read', 'log', 'change', 'delete')),
+		notes TEXT NOT NULL DEFAULT 'none' CHECK (notes IN ('none', 'read', 'log', 'change', 'delete')),
+		last_used_day TEXT CHECK (last_used_day IS date(last_used_day))
+	) STRICT;
+	INSERT INTO new_api_key (id, user_id, name, key_hash, habits, budgets, mood, notes, last_used_day)
+		SELECT id, user_id, name, key_hash, habits, budgets, mood, notes, last_used_day FROM api_key;
+	DROP TABLE api_key;
+	ALTER TABLE new_api_key RENAME TO api_key;
+	CREATE INDEX api_key_user ON api_key (user_id);
 	`
 ];

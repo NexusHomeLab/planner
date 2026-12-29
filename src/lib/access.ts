@@ -17,9 +17,7 @@ export const levels = {
 } as const;
 export type Level = keyof typeof levels;
 
-/** Moods and notes can be logged, but there's nothing to change or delete about them with a key. */
-export type Access = Record<'habits' | 'budgets', Level> &
-	Record<'mood' | 'notes', Exclude<Level, 'change' | 'delete'>>;
+export type Access = Record<Part, Level>;
 
 const order = Object.keys(levels);
 /** Whether `level` is at least `needed`. */
@@ -32,4 +30,4 @@ export const choices = {
 	budgets: ['none', 'read', 'log', 'change', 'delete'],
 	mood: ['none', 'read', 'log'],
 	notes: ['none', 'read', 'log']
-} as const satisfies { [P in Part]: readonly Access[P][] };
+} as const satisfies Record<Part, readonly Level[]>;

@@ -17,6 +17,7 @@ import {
 } from './api-log.ts';
 import { recorded } from './activity.ts';
 import type { Action } from './db/activity.ts';
+import { canDeleteMood, deleteMood } from './api-mood.ts';
 import type { KeyUse } from './db/api-key.ts';
 
 /*
@@ -242,6 +243,15 @@ const tools: Tool[] = [
 		offered: ({ habits, budgets }) => allows(habits, 'delete') || allows(budgets, 'delete'),
 		changes: true,
 		run: removeTracker
+	},
+	{
+		name: 'delete_mood',
+		description:
+			"Deletes a day's mood with its feelings, tags and note. Only if the person asked for that: to correct a mood, use log_mood.",
+		input: input({ day: { ...day, description: 'YYYY-MM-DD. Needed, also for today.' } }, ['day']),
+		offered: canDeleteMood,
+		changes: true,
+		run: deleteMood
 	}
 ];
 

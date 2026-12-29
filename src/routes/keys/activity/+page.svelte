@@ -15,7 +15,8 @@
 		create_tracker: 'Create tracker',
 		edit_tracker: 'Edit tracker',
 		archive_tracker: 'Archive tracker',
-		delete_tracker: 'Delete tracker'
+		delete_tracker: 'Delete tracker',
+		delete_mood: 'Delete mood'
 	} as const;
 
 	const fields: Record<string, string> = {

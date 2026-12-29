@@ -118,6 +118,7 @@ const actions: Record<string, Attempt[]> = {
 		({ budget }) => ['/api/trackers/archive', { tracker: budget, archived: true }],
 		({ archived }) => ['/api/trackers/archive', { tracker: archived, archived: false }]
 	],
+	'POST /api/mood/delete': [() => ['/api/mood/delete', { day }]],
 	'POST /api/trackers/delete': [
 		({ budget }) => ['/api/trackers/delete', { tracker: budget, name: 'Visible budget' }]
 	],
@@ -137,7 +138,8 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/mcp', use('create_tracker', { kind: 'goal', name: 'Changed', target: 1 })],
 		({ budget }) => ['/mcp', use('edit_tracker', { tracker: budget, name: 'Changed' })],
 		({ budget }) => ['/mcp', use('archive_tracker', { tracker: budget, archived: true })],
-		({ budget }) => ['/mcp', use('delete_tracker', { tracker: budget, name: 'Visible budget' })]
+		({ budget }) => ['/mcp', use('delete_tracker', { tracker: budget, name: 'Visible budget' })],
+		() => ['/mcp', use('delete_mood', { day })]
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
@@ -299,7 +301,7 @@ async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: 
 	const username = addPerson();
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
-	const access = { habits: 'delete', budgets: 'delete', mood: 'log', notes: 'log' } as const;
+	const access = { habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' } as const;
 	const key = createKey(db, id, 'Test', access);
 	// Now, so that using it later in the test doesn't change when it was last used.
 	useKey(db, key, new Date());
