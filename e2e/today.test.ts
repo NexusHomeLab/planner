@@ -62,37 +62,85 @@ test('the habit to start with is the one least on track for its own target', asy
 	await expect(page.getByText('Least on track over the last 4 weeks.')).toBeVisible();
 });
 
-test('one tap logs a habit, and undo restores it exactly', async ({ page }) => {
+test('one tap logs a habit without an amount, and undo restores it exactly', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [
-		{ ...water, amount: 3 },
-		{ ...common, name: 'Move', unit: 'min', rule: 'at_least', period: 'day', amount: 30 },
+		{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
 		{ ...common, name: 'Swim', rule: 'at_least', period: 'week', amount: 3 }
 	]);
 	await logIn(page, username);
 	const status = page.getByRole('status');
-	const undo = page.getByRole('button', { name: 'Undo' });
 
-	await page.getByRole('button', { name: 'Move 30 min' }).click();
-	await expect(page.getByRole('button', { name: 'Move Done', pressed: true })).toBeVisible();
-	await expect(status).toContainText('Move: 30 min');
-	await expect(page.getByText('1 of 3 habits done.')).toBeVisible();
-	await undo.click();
-	await expect(page.getByRole('button', { name: 'Move 30 min', pressed: false })).toBeVisible();
-
-	for (const count of ['1 of 3', '2 of 3']) {
-		await page.getByRole('button', { name: /^Drink water/ }).click();
-		await expect(page.getByRole('button', { name: `Drink water ${count}` })).toBeVisible();
-	}
-	await page.getByRole('button', { name: /^Drink water/ }).click();
-	await page.getByRole('button', { name: 'Drink water Done' }).click();
-	await expect(status).toContainText('Drink water: cleared');
-	await undo.click();
-	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
+	await page.getByRole('button', { name: 'Stretch Not yet' }).click();
+	await expect(page.getByRole('button', { name: 'Stretch Done', pressed: true })).toBeVisible();
+	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
+	await page.getByRole('button', { name: 'Stretch Done' }).click();
+	await expect(status).toContainText('Stretch: cleared');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByRole('button', { name: 'Stretch Done' })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Swim 0 of 3 days' }).click();
 	await expect(status).toContainText('Swim: done');
 	await expect(page.getByRole('button', { name: 'Swim 1 of 3 days', pressed: true })).toBeVisible();
+});
+
+test('a habit with an amount takes any total, also above its target', async ({ page }) => {
+	const username = addPerson();
+	const name = 'A habit with quite a long name';
+	addTrackers(username, [
+		{ ...water, name, amount: 8 },
+		{ ...common, name: 'Walk', unit: 'steps', rule: 'at_least', period: 'day', amount: 10000 }
+	]);
+	await logIn(page, username);
+	const total = page.getByLabel(`Total for ${name}`, { exact: true });
+	const save = page.getByRole('button', { name: `Save total for ${name}` });
+	const undo = page.getByRole('button', { name: 'Undo' });
+
+	// Nothing logged isn't zero.
+	await expect(page.getByText('At least 8 glasses')).toBeVisible();
+	await expect(total).toHaveValue('');
+
+	await total.fill('9.5');
+	await save.click();
+	await expect(page.getByText('9.5 of 8 glasses, done')).toBeVisible();
+	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
+	await expect(total).toHaveValue('9.5');
+
+	// Adding past the target goes on counting instead of clearing it.
+	await page.getByRole('button', { name: `Add 1 to ${name}` }).click();
+	await expect(page.getByText('10.5 of 8 glasses, done')).toBeVisible();
+	await expect(total).toHaveValue('10.5');
+	await undo.click();
+	await expect(total).toHaveValue('9.5');
+
+	await total.fill('0');
+	await total.press('Enter');
+	await expect(page.getByText('0 of 8 glasses')).toBeVisible();
+	await total.fill('');
+	await save.click();
+	await expect(page.getByText('At least 8 glasses')).toBeVisible();
+
+	// A part of a large target can be logged too.
+	await page.getByLabel('Total for Walk', { exact: true }).fill('7400');
+	await page.getByLabel('Total for Walk', { exact: true }).press('Enter');
+	await expect(page.getByText('7,400 of 10,000 steps')).toBeVisible();
+
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBe(0);
+});
+
+test('a number that isn’t saved stays off other days', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [{ ...water, amount: 8 }]);
+	await logIn(page, username);
+	await page.goto(`/?day=${yesterday}`);
+	const total = page.getByLabel('Total for Drink water', { exact: true });
+	await total.fill('5');
+	await page.getByRole('link', { name: 'Today', exact: true }).click();
+	await expect(page.getByRole('link', { name: 'Back to the month' })).toBeHidden();
+	await expect(total).toHaveValue('');
 });
 
 test('bad input and an undo that’s too late change nothing', async ({ page, baseURL }) => {
@@ -111,7 +159,7 @@ test('bad input and an undo that’s too late change nothing', async ({ page, ba
 	const late = await send('undo', { tracker, before: '', after: '1' });
 	expect(await late.text()).toContain('It has changed since');
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Drink water 2 of 3' })).toBeVisible();
+	await expect(page.getByText('2 of 3 glasses')).toBeVisible();
 });
 
 test('logging yesterday doesn’t change today', async ({ page }) => {
@@ -119,22 +167,29 @@ test('logging yesterday doesn’t change today', async ({ page }) => {
 	addTrackers(username, [{ ...water, amount: 1 }]);
 	await logIn(page, username);
 	await page.goto(`/?day=${yesterday}`);
-	await page.getByRole('button', { name: 'Drink water 0 of 1' }).click();
-	await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
+	await page.getByRole('button', { name: 'Add 1 to Drink water' }).click();
+	await expect(page.getByText('1 of 1 glasses, done')).toBeVisible();
 	await page.getByRole('link', { name: 'Today', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Drink water 0 of 1' })).toBeVisible();
+	await expect(page.getByText('At least 1 glasses')).toBeVisible();
 });
 
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 	test('a habit can be logged and undone', async ({ page }) => {
 		const username = addPerson();
-		addTrackers(username, [{ ...water, amount: 1 }]);
+		addTrackers(username, [
+			{ ...common, name: 'Stretch', rule: 'at_least', period: 'day', amount: 1 },
+			{ ...water, amount: 8 }
+		]);
 		await logIn(page, username);
 		await page.getByRole('button', { name: 'Mark done' }).click();
-		await expect(page.getByRole('button', { name: 'Drink water Done' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Stretch Done' })).toBeVisible();
 		await page.getByRole('button', { name: 'Undo' }).click();
-		await expect(page.getByRole('button', { name: 'Drink water 0 of 1' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Stretch Not yet' })).toBeVisible();
+
+		await page.getByLabel('Total for Drink water', { exact: true }).fill('9');
+		await page.getByRole('button', { name: 'Save total for Drink water' }).click();
+		await expect(page.getByText('9 of 8 glasses, done')).toBeVisible();
 	});
 });
 
@@ -196,8 +251,8 @@ test('a total from yesterday can be corrected or removed', async ({ page }) => {
 	await correct.click();
 	await page.getByLabel('Total for the day').fill('6');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Drink water 6 of 8' })).toBeVisible();
+	await expect(page.getByText('6 of 8 glasses')).toBeVisible();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Drink water 0 of 8' })).toBeVisible();
+	await expect(page.getByText('At least 8 glasses')).toBeVisible();
 	await expect(page.getByLabel('Tracker', { exact: true })).toContainText('nothing logged');
 });
