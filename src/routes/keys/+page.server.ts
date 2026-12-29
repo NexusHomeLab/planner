@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { choices, type Access, type Part } from '#lib/access.ts';
+import { isLevel, type Access, type Part } from '#lib/access.ts';
 import { createKey, listKeys, revokeKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
@@ -18,9 +18,11 @@ export const actions: Actions = {
 		if (!name) return fail(400, { message: 'Enter a name.' });
 		if (name.length > 30) return fail(400, { message: 'A name can have up to 30 characters.' });
 
-		/** Anything that isn't a choice for that part gives no access. */
-		const level = (part: Part) =>
-			choices[part].find((level) => level === text(form, part)) ?? 'none';
+		/** Anything that isn't a level gives no access. */
+		const level = (part: Part) => {
+			const value = text(form, part);
+			return isLevel(value) ? value : 'none';
+		};
 		const access: Access = {
 			habits: level('habits'),
 			budgets: level('budgets'),
