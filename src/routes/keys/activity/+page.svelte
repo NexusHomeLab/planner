@@ -17,7 +17,8 @@
 		archive_tracker: 'Archive tracker',
 		delete_tracker: 'Delete tracker',
 		delete_mood: 'Delete mood',
-		edit_labels: 'Edit feelings or tags'
+		edit_labels: 'Edit feelings or tags',
+		set_weekly_change: 'Set the change for the week'
 	} as const;
 
 	const fields: Record<string, string> = {

@@ -1,10 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { error } from '@sveltejs/kit';
 import { allows, type Access } from '#lib/access.ts';
+import { periodAround } from '#lib/day.ts';
 import { asText, dayOf, explained, onlyFields, type Sent } from './api-log.ts';
 import type { KeyUse } from './db/api-key.ts';
 import { listLabels, listMoods, removeMood } from './db/mood.ts';
-import { oneLine, saveLabels } from './mood-form.ts';
+import { getWeeklyChange, setWeeklyChange } from './db/weekly-change.ts';
+import { oneLine, parseWeeklyChange, saveLabels } from './mood-form.ts';
 
 /*
  * What other apps and assistants can change about moods, feelings, tags and notes, apart from logging them. The limits
@@ -56,6 +58,25 @@ export function editLabels(db: DatabaseSync, { user, access }: KeyUse, _: string
 	const field = kind === 'feeling' ? 'feelings' : 'tags';
 	const names = (labels: { name: string }[]) => ({ [field]: labels.map(({ name }) => name) });
 	return { kind, before: names(labels), after: names(listLabels(db, user.id, kind)) };
+}
+
+/**
+ * Sets what the person wants to do differently, from this week on, or clears it. It's called `note` so that its text
+ * stays out of the record, like a mood's.
+ */
+export function changeWeek(db: DatabaseSync, { user, access }: KeyUse, today: string, sent: Sent) {
+	onlyFields(sent, ['note']);
+	if (!allows(access.notes, 'change')) error(403, 'This key can’t set the change for the week.');
+	if (typeof sent.note !== 'string') error(400, '“note” is a text, or "" to clear it.');
+	const text = sent.note;
+	const note = explained(() => parseWeeklyChange(text));
+	if (!note && !allows(access.notes, 'delete')) {
+		error(403, 'This key can set the change for the week, but not clear it.');
+	}
+	const [week] = periodAround(today, 'week');
+	const before = { note: getWeeklyChange(db, user.id, week) };
+	setWeeklyChange(db, user.id, week, note);
+	return { week, before, after: { note } };
 }
 
 function listOf(sent: Sent, field: string): unknown[] {

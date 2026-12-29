@@ -62,4 +62,11 @@ export function saveLabels(
 	}
 }
 
+/** What the person wants to do differently this week, or '' for nothing. */
+export function parseWeeklyChange(value: string): string {
+	const change = oneLine(value);
+	if (change.length > 90) throw new FormError('Use at most 90 characters.');
+	return change;
+}
+
 export const oneLine = (value: string) => value.trim().replace(/\s+/g, ' ');

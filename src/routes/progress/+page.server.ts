@@ -7,7 +7,8 @@ import { listMoods } from '#lib/server/db/mood.ts';
 import { getWeeklyChange, setWeeklyChange } from '#lib/server/db/weekly-change.ts';
 import { listTracked, reviewPeriod } from '#lib/server/review-period.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import { text } from '#lib/server/tracker-form.ts';
+import { parseWeeklyChange } from '#lib/server/mood-form.ts';
+import { FormError, text } from '#lib/server/tracker-form.ts';
 import { isActive, isDone } from '#lib/progress.ts';
 import { partOf, spanAround, type View } from '#lib/review.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -77,9 +78,14 @@ export const load: PageServerLoad = ({ locals, url }) => {
 export const actions: Actions = {
 	default: async ({ locals, request }) => {
 		const { id: userId, today } = signedIn(locals);
-		const change = text(await request.formData(), 'change').replace(/\s+/g, ' ');
-		if (change.length > 90) return fail(400, { message: 'Use at most 90 characters.' });
-		setWeeklyChange(db(), userId, periodAround(today, 'week')[0], change);
-		return { message: change ? 'Saved.' : 'Removed.' };
+		const form = await request.formData();
+		try {
+			const change = parseWeeklyChange(text(form, 'change'));
+			setWeeklyChange(db(), userId, periodAround(today, 'week')[0], change);
+			return { message: change ? 'Saved.' : 'Removed.' };
+		} catch (problem) {
+			if (problem instanceof FormError) return fail(400, { message: problem.message });
+			throw problem;
+		}
 	}
 };
