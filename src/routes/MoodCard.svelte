@@ -143,7 +143,8 @@
 			for (const [name, value] of Object.entries(sending.fields)) formData.set(name, value);
 			const { done } = sending;
 			return async ({ result, update }) => {
-				await update({ reset: false });
+				// The page would go back to its top if its address changed.
+				await update({ reset: false, navigate: false });
 				done(result.type === 'success');
 			};
 		})}

@@ -125,5 +125,10 @@
 		:global(.page) {
 			padding-bottom: 100px;
 		}
+
+		/* What gets the focus isn't left behind the menu. */
+		:global(html) {
+			scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+		}
 	}
 </style>

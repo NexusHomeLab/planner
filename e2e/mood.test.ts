@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addDays } from '#lib/day.ts';
+import { formatWeekday } from '#lib/format.ts';
 import { addPerson, logIn } from './person.ts';
 
 /** The closed field, which says what's chosen. */
@@ -57,13 +58,14 @@ test('yesterday has its own mood', async ({ page }) => {
 	await logIn(page, addPerson());
 	await page.locator('.moods').getByText('10', { exact: true }).click();
 	await page.goto(`/?day=${yesterday}`);
-	await expect(page.getByRole('heading', { name: 'How was this day?' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(formatWeekday(yesterday));
+	await expect(page.getByText('0 of')).toContainText('month have a mood');
 	await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
 	await page.locator('.moods').getByText('1', { exact: true }).click();
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByRole('status')).toContainText('Mood saved.');
 	await page.getByRole('link', { name: 'Today', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
+	await expect(page).toHaveURL('/');
 	await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
 });
 
@@ -134,15 +136,18 @@ test('feelings are chosen, removed, searched and added with the keyboard', async
 	await logIn(page, addPerson());
 	const closed = field(page, 'Feelings');
 	const status = panel(page, 'Feelings').getByRole('status');
-	const below = page.getByLabel('One line about today');
-	const before = await below.boundingBox();
+	const below = page.getByRole('button', { name: 'Save mood' });
 	await expect(page.getByRole('checkbox')).toHaveCount(0);
 	expect((await closed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
+	const lineAt = () => below.evaluate((line) => line.getBoundingClientRect().top + scrollY);
+	const line = await lineAt();
 	await closed.press('Enter');
 	await expect(page.getByRole('checkbox')).toHaveCount(12);
-	expect(await below.boundingBox()).toEqual(before);
-	await search(page, 'Feelings').focus();
+	expect(await lineAt()).toBe(line);
+	// With a touch screen the list comes first, and the arrow leads to the text field.
+	if (page.viewportSize()!.width === 375) await page.keyboard.press('ArrowDown');
+	await expect(search(page, 'Feelings')).toBeFocused();
 	await page.keyboard.type('an');
 	await expect(page.getByRole('checkbox')).toHaveCount(1);
 	await expect(status).toHaveText('1 match. Enter chooses Anxious.');
@@ -187,6 +192,13 @@ test('a list can’t get too long names or too many', async ({ page }) => {
 	});
 	await page.reload();
 	await field(page, 'What shaped the day').click();
+	// The whole panel can be seen, also above the menu of a phone.
+	const inView = async () => {
+		const box = (await panel(page, 'What shaped the day').boundingBox())!;
+		const { height, width } = page.viewportSize()!;
+		return box.y >= 0 && box.y + box.height <= height - (width === 375 ? 60 : 0);
+	};
+	await expect.poll(inView).toBe(true);
 	const input = search(page, 'What shaped the day');
 	await expect(input).toHaveAttribute('maxlength', '30');
 	await input.fill('One more');
@@ -250,6 +262,6 @@ test.describe('without JavaScript', () => {
 		await page.getByText('Edit tags').click();
 		await page.locator('details[open]').getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('status')).toContainText('Tags saved.');
-		await expect(page.getByRole('heading', { name: 'How was this day?' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(formatWeekday(yesterday));
 	});
 });

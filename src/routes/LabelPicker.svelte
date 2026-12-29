@@ -62,7 +62,8 @@
 	}
 
 	async function opened() {
-		if (!ready || !open) return;
+		// `open` may not have changed yet.
+		if (!ready || !details.open) return;
 		await tick();
 		// On a phone, the keyboard would cover the list before anyone has seen it.
 		const target = matchMedia('(pointer: coarse)').matches ? panel : search;
@@ -323,13 +324,25 @@
 		position: absolute;
 		inset: calc(100% + 4px) 0 auto;
 		z-index: 1;
-		scroll-margin-bottom: 100px;
+		scroll-margin-bottom: 12px;
 		box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
 	}
 
 	/* Over the field itself, so it looks as if the field grows. */
 	.ready .panel {
 		top: 0;
+	}
+
+	/* At the end of the page, room to scroll the panel above a message and the menu of a phone. */
+	@media (max-width: 820px) {
+		.panel::after {
+			position: absolute;
+			top: 100%;
+			width: 1px;
+			height: 160px;
+			content: '';
+			pointer-events: none;
+		}
 	}
 
 	@media (scripting: none) {
