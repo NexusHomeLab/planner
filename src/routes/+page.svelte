@@ -73,10 +73,6 @@
 </div>
 
 <main class="page">
-	{#if data.weeklyChange}
-		<p class="notice"><b>{isToday ? 'This week' : 'That week'}:</b> {data.weeklyChange}</p>
-	{/if}
-
 	<!-- Each column fills up by itself. On a phone they're one, in this order. -->
 	<div class={['columns', { both: data.habits.length || data.budgets.length }]}>
 		{#if data.habits.length || data.budgets.length}

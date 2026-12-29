@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { partOf } from '#lib/review.ts';
 	import ProgressBar from '#lib/ProgressBar.svelte';
-	import Toast from '#lib/Toast.svelte';
 	import { addDays } from '#lib/day.ts';
 	import { formatPeriod, goalStatus } from '#lib/format.ts';
 	import BudgetAverages from './BudgetAverages.svelte';
@@ -14,7 +12,7 @@
 	import TotalRow from '../TotalRow.svelte';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	const link = (day: string) => resolve(`/progress?by=${data.view}&day=${day}`);
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -147,23 +145,7 @@
 			{/each}
 		</section>
 	{/if}
-
-	<form
-		method="POST"
-		class="card change"
-		{@attach enhance(
-			() =>
-				({ update }) =>
-					update({ reset: false })
-		)}
-	>
-		<label for="change">One change this week</label>
-		<input id="change" name="change" maxlength="90" value={data.weeklyChange} />
-		<button class="button">Save</button>
-	</form>
 </main>
-
-<Toast message={form?.message} />
 
 <style>
 	.range {
@@ -248,23 +230,7 @@
 		background: color-mix(in srgb, var(--line) 45%, transparent);
 	}
 
-	.change {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		gap: 12px 16px;
-		align-items: center;
-	}
-
-	.change label {
-		margin: 0;
-		font: 400 20px var(--head);
-	}
-
 	@media (max-width: 820px) {
-		.change {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
 		.summary {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 12px;
