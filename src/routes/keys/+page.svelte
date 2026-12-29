@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { choices, levels, parts, type Access, type Part } from '#lib/access.ts';
+	import { levels, parts, type Access, type Part } from '#lib/access.ts';
 	import { formatDay } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const hints: Partial<Record<Part, string>> = {
-		habits: 'change-hint',
-		budgets: 'change-hint',
-		notes: 'notes-hint'
+	const hints: Record<Part, string> = {
+		habits: 'level-hint tracker-hint',
+		budgets: 'level-hint tracker-hint',
+		mood: 'level-hint mood-hint',
+		notes: 'level-hint notes-hint'
 	};
 
 	/** Only what the key can use. */
@@ -49,20 +50,27 @@
 				<div>
 					<label for={part}>{parts[part]}</label>
 					<select id={part} name={part} aria-describedby={hints[part]}>
-						{#each choices[part] as level (level)}
-							<option value={level}>{levels[level]}</option>
+						{#each Object.entries(levels) as [level, name] (level)}
+							<option value={level}>{name}</option>
 						{/each}
 					</select>
 				</div>
 			{/each}
-			<small id="change-hint" class="wide">
-				With “{levels.change}”, an app or assistant can also start, edit and archive trackers, and
-				you aren’t asked first. With “{levels.delete}”, it can also delete them with everything you
-				logged. That can’t be undone, so make a backup first. Every change is listed under “What
-				your keys did”.
+			<small id="level-hint" class="wide">
+				You aren’t asked before something is changed or deleted. It’s listed under “What your keys
+				did”.
+			</small>
+			<small id="tracker-hint" class="wide">
+				<b>Habits, goals and budgets.</b> Change: start, edit and archive them. Delete: remove them with
+				everything you logged. That can’t be undone, so make a backup first.
+			</small>
+			<small id="mood-hint" class="wide">
+				<b>Mood, feelings and tags.</b> Change: edit your lists of feelings and tags. Delete: remove
+				a day’s mood. Its note goes too, so that also needs “{levels.log}” for written notes.
 			</small>
 			<small id="notes-hint" class="wide">
-				Written notes are the line you add to a mood and your change for the week.
+				<b>Written notes.</b> Log: write or empty the line you add to a mood. Change: set your change
+				for the week. Delete: clear it.
 			</small>
 			<button class="button">Create key</button>
 		</form>

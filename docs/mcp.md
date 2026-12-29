@@ -50,23 +50,27 @@ private network.
 
 An assistant only sees the ones its key can use.
 
-| Tool              | Does                                                                      |
-| ----------------- | ------------------------------------------------------------------------- |
-| `list_trackers`   | Habits, budgets and goals, and the feelings and tags to choose from       |
-| `read_day`        | What was logged on a day                                                  |
-| `read_progress`   | The numbers for a week, month or year                                     |
-| `log_amount`      | Adds to a day's total or replaces it. It can also clear it, to undo a log |
-| `log_step`        | Marks a goal's step as finished, or takes that back                       |
-| `log_mood`        | Saves a day's mood                                                        |
-| `create_tracker`  | Starts a habit, budget or goal                                            |
-| `edit_tracker`    | Changes a tracker. A new target applies from today                        |
-| `archive_tracker` | Archives a tracker, or brings it back                                     |
-| `delete_tracker`  | Deletes a tracker for good, with everything logged for it                 |
+| Tool                | Does                                                                      |
+| ------------------- | ------------------------------------------------------------------------- |
+| `list_trackers`     | Habits, budgets and goals, and the feelings and tags to choose from       |
+| `read_day`          | What was logged on a day                                                  |
+| `read_progress`     | The numbers for a week, month or year                                     |
+| `log_amount`        | Adds to a day's total or replaces it. It can also clear it, to undo a log |
+| `log_step`          | Marks a goal's step as finished, or takes that back                       |
+| `log_mood`          | Saves a day's mood                                                        |
+| `create_tracker`    | Starts a habit, budget or goal                                            |
+| `edit_tracker`      | Changes a tracker. A new target applies from today                        |
+| `archive_tracker`   | Archives a tracker, or brings it back                                     |
+| `delete_tracker`    | Deletes a tracker for good, with everything logged for it                 |
+| `delete_mood`       | Deletes a day's mood, with its note                                       |
+| `edit_labels`       | Adds, renames or removes feelings and tags to choose from                 |
+| `set_weekly_change` | Sets or clears the change for the week                                    |
 
-Creating, editing and archiving need a key with "Read, log and change". After each change the assistant has the values from
-before, so you can say "undo that".
+Creating, editing and archiving trackers, editing feelings and tags, and setting the change for the week need a key with
+"Read, log and change". After each change the assistant has the values from before, so you can say "undo that".
+`delete_mood` and clearing the change for the week need [the highest level](api.md#changing-moods-and-notes).
 
-**Deleting can't be undone.** It needs a key with "Read, log, change and delete". Make a [backup](../README.md#backups)
+**Deleting a tracker can't be undone.** It needs a key with "Read, log, change and delete". Make a [backup](../README.md#backups)
 first, and let your assistant ask before it uses `delete_tracker`. An assistant can misunderstand you, or follow
 instructions in something it reads.
 

@@ -24,10 +24,4 @@ const order = Object.keys(levels);
 export const allows = (level: Level, needed: Level) =>
 	order.indexOf(level) >= order.indexOf(needed);
 
-/** What a key can be given for each part. */
-export const choices = {
-	habits: ['none', 'read', 'log', 'change', 'delete'],
-	budgets: ['none', 'read', 'log', 'change', 'delete'],
-	mood: ['none', 'read', 'log'],
-	notes: ['none', 'read', 'log']
-} as const satisfies Record<Part, readonly Level[]>;
+export const isLevel = (value: string): value is Level => Object.hasOwn(levels, value);

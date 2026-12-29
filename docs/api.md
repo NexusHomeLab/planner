@@ -1,7 +1,7 @@
 # API
 
-Lets another app or an assistant read one person's data from Pillar, log amounts, goal steps and moods, and create, edit
-archive and delete trackers.
+Lets another app or an assistant read one person's data from Pillar, log amounts, goal steps and moods, and change or
+delete trackers, moods, feelings, tags and notes.
 
 ## Connect
 
@@ -176,7 +176,7 @@ are the day it was finished, or `null`. A step that's already finished keeps its
 - Leave out what shouldn't change. Only a day without a mood needs a `value`.
 - `feelings` and `tags` replace the day's whole list. Use names from `/api/trackers`.
 - `note` is one line of up to 140 characters, and needs a key that can log written notes.
-- A mood can be changed but not removed. The person can do that in Pillar.
+- To remove a mood, use [`/api/mood/delete`](#post-apimooddelete).
 
 ## Changing trackers
 
@@ -233,6 +233,44 @@ it instead unless the person asked for this. It needs "Read, log, change and del
   the answer or in the record.
 - Make a [backup](../README.md#backups) before a big clean-up.
 
+## Changing moods and notes
+
+As for trackers, send JSON with `POST`, and the person isn't asked first. Every answer has what was there `before` and
+`after`. Each level includes the ones above it:
+
+| Level                        | Mood, feelings and tags               | Written notes                       |
+| ---------------------------- | ------------------------------------- | ----------------------------------- |
+| Read and log                 | Save a day's mood                     | Write or empty the line with a mood |
+| Read, log and change         | Change the lists of feelings and tags | Set the change for the week         |
+| Read, log, change and delete | Remove a day's mood                   | Clear the change for the week       |
+
+### `POST /api/mood/delete`
+
+`{ "day": "2026-07-08" }` removes a day's mood with its feelings, tags and note. The `day` is needed, also for today.
+Because the note goes too, the key also needs at least "Read and log" for written notes. To put the mood back, send what's
+in `before`, with the `day`, to `/api/log/mood`.
+
+### `POST /api/labels`
+
+```json
+{
+	"kind": "tag",
+	"add": ["Garden"],
+	"rename": [{ "from": "Outside", "to": "Outdoors" }],
+	"remove": ["Work"]
+}
+```
+
+- `kind` is `feeling` or `tag`. Leave out what you don't need.
+- A name that's removed can't be chosen any more, but past days keep it. Adding it again brings it back.
+- A new name also shows on past days.
+- A list can have up to 30 names, each with up to 30 characters.
+
+### `POST /api/weekly-change`
+
+`{ "note": "Phone away at dinner" }` sets the one thing the person wants to do differently, from this week on. It's one
+line of up to 90 characters. `"note": ""` clears it.
+
 ## What Pillar records
 
 Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
@@ -241,8 +279,8 @@ time, the key's name, what was done and with which tracker, step or day. They ca
 
 - A change also has the values before and after.
 - A refused request has the reason and what was sent. Fields that Pillar doesn't know are named without their value.
-- The text of a note is never recorded, only that one was sent. Access keys aren't either.
-- Feelings and tags are recorded as they were sent, so don't put a note there.
+- The text of a note, or of the change for the week, is never recorded, only that one was sent. Access keys aren't either.
+- Feelings and tags are recorded with their names, so don't put a note there.
 - Long texts are cut off.
 
 It stays when the key is revoked, and goes when the person's account does.

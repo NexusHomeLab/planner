@@ -115,31 +115,26 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	]) {
 		expect(await create({ name, habits })).toMatchObject({ type: 'failure', status: 400 });
 	}
-	const mixed = { name: 'x'.repeat(30), habits: 'read', mood: 'change', notes: 'delete' };
+	const mixed = { name: 'x'.repeat(30), habits: 'read', mood: 'everything' };
 	expect(await create(mixed)).toMatchObject({ type: 'success' });
 	await page.goto('/keys');
 	await expect(page.getByRole('listitem')).toHaveCount(1);
 	await expect(page.getByRole('definition')).toHaveText(['Read']);
 });
 
-test('only habits and goals, and budgets, can be given the levels for changing and deleting', async ({
+test('every part has every level, and a key can only do what it was given', async ({
 	page,
 	request
 }) => {
 	await logIn(page, addPerson());
 	await page.goto('/keys');
-	const more = ['Read, log and change', 'Read, log, change and delete'];
 	const levels = ['No access', 'Read', 'Read and log'];
-	for (const [part, offered] of [
-		['Habits and goals', [...levels, ...more]],
-		['Budgets', [...levels, ...more]],
-		['Mood', levels],
-		['Written notes', levels]
-	] as const) {
+	levels.push('Read, log and change', 'Read, log, change and delete');
+	for (const part of ['Habits and goals', 'Budgets', 'Mood', 'Written notes']) {
 		await expect(page.getByLabel(part)).toHaveValue('none');
-		await expect(page.getByLabel(part).getByRole('option')).toHaveText(offered);
+		await expect(page.getByLabel(part).getByRole('option')).toHaveText(levels);
+		await expect(page.getByLabel(part)).toHaveAccessibleDescription(/aren’t asked/);
 	}
-	await expect(page.getByLabel('Budgets')).toHaveAccessibleDescription(/aren’t asked first/);
 	await page.getByLabel('Name').fill('Assistant');
 	await page.getByLabel('Budgets').selectOption('Read, log and change');
 	await page.getByRole('button', { name: 'Create key' }).click();
