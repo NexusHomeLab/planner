@@ -3,9 +3,9 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { recorded } from './activity.ts';
 import { logMood, type Sent } from './api-log.ts';
-import { deleteMood } from './api-mood.ts';
+import { deleteMood, editLabels } from './api-mood.ts';
 import { listActivity } from './db/activity.ts';
-import { listMoods, setMood } from './db/mood.ts';
+import { listLabels, listMoods, setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
 import { addUser, findLogin } from './db/user.ts';
 
@@ -78,4 +78,58 @@ test('it needs the right to delete moods and to log notes, whether or not there 
 	expect(days()).toEqual([yesterday, today]);
 	remove({ day: today }, { ...all, notes: 'log' });
 	expect(days()).toEqual([yesterday]);
+});
+
+const edit = (sent: Sent, access = all) =>
+	recorded(db, key(access), 'edit_labels', sent, editLabels);
+const tags = () => listLabels(db, userId, 'tag').map(({ name }) => name);
+
+test('tags are added, renamed and taken off the list, and past days keep them', () => {
+	const old = tags();
+	const others = old.filter((name) => name !== 'Work' && name !== old[0]);
+	const sent = { add: ['Two  words'], rename: [{ from: old[0].toUpperCase(), to: 'New' }] };
+	const answer = edit({ kind: 'tag', ...sent, remove: ['work'] });
+	const now = tags();
+	expect(answer).toEqual({ kind: 'tag', before: { tags: old }, after: { tags: now } });
+	expect([...now].sort()).toEqual([...others, 'New', 'Two words'].sort());
+	expect(listMoods(db, userId, today, today).get(today)?.tags).toEqual(['Work']);
+	expect(listActivity(db, userId)[0]).toMatchObject({
+		...{ action: 'edit_labels', outcome: 'change' },
+		changes: [{ field: 'tags', before: old.join(', '), after: now.join(', ') }]
+	});
+
+	edit({ kind: 'tag', add: ['Work'] });
+	expect(tags()).toEqual([...now, 'Work']);
+});
+
+test('feelings have their own list', () => {
+	const old = tags();
+	expect(edit({ kind: 'feeling', remove: ['Calm'] }).after.feelings).not.toContain('Calm');
+	expect(tags()).toEqual(old);
+	// Its old name can't be taken by another one, as on the page.
+	const rename = [{ from: 'Sad', to: 'Calm' }];
+	expect(() => edit({ kind: 'feeling', rename })).toThrow(refused(400, 'Past days already use'));
+});
+
+test('what’s wrong with a list is explained, and nothing is saved', () => {
+	const old = tags();
+	for (const [sent, message] of [
+		[{ kind: 'mood' }, 'feeling or tag'],
+		[{ kind: 'tag', add: 'Work' }, '“add” is a list'],
+		[{ kind: 'tag', add: ['New', ' '] }, 'can’t be empty'],
+		[{ kind: 'tag', add: ['x'.repeat(31)] }, 'at most 30 characters'],
+		[{ kind: 'tag', add: Array.from({ length: 30 }, (_, i) => `New ${i}`) }, 'at most 30 names'],
+		[{ kind: 'tag', remove: ['Nothing'] }, 'no tag “Nothing”'],
+		[{ kind: 'tag', rename: [{ from: 'Work', to: '' }] }, 'can’t be empty'],
+		[{ kind: 'tag', rename: ['Work'] }, '“rename” is a list'],
+		[{ kind: 'tag', rename: [null] }, 'can’t be empty'],
+		[{ kind: 'tag', rename: [{ from: 'Work', to: 'A' }], remove: ['Work'] }, 'only once'],
+		[{ kind: 'tag', note: 'Private' }, 'no field “note”']
+	] as [Sent, string][]) {
+		expect(() => edit(sent), message).toThrow(refused(400, message));
+	}
+	const log = { ...all, mood: 'log' } as const;
+	expect(() => edit({ kind: 'tag', remove: ['Work'] }, log)).toThrow(refused(403, 'can’t change'));
+	expect(tags()).toEqual(old);
+	expect(record()).not.toContain('Private');
 });

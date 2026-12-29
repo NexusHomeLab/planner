@@ -1,5 +1,6 @@
-import { moods, type Label, type Mood } from '#lib/mood.ts';
-import type { LabelChanges } from './db/mood.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { moods, type Label, type LabelKind, type Mood } from '#lib/mood.ts';
+import { changeLabels, listLabels, type LabelChanges } from './db/mood.ts';
 import { FormError, text } from './tracker-form.ts';
 
 /** `allowed` holds what there is to choose from. Anything else is left out. */
@@ -46,6 +47,19 @@ export function parseLabels(form: FormData, labels: Label[]): LabelChanges {
 	}
 	if (taken.size > 30) throw new FormError('A list can have at most 30 names.');
 	return { names, added };
+}
+
+/** Changes the person's list as the form says. */
+export function saveLabels(
+	db: DatabaseSync,
+	userId: number,
+	kind: LabelKind,
+	form: FormData
+): void {
+	const taken = changeLabels(db, userId, kind, parseLabels(form, listLabels(db, userId, kind)));
+	if (taken) {
+		throw new FormError(`Past days already use “${taken}”. Add it as a new name to bring it back.`);
+	}
 }
 
 export const oneLine = (value: string) => value.trim().replace(/\s+/g, ' ');

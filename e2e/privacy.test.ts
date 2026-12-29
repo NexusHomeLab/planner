@@ -118,6 +118,7 @@ const actions: Record<string, Attempt[]> = {
 		({ budget }) => ['/api/trackers/archive', { tracker: budget, archived: true }],
 		({ archived }) => ['/api/trackers/archive', { tracker: archived, archived: false }]
 	],
+	'POST /api/labels': [() => ['/api/labels', { kind: 'tag', remove: ['Visible label'] }]],
 	'POST /api/mood/delete': [() => ['/api/mood/delete', { day }]],
 	'POST /api/trackers/delete': [
 		({ budget }) => ['/api/trackers/delete', { tracker: budget, name: 'Visible budget' }]
@@ -139,7 +140,8 @@ const actions: Record<string, Attempt[]> = {
 		({ budget }) => ['/mcp', use('edit_tracker', { tracker: budget, name: 'Changed' })],
 		({ budget }) => ['/mcp', use('archive_tracker', { tracker: budget, archived: true })],
 		({ budget }) => ['/mcp', use('delete_tracker', { tracker: budget, name: 'Visible budget' })],
-		() => ['/mcp', use('delete_mood', { day })]
+		() => ['/mcp', use('delete_mood', { day })],
+		() => ['/mcp', use('edit_labels', { kind: 'tag', remove: ['Visible label'] })]
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],

@@ -17,7 +17,7 @@ import {
 } from './api-log.ts';
 import { recorded } from './activity.ts';
 import type { Action } from './db/activity.ts';
-import { canDeleteMood, deleteMood } from './api-mood.ts';
+import { canDeleteMood, deleteMood, editLabels } from './api-mood.ts';
 import type { KeyUse } from './db/api-key.ts';
 
 /*
@@ -252,6 +252,29 @@ const tools: Tool[] = [
 		offered: canDeleteMood,
 		changes: true,
 		run: deleteMood
+	},
+	{
+		name: 'edit_labels',
+		description:
+			"Changes the list of feelings or of tags to choose from. A name that's removed stays on past days, and adding it again brings it back. A new name also shows on past days.",
+		input: input(
+			{
+				kind: { type: 'string', enum: ['feeling', 'tag'] },
+				add: names,
+				rename: {
+					type: 'array',
+					items: {
+						...{ type: 'object', required: ['from', 'to'], additionalProperties: false },
+						properties: { from: { type: 'string' }, to: { type: 'string', maxLength: 30 } }
+					}
+				},
+				remove: names
+			},
+			['kind']
+		),
+		offered: ({ mood }) => allows(mood, 'change'),
+		changes: true,
+		run: editLabels
 	}
 ];
 
