@@ -13,7 +13,8 @@ export type Action =
 	| 'archive_tracker'
 	| 'delete_tracker'
 	| 'delete_mood'
-	| 'edit_labels';
+	| 'edit_labels'
+	| 'set_weekly_change';
 
 /** One value that was there before and after, as text. Null means there was none. */
 export interface Change {

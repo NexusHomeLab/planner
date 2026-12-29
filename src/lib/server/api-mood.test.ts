@@ -3,11 +3,12 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { recorded } from './activity.ts';
 import { logMood, type Sent } from './api-log.ts';
-import { deleteMood, editLabels } from './api-mood.ts';
+import { changeWeek, deleteMood, editLabels } from './api-mood.ts';
 import { listActivity } from './db/activity.ts';
 import { listLabels, listMoods, setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
 import { addUser, findLogin } from './db/user.ts';
+import { getWeeklyChange, setWeeklyChange } from './db/weekly-change.ts';
 
 let db: DatabaseSync;
 let userId: number;
@@ -131,5 +132,38 @@ test('what’s wrong with a list is explained, and nothing is saved', () => {
 	const log = { ...all, mood: 'log' } as const;
 	expect(() => edit({ kind: 'tag', remove: ['Work'] }, log)).toThrow(refused(403, 'can’t change'));
 	expect(tags()).toEqual(old);
+	expect(record()).not.toContain('Private');
+});
+
+const week = (sent: Sent, access = all) =>
+	recorded(db, key(access), 'set_weekly_change', sent, changeWeek);
+const inWeek = (monday: string) => getWeeklyChange(db, userId, monday);
+
+test('the change for the week is set and cleared from this week on, and its text isn’t recorded', () => {
+	setWeeklyChange(db, userId, '2026-06-29', 'Private old');
+	expect(week({ note: ' Private  new ' }, { ...all, notes: 'change' })).toEqual({
+		week: '2026-07-06',
+		before: { note: 'Private old' },
+		after: { note: 'Private new' }
+	});
+	expect(listActivity(db, userId)[0]).toMatchObject({ outcome: 'change', note: true, changes: [] });
+	expect(week({ note: '' }).after).toEqual({ note: '' });
+	expect([inWeek('2026-06-29'), inWeek('2026-07-06')]).toEqual(['Private old', '']);
+	expect(record()).not.toContain('Private');
+});
+
+test('the change for the week needs the right level and a short text', () => {
+	setWeeklyChange(db, userId, '2026-07-06', 'Earlier nights');
+	for (const [sent, notes, status, message] of [
+		[{ note: 'Private' }, 'log', 403, 'can’t set'],
+		[{ note: ' ' }, 'change', 403, 'not clear it'],
+		[{}, 'delete', 400, '“note” is a text'],
+		[{ note: null }, 'delete', 400, '“note” is a text'],
+		[{ note: `Private${'x'.repeat(90)}` }, 'delete', 400, 'at most 90'],
+		[{ text: 'Private' }, 'delete', 400, 'no field “text”']
+	] as [Sent, Access['notes'], number, string][]) {
+		expect(() => week(sent, { ...all, notes }), message).toThrow(refused(status, message));
+	}
+	expect(inWeek('2026-07-06')).toBe('Earlier nights');
 	expect(record()).not.toContain('Private');
 });

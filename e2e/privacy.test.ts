@@ -119,6 +119,10 @@ const actions: Record<string, Attempt[]> = {
 		({ archived }) => ['/api/trackers/archive', { tracker: archived, archived: false }]
 	],
 	'POST /api/labels': [() => ['/api/labels', { kind: 'tag', remove: ['Visible label'] }]],
+	'POST /api/weekly-change': [
+		() => ['/api/weekly-change', { note: 'Changed' }],
+		() => ['/api/weekly-change', { note: '' }]
+	],
 	'POST /api/mood/delete': [() => ['/api/mood/delete', { day }]],
 	'POST /api/trackers/delete': [
 		({ budget }) => ['/api/trackers/delete', { tracker: budget, name: 'Visible budget' }]
@@ -141,7 +145,8 @@ const actions: Record<string, Attempt[]> = {
 		({ budget }) => ['/mcp', use('archive_tracker', { tracker: budget, archived: true })],
 		({ budget }) => ['/mcp', use('delete_tracker', { tracker: budget, name: 'Visible budget' })],
 		() => ['/mcp', use('delete_mood', { day })],
-		() => ['/mcp', use('edit_labels', { kind: 'tag', remove: ['Visible label'] })]
+		() => ['/mcp', use('edit_labels', { kind: 'tag', remove: ['Visible label'] })],
+		() => ['/mcp', use('set_weekly_change', { note: 'Changed' })]
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
