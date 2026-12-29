@@ -178,6 +178,7 @@ test('feelings are chosen, removed, searched and added with the keyboard', async
 	await expect(closed).toBeFocused();
 	await expect(closed).toHaveAccessibleName(says('Feelings', 'Anxious', 'Quite proud'));
 	await closed.press('Enter');
+	await expect(page.locator('.panel:focus, .search:focus')).toHaveCount(1);
 	await search(page, 'Feelings').press('Shift+Tab');
 	await page.getByRole('button', { name: 'Remove Anxious' }).press('Shift+Tab');
 	await expect(page.getByRole('checkbox')).toHaveCount(0);
