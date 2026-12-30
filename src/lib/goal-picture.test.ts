@@ -19,8 +19,9 @@ test('an arch has a stone for each step up to 12, and the keystone comes last', 
 			expect(stones).toHaveLength(Math.min(steps, 12));
 			expect(stones.map(({ isKeystone }) => isKeystone).indexOf(true)).toBe(stones.length - 1);
 			expect(new Set(stones.map(({ d }) => d)).size).toBe(stones.length);
-			for (const { d } of stones) {
-				for (const value of numbers(d)) {
+			for (const { d, crack } of stones) {
+				expect(crack).toMatch(/^M/);
+				for (const value of [...numbers(d), ...numbers(crack)]) {
 					expect(value).toBeGreaterThan(-height);
 					expect(value).toBeLessThan(width / 2);
 				}
