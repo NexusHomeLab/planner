@@ -32,8 +32,12 @@ test('the icons have a name, a tooltip and enough room', async ({ page }) => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('Settings leads to the access keys', async ({ page }) => {
+	test('old addresses of access keys lead to the new ones', async ({ page }) => {
 		await logIn(page, addPerson());
+		for (const rest of ['/keys', '/keys/activity', '/keys/activity?show=all']) {
+			expect((await page.goto(rest))?.status()).toBe(200);
+			await expect(page).toHaveURL(`/settings${rest}`);
+		}
 		await page.getByRole('link', { name: 'Settings', exact: true }).click();
 		await page.getByRole('link', { name: 'What your keys did' }).click();
 		await expect(page.getByRole('heading', { name: 'What your keys did' })).toBeVisible();

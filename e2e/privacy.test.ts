@@ -47,11 +47,13 @@ const missing: Ids = {
 /** Addresses to read, by route. */
 const pages: Record<string, (ids: Ids) => string[]> = {
 	// Before the API, because using that adds to it.
-	'GET /keys/activity': () => [
-		'/keys/activity',
-		'/keys/activity?show=all',
-		'/keys/activity?show=all&before=999999999'
+	'GET /settings/keys/activity': () => [
+		'/settings/keys/activity',
+		'/settings/keys/activity?show=all',
+		'/settings/keys/activity?show=all&before=999999999'
 	],
+	// Only leads to the two pages with keys.
+	'GET /keys/[...rest]': () => ['/keys', '/keys/activity'],
 	// First, because using a key shows on the page with keys.
 	'GET /api/trackers': () => ['/api/trackers'],
 	'GET /api/day': () => ['/api/day', `/api/day?day=${day}`],
@@ -69,12 +71,12 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 		`/trackers/${ids.goal}`
 	],
 	'GET /settings': () => ['/settings'],
-	'GET /keys': () => ['/keys'],
+	'GET /settings/keys': () => ['/settings/keys'],
 	'GET /login': () => ['/login'],
 	'GET /health': () => ['/health']
 };
 /** These show nobody's data, so there's nothing to find on them. */
-const withoutData = ['GET /settings', 'GET /login', 'GET /health'];
+const withoutData = ['GET /settings /settings', 'GET /keys/', 'GET /login', 'GET /health'];
 
 type Form = Record<string, string | number | boolean>;
 /** A request to use one of the tools for assistants. */
@@ -148,8 +150,10 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/mcp', use('edit_labels', { kind: 'tag', remove: ['Visible label'] })],
 		() => ['/mcp', use('set_weekly_change', { note: 'Changed' })]
 	],
-	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
-	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
+	'POST /settings/keys?/create': [
+		() => ['/settings/keys?/create', { name: 'Changed', habits: 'log' }]
+	],
+	'POST /settings/keys?/revoke': [({ key }) => ['/settings/keys?/revoke', { key }]],
 	'POST /trackers': [
 		() => ['/trackers', { kind: 'habit', name: 'Changed', period: 'day', amount: 1 }]
 	],

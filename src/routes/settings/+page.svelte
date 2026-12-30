@@ -33,8 +33,8 @@
 		<h2>Access keys</h2>
 		<p>A key lets another app or an assistant use your data without your password.</p>
 		<div class="links">
-			<a href={resolve('/keys')} class="pill">Access keys</a>
-			<a href={resolve('/keys/activity')} class="pill">What your keys did</a>
+			<a href={resolve('/settings/keys')} class="pill">Access keys</a>
+			<a href={resolve('/settings/keys/activity')} class="pill">What your keys did</a>
 		</div>
 	</section>
 </main>

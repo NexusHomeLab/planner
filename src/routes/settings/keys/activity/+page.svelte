@@ -54,15 +54,18 @@
 <main class="page">
 	<h1>What your keys did</h1>
 	<p>
-		Apps and assistants with one of your <a href={resolve('/keys')}>access keys</a>, newest first.
-		Entries are kept for 90 days.
+		Apps and assistants with one of your <a href={resolve('/settings/keys')}>access keys</a>, newest
+		first. Entries are kept for 90 days.
 	</p>
 
 	<div class="segments" role="group" aria-label="Show">
-		<a href={resolve('/keys/activity')} aria-current={data.reads ? undefined : 'true'}>
+		<a href={resolve('/settings/keys/activity')} aria-current={data.reads ? undefined : 'true'}>
 			Changes and refusals
 		</a>
-		<a href={resolve('/keys/activity?show=all')} aria-current={data.reads ? 'true' : undefined}>
+		<a
+			href={resolve('/settings/keys/activity?show=all')}
+			aria-current={data.reads ? 'true' : undefined}
+		>
 			Reading too
 		</a>
 	</div>
@@ -107,13 +110,15 @@
 	{#if data.older || !data.first}
 		<nav aria-label="Entries" class="head">
 			{#if !data.first}
-				<a class="quiet" href={resolve(`/keys/activity${data.reads ? '?show=all' : ''}`)}>Newest</a>
+				<a class="quiet" href={resolve(`/settings/keys/activity${data.reads ? '?show=all' : ''}`)}>
+					Newest
+				</a>
 			{/if}
 			{#if data.older}
 				<a
 					class="quiet"
 					href={resolve(
-						`/keys/activity?${data.reads ? 'show=all&' : ''}before=${String(data.older)}`
+						`/settings/keys/activity?${data.reads ? 'show=all&' : ''}before=${String(data.older)}`
 					)}
 				>
 					Older
