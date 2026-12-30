@@ -43,16 +43,15 @@
 {#snippet list(trackers: Tracker[])}
 	<ul>
 		{#each trackers as tracker (tracker.id)}
-			{const { id, name, archivedDay } = $derived(tracker)}
 			<li>
-				{#if data.asked?.id === id}
-					<p id="ask">Delete {name} and everything logged for it? This can’t be undone.</p>
+				{#if data.asked?.id === tracker.id}
+					<p id="ask">Delete {tracker.name} and everything logged for it? This can’t be undone.</p>
 					{#if lost}<small>{lost}</small>{/if}
 					<form method="POST" action="?/delete" class="actions" {@attach enhance()}>
-						<input type="hidden" name="tracker" value={id} />
+						<input type="hidden" name="tracker" value={tracker.id} />
 						<button class="button" aria-describedby="ask">Delete for good</button>
 						<a
-							href={resolve(`/trackers#delete-${id}`)}
+							href={resolve(`/trackers#delete-${tracker.id}`)}
 							class="pill"
 							aria-describedby="ask"
 							data-sveltekit-noscroll
@@ -63,25 +62,25 @@
 					</form>
 				{:else}
 					<div>
-						<a href={resolve('/trackers/[id]', { id: String(id) })}>{name}</a>
+						<a href={resolve('/trackers/[id]', { id: String(tracker.id) })}>{tracker.name}</a>
 						<small>{describe(tracker, data.today)}</small>
 					</div>
 					<form
 						method="POST"
-						action={archivedDay ? '?/restore' : '?/archive'}
+						action={tracker.archivedDay ? '?/restore' : '?/archive'}
 						class="actions"
 						{@attach enhance()}
 					>
-						<input type="hidden" name="tracker" value={id} />
-						{#if archivedDay}
-							<button aria-label="Bring back {name}">Bring back</button>
+						<input type="hidden" name="tracker" value={tracker.id} />
+						{#if tracker.archivedDay}
+							<button aria-label="Bring back {tracker.name}">Bring back</button>
 						{:else}
-							<button aria-label="Archive {name}">Archive</button>
+							<button aria-label="Archive {tracker.name}">Archive</button>
 						{/if}
 						<a
-							href={resolve(`/trackers?delete=${String(id)}`)}
-							id="delete-{id}"
-							aria-label="Delete {name}"
+							href={resolve(`/trackers?delete=${String(tracker.id)}`)}
+							id="delete-{tracker.id}"
+							aria-label="Delete {tracker.name}"
 							data-sveltekit-noscroll
 						>
 							Delete
