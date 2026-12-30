@@ -84,63 +84,59 @@
 <Steps />
 
 <main class="page">
+	<h2>{isToday ? 'Today’s numbers' : 'Numbers of the day'}</h2>
 	<!-- Each column fills up by itself. On a phone they're one, in this order. -->
-	<div class={['columns', { both: data.habits.length || data.budgets.length }]}>
-		{#if data.habits.length || data.budgets.length}
-			<div>
-				{#if data.habits.length}
-					<section class="card habits">
-						<h2>{isToday ? 'Today’s focus' : 'Habits'}</h2>
-						{#if isToday && focus}
-							<div class="first">
-								<div>
-									<h3>Start with: {focus.name}</h3>
-									<small>Least on track over the last 4 weeks.</small>
-								</div>
-								<!-- One with an amount is logged in its own row, so a guess never replaces a real number. -->
-								{#if !focus.hasAmount}
-									<form method="POST" action="?/set{keepDay}" {@attach enhance()}>
-										<input type="hidden" name="day" value={data.day} />
-										<input type="hidden" name="tracker" value={focus.id} />
-										<input type="hidden" name="amount" value="1" />
-										<button class="button">Mark done</button>
-									</form>
-								{/if}
-							</div>
-						{/if}
-						<!-- The day is in the key, so a number typed on one day doesn't move to another. -->
-						{#each data.habits as habit (`${data.day} ${habit.id}`)}
-							<HabitRow {habit} day={data.day} {keepDay} />
-						{/each}
-					</section>
-				{/if}
-				{#if data.budgets.length}
-					<section class="card">
-						<div class="head">
-							<h2>Budgets</h2>
-							<small>The mark is an even pace</small>
-						</div>
-						{#each data.budgets as budget (`${data.day} ${budget.id}`)}
-							<TotalRow
-								row={budget}
-								day={data.day}
-								{keepDay}
-								oneDay={budget.period !== 'day'}
-								headline={left(budget)}
-								detail={spent(budget)}
-								over={budget.value > budget.target}
-							/>
-						{/each}
-					</section>
-				{/if}
-			</div>
-		{/if}
+	<div class="columns">
 		<div>
-			{#key data.day}<MoodCard {data} {keepDay} />{/key}
-			{#if data.goals.length}
-				<section class="card">
+			{#if data.habits.length}
+				<section>
+					<h3>Habits</h3>
+					{#if isToday && focus}
+						<div class="first">
+							<div>
+								<h4>Start with: {focus.name}</h4>
+								<small>Least on track over the last 4 weeks.</small>
+							</div>
+							<!-- One with an amount is logged in its own row, so a guess never replaces a real number. -->
+							{#if !focus.hasAmount}
+								<form method="POST" action="?/set{keepDay}" {@attach enhance()}>
+									<input type="hidden" name="day" value={data.day} />
+									<input type="hidden" name="tracker" value={focus.id} />
+									<input type="hidden" name="amount" value="1" />
+									<button class="button">Mark done</button>
+								</form>
+							{/if}
+						</div>
+					{/if}
+					<!-- The day is in the key, so a number typed on one day doesn't move to another. -->
+					{#each data.habits as habit (`${data.day} ${habit.id}`)}
+						<HabitRow {habit} day={data.day} {keepDay} />
+					{/each}
+				</section>
+			{/if}
+			{#if data.budgets.length}
+				<section>
 					<div class="head">
-						<h2>Goals</h2>
+						<h3>Budgets</h3>
+						<small>The mark is an even pace</small>
+					</div>
+					{#each data.budgets as budget (`${data.day} ${budget.id}`)}
+						<TotalRow
+							row={budget}
+							day={data.day}
+							{keepDay}
+							oneDay={budget.period !== 'day'}
+							headline={left(budget)}
+							detail={spent(budget)}
+							over={budget.value > budget.target}
+						/>
+					{/each}
+				</section>
+			{/if}
+			{#if data.goals.length}
+				<section>
+					<div class="head">
+						<h3>Goals</h3>
 						<small>The mark is an even pace</small>
 					</div>
 					{#each data.goals as goal (`${data.day} ${goal.id}`)}
@@ -148,15 +144,15 @@
 					{/each}
 				</section>
 			{/if}
+			{#if !data.habits.length && !data.budgets.length && !data.goals.length}
+				<p>
+					Nothing to log {isToday ? 'yet' : 'on this day'}.
+					<a href={resolve('/trackers')}>Set up your trackers</a>
+				</p>
+			{/if}
 		</div>
+		{#key data.day}<MoodCard {data} {keepDay} />{/key}
 	</div>
-
-	{#if !data.habits.length && !data.budgets.length && !data.goals.length}
-		<p class="card">
-			Nothing to log {isToday ? 'yet' : 'on this day'}.
-			<a href={resolve('/trackers')}>Set up your trackers</a>
-		</p>
-	{/if}
 </main>
 
 <Toast message={form?.message}>
@@ -246,46 +242,52 @@
 		gap: 12px;
 		align-items: center;
 		justify-content: space-between;
-		margin: 4px 0 8px;
-		padding: 16px;
-		border-radius: var(--radius);
-		background: var(--soft);
+		padding: 14px 0;
+		border-bottom: 1px solid var(--line);
 		overflow-wrap: anywhere;
 	}
 
-	.columns {
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-	}
-
-	.columns > div {
-		display: contents;
-	}
-
-	@media (min-width: 860px) {
-		.columns {
-			display: grid;
-			grid-template-columns: minmax(0, 620px);
-			align-items: start;
-		}
-
-		.both {
-			grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-		}
-
-		.columns > div {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			gap: 20px;
-		}
-	}
-
-	section > h2 {
-		margin-bottom: 12px;
+	h2 {
+		font-size: 32px;
 	}
 
 	h3 {
-		font-size: 19px;
+		font-size: 23px;
+	}
+
+	h4 {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 600;
+		line-height: 1.45;
+	}
+
+	.columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 44px 56px;
+		align-items: start;
+	}
+
+	.columns > div {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 40px;
+	}
+
+	.columns p {
+		margin: 0;
+	}
+
+	@media (min-width: 821px) {
+		.columns {
+			grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 820px) {
+		h2 {
+			font-size: 28px;
+		}
 	}
 </style>

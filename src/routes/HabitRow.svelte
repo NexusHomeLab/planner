@@ -29,12 +29,19 @@
 	<LogRow>
 		<div>
 			<b>{habit.name}</b>
-			<small>{status}</small>
+			<small class={{ met: habit.done }}>{status}</small>
 		</div>
 		<EditLink id={habit.id} name={habit.name} />
 		{#snippet control()}
 			{#if habit.hasAmount}
-				<TotalField id={habit.id} name={habit.name} amount={habit.amount} {day} {keepDay} />
+				<TotalField
+					id={habit.id}
+					name={habit.name}
+					unit={habit.unit}
+					amount={habit.amount}
+					{day}
+					{keepDay}
+				/>
 			{:else}
 				<form method="POST" action="?/set{keepDay}" {@attach enhance()}>
 					<input type="hidden" name="day" value={day} />
@@ -60,8 +67,18 @@
 
 <style>
 	.habit {
-		padding: 10px 0;
-		border-top: 1px solid var(--line);
+		padding: 14px 0;
+		border-bottom: 1px solid var(--line);
+	}
+
+	b {
+		font-size: 17px;
+		font-weight: 600;
+	}
+
+	.met {
+		color: var(--good);
+		font-weight: 600;
 	}
 
 	small {
@@ -78,16 +95,15 @@
 	}
 
 	.done {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--on-accent);
+		border-color: transparent;
+		background: var(--good-soft);
 	}
 
 	svg {
 		width: 20px;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 3.5;
+		stroke-width: 2.5;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
