@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { startSession } from './db/session.ts';
+import { transaction } from './db/transaction.ts';
 import { findLogin } from './db/user.ts';
 import { passwordMatches } from './password.ts';
 
@@ -42,6 +43,11 @@ export async function logIn(
 
 	const found = findLogin(db, username);
 	if (!(await passwordMatches(password, found?.passwordHash)) || !found) return { wrong: true };
-	tries.delete(name);
-	return { token: startSession(db, found.id, now) };
+	// The password can have been replaced during the slow check, so it's read again.
+	return transaction(db, () => {
+		if (findLogin(db, username)?.passwordHash !== found.passwordHash) return { wrong: true };
+		const token = startSession(db, found.id, now);
+		tries.delete(name);
+		return { token };
+	});
 }
