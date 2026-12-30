@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
@@ -8,11 +8,14 @@ import { targetOn } from '#lib/tracker.ts';
 import { changeEntry, listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
+import { createTodo, finishTodo, listTodos, moveTodo, reopenTodo } from '#lib/server/db/todo.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay, usableDay } from '#lib/server/chosen-day.ts';
+import { parseTodo } from '#lib/server/todo-form.ts';
+import { inOrder } from '#lib/todo.ts';
 import { parseAmount, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -31,6 +34,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		tag: listChoices(db(), userId, 'tag', day)
 	};
 	const mood = moods.get(day);
+	const todos = inOrder(listTodos(db(), userId, day), today);
 	return {
 		day,
 		today,
@@ -92,6 +96,11 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				};
 			}),
 		mood: mood ? { value: mood.value, note: mood.note } : null,
+		/** On an earlier day only what was finished then, because the list and the backlog are about now. */
+		todos: todos.filter(({ inBacklog, finishedDay }) =>
+			day === today ? finishedDay || !inBacklog : finishedDay
+		),
+		backlog: todos.filter(({ inBacklog, finishedDay }) => inBacklog && !finishedDay),
 		choices,
 		monthEnd,
 		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value]))
@@ -120,7 +129,41 @@ async function setTotal({ locals, request, url }: RequestEvent) {
 	return { message: `${name}: ${done ? 'done' : formatAmount(undo.after, unit)}`, undo };
 }
 
+/** Says what happened to a to-do. Someone else's gives the same answer as one that's gone. */
+const changed = (saved: boolean, message: string) =>
+	saved ? { message } : fail(409, { message: 'That to-do has changed since. Nothing was saved.' });
+
 export const actions: Actions = {
+	addTodo: async ({ locals, request }) => {
+		const { id: userId, today } = signedIn(locals);
+		try {
+			const todo = parseTodo(await request.formData());
+			createTodo(db(), userId, todo, today);
+			return { message: `Added: ${todo.name}` };
+		} catch (error) {
+			return explain(error);
+		}
+	},
+	finishTodo: async ({ locals, request, url }) => {
+		const { id: userId, today } = signedIn(locals);
+		const form = await request.formData();
+		const day = formDay(form, url, today);
+		return changed(finishTodo(db(), userId, Number(text(form, 'todo')), day), 'To-do finished.');
+	},
+	reopenTodo: async ({ locals, request }) => {
+		const { id: userId } = signedIn(locals);
+		const id = Number(text(await request.formData(), 'todo'));
+		return changed(reopenTodo(db(), userId, id), 'To-do marked as not finished.');
+	},
+	moveTodo: async ({ locals, request }) => {
+		const { id: userId } = signedIn(locals);
+		const form = await request.formData();
+		const toBacklog = text(form, 'to') === 'backlog';
+		return changed(
+			moveTodo(db(), userId, Number(text(form, 'todo')), toBacklog),
+			toBacklog ? 'Moved to the backlog.' : 'Moved to today.'
+		);
+	},
 	set: setTotal,
 	finishStep: (event) => step(event, true),
 	reopenStep: (event) => step(event, false),
