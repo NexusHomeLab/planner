@@ -31,6 +31,7 @@ interface Ids {
 	archived: number;
 	goal: number;
 	savings: number;
+	fallen: number;
 	todo: number;
 	doneTodo: number;
 	openStep: number;
@@ -43,6 +44,7 @@ const missing: Ids = {
 	archived: 999999999,
 	goal: 999999999,
 	savings: 999999999,
+	fallen: 999999999,
 	todo: 999999999,
 	doneTodo: 999999999,
 	openStep: 999999999,
@@ -109,6 +111,9 @@ const actions: Record<string, Attempt[]> = {
 	'POST /goals?/finishStep': [({ openStep }) => ['/goals?/finishStep', { step: openStep, day }]],
 	'POST /goals?/reopenStep': [
 		({ finishedStep }) => ['/goals?/reopenStep', { step: finishedStep, day }]
+	],
+	'POST /goals?/rebuild': [
+		({ fallen }) => ['/goals?/rebuild', { goal: fallen, dueDay: '2099-12-31' }]
 	],
 	'POST /goals?/undo': [
 		({ budget }) => ['/goals?/undo', { tracker: budget, day, before: 1, after: 4321 }]
@@ -414,6 +419,14 @@ function fill(username: string, word: string): Ids {
 		{ ...common, name: `${word} savings`, rule: 'reach', amount: 9000 },
 		start
 	);
+	const fallen = createTracker(
+		db,
+		id,
+		{ ...common, name: `${word} fallen goal`, rule: 'reach', dueDay: day, steps: ['One'] },
+		start
+	);
+	// So that there's room for another goal.
+	archiveTracker(db, id, fallen, day);
 	const [todo, doneTodo] = ['to-do', 'finished to-do'].map((name) =>
 		createTodo(db, id, { name: `${word} ${name}`, dueDay: null, minutes: null }, start)
 	);
@@ -449,6 +462,7 @@ function fill(username: string, word: string): Ids {
 		archived,
 		goal,
 		savings,
+		fallen,
 		todo,
 		doneTodo,
 		openStep: open.id,

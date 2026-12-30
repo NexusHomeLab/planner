@@ -278,5 +278,13 @@ export const migrations = [
 			JOIN tracker_step ON tracker_id = goal_id
 		WHERE finished_day IS NULL AND goal.due_day > date('now', '+1 day')
 	) AS spread WHERE tracker_step.id = spread.id;
+	`,
+	/* 15: when a fallen goal was rebuilt, so an earlier day still knows that it had fallen. */ `
+	CREATE TABLE goal_rebuild (
+		tracker_id INTEGER NOT NULL REFERENCES tracker ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		fell_day TEXT NOT NULL CHECK (fell_day IS date(fell_day)),
+		PRIMARY KEY (tracker_id, day)
+	) STRICT;
 	`
 ];

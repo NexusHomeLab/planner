@@ -31,6 +31,7 @@ test('a fresh start creates every table', () => {
 		'activity',
 		'api_key',
 		'entry',
+		'goal_rebuild',
 		'label',
 		'mood',
 		'mood_label',

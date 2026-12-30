@@ -1,4 +1,6 @@
 import { addDays, daysBetween, periodAround } from './day.ts';
+import { formatNear } from './format.ts';
+import type { Step, Tracker } from './tracker.ts';
 
 /** A part of a goal with an amount. */
 export interface Milestone {
@@ -46,6 +48,65 @@ export function steadyPace(reached: number, target: number, pace: number) {
 	/** Cents don't matter in a pace of hundreds. */
 	const amount = exact >= 100 ? Math.round(exact) : cents(exact);
 	return { amount, ahead: cents(reached - amount) };
+}
+
+/** How many days after its date a late step can still be finished. The goal falls on the day after those. */
+export const daysOfGrace = 7;
+
+/** The last day to finish a step before the goal falls. */
+export const lastChance = (dueDay: string) => addDays(dueDay, daysOfGrace);
+
+type Dates = Pick<Step, 'dueDay' | 'finishedDay'>;
+
+/** Whether its date has passed on `day`, and it isn't done. */
+export const isLateStep = ({ dueDay, finishedDay }: Dates, day: string) =>
+	dueDay !== null && dueDay < day && (finishedDay === null || finishedDay > day);
+
+/** The step that made the goal fall by `day`: the first that wasn't done in time. */
+export function missedStep({ steps }: Pick<Tracker, 'steps'>, day: string) {
+	return steps
+		.flatMap((step) => {
+			const { dueDay, finishedDay } = step;
+			if (dueDay === null || lastChance(dueDay) >= day) return [];
+			return finishedDay === null || finishedDay > lastChance(dueDay) ? [{ ...step, dueDay }] : [];
+		})
+		.sort((a, b) => (a.dueDay < b.dueDay ? -1 : 1))
+		.at(0);
+}
+
+export interface Rebuild {
+	day: string;
+	/** The day the goal had fallen. */
+	fellDay: string;
+}
+
+/** The day the goal fell, if it's a ruin on `day`, or null. Its rebuilds are only needed for an earlier day. */
+export function fellDay(
+	goal: Pick<Tracker, 'steps'>,
+	day: string,
+	rebuilds: Rebuild[] = []
+): string | null {
+	const before = rebuilds.find((rebuild) => rebuild.fellDay <= day && day < rebuild.day);
+	if (before) return before.fellDay;
+	const missed = missedStep(goal, day);
+	return missed ? addDays(lastChance(missed.dueDay), 1) : null;
+}
+
+/** Why a step can't be finished or taken back today, or nothing if it can. */
+export function whyNot(
+	goal: Pick<Tracker, 'name' | 'steps'>,
+	{ name, dueDay }: Step,
+	finish: boolean,
+	today: string
+): string | undefined {
+	const fell = fellDay(goal, today);
+	if (fell) {
+		return `“${goal.name}” fell on ${formatNear(fell, today)}. Rebuild it on the Goals page first.`;
+	}
+	// Otherwise a slip of the finger would make the whole goal fall at once.
+	if (!finish && dueDay && lastChance(dueDay) < today) {
+		return `“${name}” was due on ${formatNear(dueDay, today)}, so it can’t be taken back.`;
+	}
 }
 
 /** Without the tiny errors of dividing decimals. */

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { milestones, spreadDays, steadyPace } from './goal.ts';
+import { fellDay, isLateStep, milestones, spreadDays, steadyPace, whyNot } from './goal.ts';
 
 test('there’s a milestone at the end of each month, and on the due day', () => {
 	const marks = milestones('2026-10-01', '2027-06-30', 900);
@@ -42,4 +42,42 @@ test('days are spread evenly, and the last one is the last day', () => {
 		...['2026-12-01', '2026-12-02', '2026-12-02']
 	]);
 	expect(spreadDays('2026-12-01', '2026-12-11', 0)).toEqual([]);
+});
+
+const step = (finishedDay: string | null = null) => ({
+	...{ id: 1, name: 'Run 4 km', dueDay: '2026-12-27', finishedDay }
+});
+
+test('a step is late from the day after its date, and the goal falls after 7 more days', () => {
+	const goal = { name: 'Run 10 km', steps: [step()] };
+	const states = ['2026-12-27', '2026-12-28', '2027-01-03', '2027-01-04', '2027-02-01'].map(
+		(day) => [isLateStep(goal.steps[0], day), fellDay(goal, day)]
+	);
+	expect(states).toEqual([
+		[false, null],
+		[true, null],
+		[true, null],
+		[true, '2027-01-04'],
+		[true, '2027-01-04']
+	]);
+	expect(fellDay({ steps: [{ ...step(), dueDay: null }] }, '2030-01-01')).toBeNull();
+});
+
+test('finishing a late step in time repairs it, and an earlier day still shows it was late', () => {
+	const finished = step('2027-01-03');
+	expect(isLateStep(finished, '2027-01-02')).toBe(true);
+	expect(isLateStep(finished, '2027-01-03')).toBe(false);
+	expect(fellDay({ steps: [finished] }, '2027-02-01')).toBeNull();
+});
+
+test('nothing can be finished or taken back once a goal has fallen', () => {
+	const open = { ...step(), id: 2, dueDay: '2027-02-28' };
+	const goal = { name: 'Run 10 km', steps: [step(), open] };
+	expect(whyNot(goal, open, true, '2027-01-03')).toBeUndefined();
+	const fell = '“Run 10 km” fell on 4 January. Rebuild it on the Goals page first.';
+	expect(whyNot(goal, open, true, '2027-01-04')).toBe(fell);
+
+	const done = { name: 'Run 10 km', steps: [step('2026-12-20'), open] };
+	expect(whyNot(done, done.steps[0], false, '2027-01-03')).toBeUndefined();
+	expect(whyNot(done, done.steps[0], false, '2027-01-04')).toContain('can’t be taken back');
 });
