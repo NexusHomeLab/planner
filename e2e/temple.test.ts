@@ -27,6 +27,25 @@ for (const count of [1, 2, 3, 6, 8]) {
 	});
 }
 
+test('the roof waits for every habit, also the ones without a pillar', async ({ page }) => {
+	const username = addPerson();
+	const names = Array.from({ length: 8 }, (_, i) => `Practice ${i + 1}`);
+	addTrackers(
+		username,
+		names.map((name) => habit(name))
+	);
+	const missing = page.locator('.temple svg').filter({ visible: true }).locator('.stone.off');
+	for (const name of names.slice(0, 6)) addEntries(username, name, [[today, 1]]);
+	await logIn(page, username);
+	await expect(page.getByText('6 of 8 habits are done')).toBeVisible();
+	// Only the roof is missing.
+	await expect(missing).toHaveCount(1);
+	for (const name of names.slice(6)) addEntries(username, name, [[today, 1]]);
+	await page.reload();
+	await expect(page.getByText('8 of 8 habits are done')).toBeVisible();
+	await expect(missing).toHaveCount(0);
+});
+
 test('without habits, the temple offers to add the first one', async ({ page }) => {
 	await logIn(page, addPerson());
 	await page.getByRole('link', { name: 'Add your first habit' }).click();

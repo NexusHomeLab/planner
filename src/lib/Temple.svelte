@@ -14,15 +14,16 @@
 			/** The id of the field or row to go to. */
 			target: string;
 		}[];
+		/** Whether all habits are done, also the ones without a pillar. Then the roof is there. */
+		finished: boolean;
 		stones?: number;
 		/** Below the temple when it has no pillars. */
 		empty?: Snippet;
 	}
-	let { pillars, stones = 10, empty }: Props = $props();
+	let { pillars, finished, stones = 10, empty }: Props = $props();
 
 	const wide = $derived(drawTemple(pillars.length, stones, true));
 	const narrow = $derived(drawTemple(pillars.length, stones, false));
-	const finished = $derived(pillars.length > 0 && pillars.every(({ done }) => done));
 	const columns = ({ side, slot }: typeof wide) =>
 		`${side}fr repeat(${pillars.length}, minmax(0, ${slot}fr)) ${side}fr`;
 

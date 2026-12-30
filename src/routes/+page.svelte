@@ -105,7 +105,10 @@
 	</div>
 	<!-- Another day is another temple, so nothing moves when going there. -->
 	{#key data.day}
-		<Temple pillars={pillars.slice(0, mostPillars)}>
+		<Temple
+			pillars={pillars.slice(0, mostPillars)}
+			finished={pillars.length > 0 && doneCount === pillars.length}
+		>
 			{#snippet empty()}
 				{#if isToday}
 					<a href={resolve('/trackers?kind=habit')} class="add">Add your first habit</a>
