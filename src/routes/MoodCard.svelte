@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { moods, type LabelKind } from '#lib/mood.ts';
-	import MoodIcon from '#lib/MoodIcon.svelte';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import LabelPicker from './LabelPicker.svelte';
 	import type { PageData } from './$types';
@@ -61,42 +60,57 @@
 	</details>
 {/snippet}
 
-<section class="card">
-	<h2>{isToday ? 'How was today?' : 'How was this day?'}</h2>
+<section class="card mood">
+	<div class="title">
+		<h2>Mood</h2>
+		<small>
+			{Object.keys(data.monthMoods).length} of {daysSoFar}
+			{daysSoFar === 1 ? 'day' : 'days'}
+			<span class="hidden">{isToday ? 'this' : 'that'} month have a mood.</span>
+		</small>
+		<div class="month">
+			<MoodMonth day={data.day} today={data.today} moods={data.monthMoods} />
+		</div>
+	</div>
 	<form
 		method="POST"
 		action="?/setMood&day={data.day}"
+		class="parts"
 		{@attach enhance(
 			() =>
 				({ update }) =>
 					update({ reset: false })
 		)}
 	>
+		<div>
+			<label for="note">How was your day?</label>
+			<input
+				id="note"
+				name="note"
+				maxlength="140"
+				placeholder="One line, optional"
+				bind:value={note}
+			/>
+		</div>
 		<fieldset class="moods">
 			<legend>Mood from 1, worst, to 10, best</legend>
-			{#each moods as name, i (name)}
-				<label style:--glass="var(--glass-{i + 1})">
-					<input
-						type="radio"
-						name="mood"
-						value={i + 1}
-						aria-label={name}
-						bind:group={value}
-						required
-					/>
-					<b>{i + 1}</b>
-				</label>
-			{/each}
+			<div class="scale">
+				{#each moods as name, i (name)}
+					<label style:--glass="var(--glass-{i + 1})">
+						<input
+							type="radio"
+							name="mood"
+							value={i + 1}
+							aria-label={name}
+							bind:group={value}
+							required
+						/>
+						<b>{i + 1}</b>
+					</label>
+				{/each}
+			</div>
 		</fieldset>
-		<p class="chosen">
-			{#if value}
-				<MoodIcon {value} />
-				{moods[value - 1]}
-			{:else}
-				1 is the worst, 10 is the best.
-			{/if}
-		</p>
-		<div class="labels">
+		<div>
 			<LabelPicker
 				kind="feeling"
 				title="Feelings"
@@ -105,7 +119,7 @@
 				save={saveList}
 			/>
 		</div>
-		<div class="labels">
+		<div>
 			<LabelPicker
 				kind="tag"
 				title="What shaped the day"
@@ -114,9 +128,7 @@
 				save={saveList}
 			/>
 		</div>
-		<label for="note">One line about {isToday ? 'today' : 'the day'}</label>
-		<input id="note" name="note" maxlength="140" placeholder="Optional" bind:value={note} />
-		<div class="buttons">
+		<div class="actions">
 			<button class="button">Save mood</button>
 			{#if mood}
 				<button class="quiet" formaction="?/removeMood&day={data.day}" formnovalidate>
@@ -125,14 +137,6 @@
 			{/if}
 		</div>
 	</form>
-	<div class="month">
-		<MoodMonth day={data.day} today={data.today} moods={data.monthMoods} />
-		<small>
-			{Object.keys(data.monthMoods).length} of {daysSoFar}
-			{daysSoFar === 1 ? 'day' : 'days'}
-			{isToday ? 'this' : 'that'} month have a mood.
-		</small>
-	</div>
 	<!-- Sends the changes that the two fields above make to the lists. A form can't be inside another one. -->
 	<form
 		bind:this={listForm}
@@ -156,16 +160,49 @@
 </section>
 
 <style>
+	.mood {
+		container-type: inline-size;
+	}
+
+	.title {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+	}
+
+	h2 {
+		flex: 1;
+	}
+
+	.month {
+		flex: none;
+		width: 104px;
+	}
+
+	/* The same space above every part. */
+	.parts {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 20px;
+		margin-top: 16px;
+	}
+
+	.parts label[for],
+	legend {
+		margin: 0 0 8px;
+		padding: 0;
+		font-weight: 600;
+	}
+
 	fieldset {
-		position: relative;
 		min-width: 0;
-		margin: 16px 0;
+		margin: 0;
 		padding: 0;
 		border: 0;
 	}
 
-	.moods legend,
-	fieldset input {
+	.moods input,
+	.hidden {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -174,39 +211,43 @@
 		clip-path: inset(50%);
 	}
 
-	fieldset label {
+	.scale {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	@container (min-width: 430px) {
+		.scale {
+			grid-template-columns: repeat(10, minmax(0, 1fr));
+			gap: 6px;
+		}
+	}
+
+	.scale label {
 		position: relative;
+		display: grid;
+		place-items: center;
+		min-height: 48px;
 		margin: 0;
+		border-radius: 6px;
+		background: linear-gradient(118deg, var(--glass-shine) 0 34%, transparent 34.5%), var(--glass);
 		cursor: pointer;
 	}
 
-	fieldset label:has(:focus-visible) {
+	.scale label:has(:focus-visible) {
 		outline: 3px solid var(--focus);
 		outline-offset: 2px;
 	}
 
-	.moods {
-		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: 10px;
-	}
-
-	.moods label {
-		display: grid;
-		place-items: center;
-		min-height: 48px;
-		border-radius: 6px;
-		background: linear-gradient(118deg, var(--glass-shine) 0 34%, transparent 34.5%), var(--glass);
-	}
-
-	.moods label:has(:checked) {
+	.scale label:has(:checked) {
 		box-shadow:
-			0 0 0 3px var(--card),
-			0 0 0 6px var(--ink);
+			0 0 0 2px var(--card),
+			0 0 0 5px var(--ink);
 	}
 
 	/* The number has its own dark back, so it can be read on every colour. */
-	.moods b {
+	.scale b {
 		min-width: 28px;
 		border-radius: 6px;
 		background: var(--glass-lead);
@@ -214,37 +255,17 @@
 		text-align: center;
 	}
 
-	.chosen {
-		display: flex;
-		gap: 10px;
-		align-items: center;
-		min-height: 44px;
-		margin: 0;
+	.actions {
+		display: grid;
+		gap: 4px;
 	}
 
-	.chosen > :global(svg) {
-		width: 44px;
-	}
-
-	.labels {
-		margin: 16px 0;
+	.actions .button {
+		min-height: 48px;
 	}
 
 	.buttons {
-		display: flex;
-		gap: 18px;
 		margin-top: 14px;
-	}
-
-	.month {
-		display: grid;
-		grid-template-columns: minmax(118px, 170px) minmax(110px, 1fr);
-		gap: 16px;
-		align-items: center;
-		margin-top: 20px;
-		padding: 16px;
-		border-radius: 18px;
-		background: var(--soft);
 	}
 
 	.names {
