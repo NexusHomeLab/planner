@@ -78,6 +78,8 @@ test('Habits goes back to the week someone came from', async ({ page }) => {
 	await link('Habits').click();
 	await expect(page).toHaveURL('/week');
 	await link('Day').click();
+	// The link to Goals looks the same on both pages.
+	await expect(page).toHaveURL('/');
 	await link('Goals').click();
 	await expect(link('Goals')).toHaveAttribute('aria-current', 'true');
 	await link('Habits').click();
