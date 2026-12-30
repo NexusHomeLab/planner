@@ -6,7 +6,7 @@ import { findLogin } from '../src/lib/server/db/user.ts';
 import { addPerson, databasePath, logIn } from './person.ts';
 
 async function createOnPage(page: Page, name: string): Promise<string> {
-	await page.goto('/keys');
+	await page.goto('/settings/keys');
 	await page.getByLabel('Name').fill(name);
 	await page.getByLabel('Habits and goals').selectOption('Read and log');
 	await page.getByLabel('Budgets').selectOption('Read');
@@ -30,7 +30,7 @@ test('a key is shown once, works, and stops working when it’s revoked', async 
 	await expect(page.getByRole('definition')).toHaveText(['Read and log', 'Read']);
 	const width = await page.evaluate(() => document.documentElement.scrollWidth);
 	expect(width).toBe(page.viewportSize()!.width);
-	await page.goto('/keys');
+	await page.goto('/settings/keys');
 	expect(await page.content()).not.toContain(key);
 
 	// A key that works gets "not found" there, and one that doesn't a 401.
@@ -64,7 +64,7 @@ test('a key can’t open pages, and a login can’t use the API', async ({
 	});
 	const app = await playwright.request.newContext({ baseURL });
 	const headers = { authorization: `Bearer ${key}`, origin: baseURL! };
-	for (const address of ['/', '/progress', '/keys', '/trackers']) {
+	for (const address of ['/', '/progress', '/settings/keys', '/trackers']) {
 		const answer = await app.get(address, { headers, maxRedirects: 0 });
 		expect(answer.headers().location).toBe('/login');
 	}
@@ -90,7 +90,7 @@ test('a key can’t open pages, and a login can’t use the API', async ({
 
 test('a key needs something to read', async ({ page }) => {
 	await logIn(page, addPerson());
-	await page.goto('/keys');
+	await page.goto('/settings/keys');
 	await page.getByLabel('Name').fill('Phone');
 	await page.getByRole('button', { name: 'Create key' }).click();
 	await expect(page.getByRole('alert')).toContainText('at least one');
@@ -105,7 +105,7 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	await logIn(page, addPerson());
 	const create = async (form: Record<string, string>) => {
 		const headers = { origin: baseURL!, accept: 'application/json' };
-		const answer = await page.request.post('/keys?/create', { form, headers });
+		const answer = await page.request.post('/settings/keys?/create', { form, headers });
 		return (await answer.json()) as object;
 	};
 	for (const [name, habits] of [
@@ -117,7 +117,7 @@ test('a key with a missing or long name or an unknown permission is refused', as
 	}
 	const mixed = { name: 'x'.repeat(30), habits: 'read', mood: 'everything' };
 	expect(await create(mixed)).toMatchObject({ type: 'success' });
-	await page.goto('/keys');
+	await page.goto('/settings/keys');
 	await expect(page.getByRole('listitem')).toHaveCount(1);
 	await expect(page.getByRole('definition')).toHaveText(['Read']);
 });
@@ -127,7 +127,7 @@ test('every part has every level, and a key can only do what it was given', asyn
 	request
 }) => {
 	await logIn(page, addPerson());
-	await page.goto('/keys');
+	await page.goto('/settings/keys');
 	const levels = ['No access', 'Read', 'Read and log'];
 	levels.push('Read, log and change', 'Read, log, change and delete');
 	for (const part of ['Habits and goals', 'Budgets', 'Mood', 'Written notes']) {

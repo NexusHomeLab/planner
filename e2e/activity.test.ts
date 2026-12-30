@@ -29,7 +29,7 @@ test('the page shows what a key changed, what was refused and what it read', asy
 	await request.get(`/api/day?day=${day}`, { headers });
 
 	await logIn(page, username);
-	await page.goto('/keys');
+	await page.goto('/settings/keys');
 	await page.getByRole('link', { name: 'What your keys did' }).click();
 	const entries = page.getByRole('listitem');
 	await expect(entries).toHaveCount(5);
@@ -69,7 +69,7 @@ test.describe('without JavaScript', () => {
 			}
 		}
 		await logIn(page, username);
-		await page.goto('/keys/activity');
+		await page.goto('/settings/keys/activity');
 		const entries = page.getByRole('listitem');
 		await expect(entries).toHaveCount(50);
 		await expect(entries.first()).toContainText('9 July 2026 at 01:30 with Key 60.');
@@ -81,7 +81,7 @@ test.describe('without JavaScript', () => {
 		await page.getByRole('link', { name: 'Newest' }).click();
 		await expect(entries).toHaveCount(50);
 
-		await page.goto('/keys/activity?show=all');
+		await page.goto('/settings/keys/activity?show=all');
 		await page.getByRole('link', { name: 'Older' }).click();
 		await expect(entries.first()).toContainText('Read day');
 		await expect(entries.first()).toContainText('with Key 35.');

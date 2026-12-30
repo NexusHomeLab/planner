@@ -36,7 +36,7 @@ expect 'the right password logs in' 303 \
 expect 'Today opens' 200 "$(page http://localhost:3000/)"
 
 key=$(curl --silent --cookie "$jar" --header 'Origin: http://localhost:3000' --header 'Accept: text/html' \
-	--data 'name=Check&habits=read' 'http://localhost:3000/keys?/create' | grep --only-matching --extended-regexp --max-count 1 'pillar_[A-Za-z0-9_-]{43}')
+	--data 'name=Check&habits=read' 'http://localhost:3000/settings/keys?/create' | grep --only-matching --extended-regexp --max-count 1 'pillar_[A-Za-z0-9_-]{43}')
 expect 'an assistant can connect' 200 \
 	"$(page --header "Authorization: Bearer $key" --header 'Content-Type: application/json' \
 		--header 'Accept: application/json, text/event-stream' \
