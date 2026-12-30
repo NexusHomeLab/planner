@@ -12,6 +12,8 @@
 	let { data, form }: PageProps = $props();
 
 	const isToday = $derived(data.day === data.today);
+	/** Keeps a past day in the address after saving. Today isn't in it, or it would still be there tomorrow. */
+	const keepDay = $derived(isToday ? '' : `&day=${data.day}`);
 	const doneCount = $derived(data.habits.filter((habit) => habit.done).length);
 	/** The habit that's least on track for its own target, of those still to do. */
 	const focus = $derived(
@@ -88,7 +90,8 @@
 								</div>
 								<!-- One with an amount is logged in its own row, so a guess never replaces a real number. -->
 								{#if !focus.hasAmount}
-									<form method="POST" action="?/set&day={data.day}" {@attach enhance()}>
+									<form method="POST" action="?/set{keepDay}" {@attach enhance()}>
+										<input type="hidden" name="day" value={data.day} />
 										<input type="hidden" name="tracker" value={focus.id} />
 										<input type="hidden" name="amount" value="1" />
 										<button class="button">Mark done</button>
@@ -98,7 +101,7 @@
 						{/if}
 						<!-- The day is in the key, so a number typed on one day doesn't move to another. -->
 						{#each data.habits as habit (`${data.day} ${habit.id}`)}
-							<HabitRow {habit} day={data.day} />
+							<HabitRow {habit} day={data.day} {keepDay} />
 						{/each}
 					</section>
 				{/if}
@@ -112,6 +115,7 @@
 							<TotalRow
 								row={budget}
 								day={data.day}
+								{keepDay}
 								oneDay={budget.period !== 'day'}
 								headline={left(budget)}
 								detail={spent(budget)}
@@ -123,7 +127,7 @@
 			</div>
 		{/if}
 		<div>
-			{#key data.day}<MoodCard {data} />{/key}
+			{#key data.day}<MoodCard {data} {keepDay} />{/key}
 			{#if data.goals.length}
 				<section class="card">
 					<div class="head">
@@ -131,7 +135,7 @@
 						<small>The mark is an even pace</small>
 					</div>
 					{#each data.goals as goal (`${data.day} ${goal.id}`)}
-						<TotalRow row={goal} day={data.day} oneDay {...goalStatus(goal, isToday)} />
+						<TotalRow row={goal} day={data.day} {keepDay} oneDay {...goalStatus(goal, isToday)} />
 					{/each}
 				</section>
 			{/if}
@@ -148,14 +152,16 @@
 
 <Toast message={form?.message}>
 	{#if form && 'undo' in form && form.undo}
-		<form method="POST" action="?/undo&day={form.undo.day}" {@attach enhance()}>
+		<form method="POST" action="?/undo{keepDay}" {@attach enhance()}>
+			<input type="hidden" name="day" value={form.undo.day} />
 			<input type="hidden" name="tracker" value={form.undo.trackerId} />
 			<input type="hidden" name="before" value={form.undo.before ?? ''} />
 			<input type="hidden" name="after" value={form.undo.after ?? ''} />
 			<button class="quiet">Undo</button>
 		</form>
 	{:else if form && 'undoStep' in form && form.undoStep}
-		<form method="POST" action="?/reopenStep&day={form.undoStep.day}" {@attach enhance()}>
+		<form method="POST" action="?/reopenStep{keepDay}" {@attach enhance()}>
+			<input type="hidden" name="day" value={form.undoStep.day} />
 			<input type="hidden" name="step" value={form.undoStep.stepId} />
 			<button class="quiet">Undo</button>
 		</form>
