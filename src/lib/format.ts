@@ -22,6 +22,18 @@ export function formatAmount(amount: number, unit: string): string {
 export const formatAverage = (amount: number, unit: string) =>
 	formatAmount(amount >= 10 ? Math.round(amount) : Math.round(amount * 10) / 10, unit);
 
+const short = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** An amount for a small box, without its unit: `7,300`, `10.4K` or `$14`. */
+export function formatShortAmount(amount: number, unit: string): string {
+	const text = amount < 10000 ? numbers.format(round(amount)) : short.format(amount);
+	return unit === '$' ? `$${text}` : text;
+}
+
+/** From 100 up without decimals, and below that with one. */
+const round = (amount: number) =>
+	amount >= 100 ? Math.round(amount) : Math.round(amount * 10) / 10;
+
 /** A day such as 2027-03-31 as `31 March 2027`. */
 export function formatDay(day: string): string {
 	return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
@@ -55,6 +67,15 @@ export function formatShortDay(day: string): string {
 		month: 'short',
 		timeZone: 'UTC'
 	}).format(new Date(day));
+}
+
+/** The week from `first` to `last`, such as `28 December to 3 January` or `7 to 13 December`. */
+export function formatWeek(first: string, last: string): string {
+	const name = (day: string) =>
+		new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+			new Date(day)
+		);
+	return `${first.slice(0, 7) === last.slice(0, 7) ? Number(first.slice(8)) : name(first)} to ${name(last)}`;
 }
 
 /** The month of a day such as 2026-12-25, as `December 2026`. */

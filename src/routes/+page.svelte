@@ -3,11 +3,11 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatAmount, formatWeekday, goalStatus } from '#lib/format.ts';
-	import Steps from '#lib/Steps.svelte';
 	import Temple from '#lib/Temple.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
+	import Top from './Top.svelte';
 	import TotalRow from './TotalRow.svelte';
 	import { mostInUse } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
@@ -69,40 +69,17 @@
 	}}
 />
 
-<div class="porphyry top">
-	<div class="inside">
-		<div>
-			<h1>{formatWeekday(data.day)}</h1>
-			{#if data.habits.length}
-				<p>
-					{doneCount} of {pillars.length}
-					{pillars.length === 1 ? 'habit is' : 'habits are'} done
-				</p>
-			{/if}
-		</div>
-		<div class="days">
-			{#if data.dayBefore}
-				<a href={resolve(`/?day=${data.dayBefore}`)} class="arrow" aria-label="Previous day">
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-				</a>
-			{/if}
-			<a href={resolve(`/progress?day=${data.day}#month`)} class="pick">
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4" />
-				</svg>
-				Pick a day
-			</a>
-			{#if data.dayAfter}
-				<a
-					href={data.dayAfter === data.today ? resolve('/') : resolve(`/?day=${data.dayAfter}`)}
-					class="arrow"
-					aria-label="Next day"
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-				</a>
-			{/if}
-		</div>
-	</div>
+<Top
+	title={formatWeekday(data.day)}
+	view="day"
+	day={data.day}
+	today={data.today}
+	before={data.dayBefore}
+	after={data.dayAfter}
+	summary={pillars.length
+		? `${doneCount} of ${pillars.length} ${pillars.length === 1 ? 'habit is' : 'habits are'} done`
+		: undefined}
+>
 	<!-- Another day is another temple, so nothing moves when going there. -->
 	{#key data.day}
 		<Temple
@@ -116,8 +93,7 @@
 			{/snippet}
 		</Temple>
 	{/key}
-</div>
-<Steps />
+</Top>
 
 <main class="page">
 	<h2>{isToday ? 'Today’s numbers' : 'Numbers of the day'}</h2>
@@ -210,68 +186,6 @@
 </Toast>
 
 <style>
-	.top {
-		background: linear-gradient(var(--porphyry-top), var(--porphyry-bottom));
-	}
-
-	.inside {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px 24px;
-		align-items: end;
-		justify-content: space-between;
-		max-width: 1120px;
-		margin: auto;
-		padding: 18px 28px 0;
-	}
-
-	h1 {
-		font-size: clamp(34px, 4.2vw, 50px);
-	}
-
-	.top p {
-		margin: 8px 0 0;
-		font-size: 17px;
-	}
-
-	.days {
-		display: flex;
-		align-items: center;
-	}
-
-	.pick {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		min-height: 44px;
-		padding: 0 12px;
-		border-radius: var(--radius);
-		color: inherit;
-		font-weight: 550;
-		text-decoration: none;
-	}
-
-	.pick:hover {
-		background: var(--soft);
-	}
-
-	.pick svg {
-		width: 22px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.9;
-	}
-
-	@media (max-width: 820px) {
-		.inside {
-			padding: 4px 20px 8px;
-		}
-
-		.days {
-			margin-left: -10px;
-		}
-	}
-
 	.add {
 		display: inline-grid;
 		min-height: 44px;

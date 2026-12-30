@@ -91,7 +91,10 @@
 					<li>Finished: {name}</li>
 				{/each}
 			</ul>
-			<a href={resolve(`/?day=${data.day}`)} class="button">Change what’s logged</a>
+			<div class="links">
+				<a href={resolve(`/?day=${data.day}`)} class="button">Change what’s logged</a>
+				<a href={resolve(`/week?day=${data.day}`)} class="pill">See that week</a>
+			</div>
 		</div>
 	</div>
 
@@ -212,7 +215,10 @@
 		padding: 3px 0;
 	}
 
-	.day a {
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 		margin-top: 12px;
 	}
 
