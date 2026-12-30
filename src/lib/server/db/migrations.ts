@@ -238,5 +238,16 @@ export const migrations = [
 	DROP TABLE api_key;
 	ALTER TABLE new_api_key RENAME TO api_key;
 	CREATE INDEX api_key_user ON api_key (user_id);
+	`,
+	/* 11: a goal's total can go down, so its entry for a day can be below zero. Copied as in 8. */ `
+	CREATE TABLE new_entry (
+		tracker_id INTEGER NOT NULL REFERENCES tracker ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		amount REAL NOT NULL, -- only a goal's can be below zero
+		PRIMARY KEY (tracker_id, day)
+	) STRICT;
+	INSERT INTO new_entry (tracker_id, day, amount) SELECT tracker_id, day, amount FROM entry;
+	DROP TABLE entry;
+	ALTER TABLE new_entry RENAME TO entry;
 	`
 ];
