@@ -103,7 +103,7 @@ function parseName(form: FormData): string {
 
 const parseUnit = (form: FormData) => limit(text(form, 'unit'), 14, 'A unit');
 
-function parseDueDay(form: FormData): string | null {
+export function parseDueDay(form: FormData): string | null {
 	const value = text(form, 'dueDay');
 	if (!value) return null;
 	const day = parseDay(value);

@@ -1,0 +1,45 @@
+import { daysBetween } from './day.ts';
+import { formatNear } from './format.ts';
+
+export interface Todo {
+	id: number;
+	name: string;
+	dueDay: string | null;
+	/** An estimate of how long it takes, or null. */
+	minutes: number | null;
+	addedDay: string;
+	/** The day it was finished, or null. */
+	finishedDay: string | null;
+	/** Whether it can wait. Otherwise it's on the list of today until it's finished. */
+	inBacklog: boolean;
+}
+
+/** What's due by now first, and what's finished last. The others stay in the order they were added. */
+export function inOrder(todos: Todo[], today: string): Todo[] {
+	const place = ({ finishedDay, dueDay }: Todo) =>
+		finishedDay ? '2' : dueDay && dueDay <= today ? `0${dueDay}` : '1';
+	const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+	return todos.toSorted((a, b) => compare(place(a), place(b)));
+}
+
+export const isLate = ({ dueDay, finishedDay }: Todo, today: string) =>
+	finishedDay === null && dueDay !== null && dueDay < today;
+
+/** `Due today`, `3 days late` or `By 5 January`. */
+export function dueText(dueDay: string, today: string): string {
+	const left = daysBetween(today, dueDay);
+	if (left === 0) return 'Due today';
+	return left > 0 ? `By ${formatNear(dueDay, today)}` : `${count(-left, 'day')} late`;
+}
+
+/** `added 6 days ago`, `added 3 weeks ago` or `added 2 months ago`. */
+export function addedText(addedDay: string, today: string): string {
+	const days = daysBetween(addedDay, today);
+	if (days <= 0) return 'added today';
+	if (days === 1) return 'added yesterday';
+	if (days < 14) return `added ${days} days ago`;
+	if (days < 60) return `added ${Math.floor(days / 7)} weeks ago`;
+	return `added ${Math.floor(days / 30)} months ago`;
+}
+
+const count = (number: number, what: string) => `${number} ${what}${number === 1 ? '' : 's'}`;
