@@ -149,7 +149,6 @@ const actions: Record<string, Attempt[]> = {
 	],
 	'POST /keys?/create': [() => ['/keys?/create', { name: 'Changed', habits: 'log' }]],
 	'POST /keys?/revoke': [({ key }) => ['/keys?/revoke', { key }]],
-	'POST /progress': [() => ['/progress', { change: 'Changed' }]],
 	'POST /trackers': [
 		() => ['/trackers', { kind: 'habit', name: 'Changed', period: 'day', amount: 1 }]
 	],

@@ -221,48 +221,15 @@ test('a first full week with a mood every day is 100% checked in', async ({ page
 	await expect(card).not.toContainText('pts');
 });
 
-test('one change for this week is shown on Today', async ({ page, baseURL }) => {
-	await logIn(page, addPerson());
-	await page.goto('/progress');
-	await page.getByLabel('One change this week').fill('An invented change');
-	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('status')).toContainText('Saved.');
-	await expect(page.getByLabel('One change this week')).toHaveValue('An invented change');
-	await page.getByRole('link', { name: 'Today', exact: true }).click();
-	await expect(page.getByText('This week: An invented change')).toBeVisible();
-	const tooLong = await page.request.post('/progress', {
-		form: { change: 'x'.repeat(91) },
-		headers: { origin: baseURL! }
-	});
-	expect(tooLong.status()).toBe(400);
-	await page.reload();
-	await expect(page.getByText('This week: An invented change')).toBeVisible();
-	await page.goto(`/?day=${addDays(today, -7)}`);
-	await expect(page.getByText('An invented change')).toHaveCount(0);
-
-	await page.goto('/progress');
-	await page.getByLabel('One change this week').fill('');
-	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('status')).toContainText('Removed.');
-	await page.goto('/');
-	await expect(page.getByText('An invented change')).toHaveCount(0);
-});
-
-test('a change from an earlier week stays until it’s cleared', async ({ page }) => {
+test('no page shows or asks for a change for the week', async ({ page }) => {
 	const username = addPerson();
-	addWeeklyChange(username, addDays(periodAround(today, 'week')[0], -14), 'An older change');
+	addWeeklyChange(username, addDays(periodAround(today, 'week')[0], -7), 'An invented change');
 	await logIn(page, username);
-	await expect(page.getByText('This week: An older change')).toBeVisible();
-
-	await page.goto('/progress');
-	await expect(page.getByLabel('One change this week')).toHaveValue('An older change');
-	await page.getByLabel('One change this week').fill('');
-	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('status')).toContainText('Removed.');
-	await page.goto('/');
-	await expect(page.getByText('An older change')).toHaveCount(0);
-	await page.goto(`/?day=${addDays(today, -7)}`);
-	await expect(page.getByText('That week: An older change')).toBeVisible();
+	for (const address of ['/', `/?day=${addDays(today, -7)}`, '/progress']) {
+		await page.goto(address);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		expect(await page.content()).not.toMatch(/An invented change|One change this week/);
+	}
 });
 
 test('a year of data takes less than a second', async ({ page }) => {

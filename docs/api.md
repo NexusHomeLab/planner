@@ -288,7 +288,7 @@ in `before`, with the `day`, to `/api/log/mood`.
 ### `POST /api/weekly-change`
 
 `{ "note": "Phone away at dinner" }` sets the one thing the person wants to do differently, from this week on. It's one
-line of up to 90 characters. `"note": ""` clears it.
+line of up to 90 characters. `"note": ""` clears it. Only the API and MCP give it back: Pillar's own pages don't show it.
 
 ## What Pillar records
 
