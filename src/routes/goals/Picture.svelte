@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { drawArch, drawRoad, pictureSize } from '#lib/goal-picture.ts';
+	import { drawArch, drawRoad, drawRuin, pictureSize } from '#lib/goal-picture.ts';
 	import { stonesLaid } from '#lib/temple.ts';
 	import type { PageData } from './$types';
 
@@ -11,19 +11,43 @@
 	const id = $derived(`${wide ? 'wide' : 'narrow'}-${goal.id}`);
 </script>
 
+{#snippet shaft()}
+	<linearGradient id="shaft-{id}">
+		<stop offset="0" stop-color="var(--stone-1)" />
+		<stop offset="1" stop-color="var(--stone-4)" />
+	</linearGradient>
+{/snippet}
+
 <!-- What isn't done yet is drawn in bronze lines. The text below says the same in words. -->
 <svg
 	class={wide ? 'wide' : 'narrow'}
 	viewBox="{-width / 2} {3 - height} {width} {height}"
 	aria-hidden="true"
 >
-	{#if goal.steps.length}
+	{#if goal.fell}
+		{const ruin = $derived(drawRuin(goal.reached, wide))}
+		<!-- A trace of the arch, as it would be. -->
+		{#each drawArch(goal.steps.length, wide).stones as { d }, i (i)}<path
+				{d}
+				class="trace"
+			/>{/each}
+		{@render shaft()}
+		{#each ruin.pillars as d (d)}<path {d} fill="url(#shaft-{id})" />{/each}
+		<path d={ruin.feet} fill="var(--stone-2)" />
+		{#each ruin.stones as { x, y, turn }, i (i)}
+			<path
+				class="fallen"
+				d={ruin.stone}
+				fill="var(--stone-{[2, 4, 3, 1, 3, 2, 4][i]})"
+				transform="translate({x} {y}) rotate({turn})"
+			/>
+		{/each}
+	{:else if goal.steps.length}
 		{const arch = $derived(drawArch(goal.steps.length, wide))}
 		{const laid = $derived(stonesLaid(share, arch.stones.length))}
-		<linearGradient id="shaft-{id}">
-			<stop offset="0" stop-color="var(--stone-1)" />
-			<stop offset="1" stop-color="var(--stone-4)" />
-		</linearGradient>
+		<!-- With more steps than stones, each late one still cracks one. -->
+		{const cracked = $derived(goal.late)}
+		{@render shaft()}
 		{#each arch.shafts as d (d)}<path {d} fill="url(#shaft-{id})" />{/each}
 		<path d={arch.tops} fill="var(--stone-1)" />
 		<path d={arch.feet} fill="var(--stone-2)" />
@@ -36,15 +60,33 @@
 			/>
 		{/snippet}
 		{#each arch.sides as { d, light } (d)}{@render stone(d, light)}{/each}
-		{#each arch.stones as { d, light, isKeystone }, i (i)}
+		{#each arch.stones as { d, light, crack, isKeystone }, i (i)}
 			<path {d} class="lines" />
 			<g class={['stone', { off: i >= laid }]}>{@render stone(d, light, isKeystone)}</g>
+			{#if i >= laid && i < laid + cracked}
+				<path {d} fill="var(--stone-3)" />
+				<path d={crack} class="crack" stroke-width={wide ? 2.4 : 1.5} />
+			{/if}
 		{/each}
 	{:else}
-		{const road = $derived(drawRoad(share, goal.pace, goal.milestones.length, wide))}
+		{const road = $derived(
+			drawRoad(
+				{ share, highest: goal.highest / goal.target, pace: goal.pace },
+				goal.milestones.length,
+				wide
+			)
+		)}
 		<g fill="none">
 			<path d={road.road} class="edge" stroke-width={road.thickness + 1.8} />
 			<path d={road.road} class="ground" stroke-width={road.thickness} />
+			{#if road.broken}
+				<path
+					d={road.road}
+					class="broken"
+					stroke-width={road.thickness - 1}
+					stroke-dasharray={road.broken}
+				/>
+			{/if}
 			<path
 				d={road.road}
 				class="paved"
@@ -103,6 +145,29 @@
 
 	.off {
 		opacity: 0;
+	}
+
+	.trace {
+		fill: none;
+		stroke: var(--bronze-line);
+		stroke-width: 0.9;
+		opacity: 0.28;
+	}
+
+	.crack {
+		fill: none;
+		stroke: var(--porphyry-bottom);
+		stroke-linejoin: bevel;
+	}
+
+	.fallen {
+		stroke: var(--porphyry-bottom);
+		stroke-opacity: 0.5;
+		stroke-width: 0.8;
+	}
+
+	.broken {
+		stroke: var(--stone-3);
 	}
 
 	.edge {

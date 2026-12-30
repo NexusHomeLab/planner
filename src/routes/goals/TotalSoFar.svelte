@@ -58,6 +58,12 @@
 			<dd>{steady(goal.steady)}</dd>
 		</div>
 	{/if}
+	{#if goal.highest > goal.reached}
+		<div>
+			<dt>Highest so far</dt>
+			<dd>{amount(goal.highest)}</dd>
+		</div>
+	{/if}
 </dl>
 
 <style>

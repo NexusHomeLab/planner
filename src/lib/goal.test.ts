@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { fellDay, isLateStep, milestones, spreadDays, steadyPace, whyNot } from './goal.ts';
+import {
+	fellDay,
+	highestTotal,
+	isLateStep,
+	milestones,
+	spreadDays,
+	steadyPace,
+	whyNot
+} from './goal.ts';
 
 test('there’s a milestone at the end of each month, and on the due day', () => {
 	const marks = milestones('2026-10-01', '2027-06-30', 900);
@@ -80,4 +88,16 @@ test('nothing can be finished or taken back once a goal has fallen', () => {
 	const done = { name: 'Run 10 km', steps: [step('2026-12-20'), open] };
 	expect(whyNot(done, done.steps[0], false, '2027-01-03')).toBeUndefined();
 	expect(whyNot(done, done.steps[0], false, '2027-01-04')).toContain('can’t be taken back');
+});
+
+test('the highest total counts what was taken out again', () => {
+	const entries = new Map([
+		['2026-12-01', 300],
+		['2026-12-10', 200.1],
+		['2026-12-20', -50.1],
+		['2026-12-30', 20]
+	]);
+	expect(highestTotal(entries, '2026-12-01', '2026-12-30')).toBe(500.1);
+	expect(highestTotal(entries, '2026-12-01', '2026-12-05')).toBe(300);
+	expect(highestTotal(new Map(), '2026-12-01', '2026-12-05')).toBe(0);
 });

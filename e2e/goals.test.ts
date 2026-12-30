@@ -54,9 +54,11 @@ for (const javaScriptEnabled of [true, false]) {
 			await expect(page.getByRole('status')).toContainText('Bike: $250.50');
 			await expect(bike).toContainText('$300, so $49.50 behind');
 			await expect(field).toHaveValue('250.5');
+			await expect(bike).toContainText(/Highest so far\s*\$450/);
 
 			await page.getByRole('button', { name: 'Undo' }).click();
 			await expect(bike).toContainText('$450 of $900.');
+			await expect(bike).not.toContainText('Highest so far');
 
 			await field.fill('1000');
 			await save.click();

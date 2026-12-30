@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { fellDay, isLateStep, milestones, steadyPace } from '#lib/goal.ts';
+import { cents, fellDay, highestTotal, isLateStep, milestones, steadyPace } from '#lib/goal.ts';
 import { formatAmount } from '#lib/format.ts';
 import { goalProgress, isActive } from '#lib/progress.ts';
 import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
@@ -21,12 +21,16 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			.filter((tracker) => tracker.rule === 'reach' && isActive(tracker, today))
 			.map((goal) => {
 				const { id, name, unit, startDay, dueDay, steps } = goal;
-				const progress = goalProgress(goal, entries.get(id) ?? new Map<string, number>(), today);
-				const { reached, target, pace, daysLeft } = progress;
+				const logged = entries.get(id) ?? new Map<string, number>();
+				const progress = goalProgress(goal, logged, today);
+				const { target, pace, daysLeft } = progress;
+				// Rounded like the highest total, so they're only different when the total went down.
+				const reached = cents(progress.reached);
 				return {
 					...{ id, name, unit, dueDay, daysLeft, reached, target, steps, pace },
 					late: steps.filter((step) => isLateStep(step, today)).length,
 					fell: fellDay(goal, today),
+					highest: highestTotal(logged, startDay, today),
 					/** Only for a goal with an amount. */
 					milestones: steps.length ? [] : milestones(startDay, dueDay, target),
 					steady: steps.length || pace === null ? null : steadyPace(reached, target, pace)
