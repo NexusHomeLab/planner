@@ -223,3 +223,23 @@ test('a late step is at the top, and a fallen goal has none', async ({ page }) =
 	await expect(list(page)).toContainText('Next step for Run 10 km, 7 days left');
 	await expect(list(page)).not.toContainText('late');
 });
+
+test('what’s typed while a to-do is being saved stays', async ({ page }) => {
+	await logIn(page, addPerson());
+	let answer = () => {};
+	const asked = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(/\/\?\/addTodo/, async (route) => {
+		await asked;
+		await route.continue();
+	});
+	const field = page.getByRole('textbox', { name: 'New to-do' });
+	await field.fill('Call the dentist');
+	await field.press('Enter');
+	await field.fill('Water the plants');
+	answer();
+	await expect(list(page).getByRole('link', { name: 'Call the dentist' })).toBeVisible();
+	await expect(field).toHaveValue('Water the plants');
+	await field.press('Enter');
+	await expect(list(page).getByRole('link', { name: 'Water the plants' })).toBeVisible();
+	await expect(field).toHaveValue('');
+});
