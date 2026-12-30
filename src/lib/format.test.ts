@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
 	describe,
 	formatAmount,
+	formatNear,
 	formatPart,
 	formatPeriod,
 	formatShortAmount,
@@ -44,6 +45,16 @@ test('a week is written with its months', () => {
 
 test('a day is written with its weekday', () => {
 	expect(formatWeekday('2026-12-25')).toBe('Friday 25 December');
+});
+
+test.each([
+	['2026-12-29', '29 December'],
+	['2027-11-24', '24 November'],
+	['2027-11-25', '25 November 2027'],
+	['2026-02-02', '2 February'],
+	['2026-02-01', '1 February 2026']
+])('on 29 December 2026, %s is written as %s', (day, text) => {
+	expect(formatNear(day, '2026-12-29')).toBe(text);
 });
 
 test('a moment is written as it is where the person is', () => {

@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test';
+import { addDays } from '../src/lib/day.ts';
+import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
+
+const today = new Date().toISOString().slice(0, 10);
+const goal = { rule: 'reach', period: null, unit: '', dueDay: null, missingIsZero: false } as const;
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`goals with JavaScript: ${javaScriptEnabled}`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('a step is checked off and taken back', async ({ page }) => {
+			const username = addPerson();
+			const steps = ['Choose the dates', 'Book the train'];
+			addTrackers(
+				username,
+				[{ ...goal, name: 'Trip', dueDay: addDays(today, 1), steps }],
+				addDays(today, -9)
+			);
+			await logIn(page, username);
+			await page.getByRole('link', { name: 'Goals', exact: true }).click();
+			await expect(page).toHaveURL('/goals');
+			await expect(page.getByText('1 under way')).toBeVisible();
+
+			const trip = page.getByRole('region', { name: 'Trip' });
+			await expect(trip).toContainText('0 of 2 steps.');
+			await expect(trip).toContainText('1 day left.');
+			const step = trip.getByRole('checkbox', { name: 'Book the train' });
+			await step.click();
+			await expect(step).toBeChecked();
+			await expect(trip).toContainText('1 of 2 steps.');
+			await step.click();
+			await expect(step).not.toBeChecked();
+			await expect(trip).toContainText('0 of 2 steps.');
+		});
+
+		test('a new total is saved as today’s difference, also when it’s lower', async ({ page }) => {
+			const username = addPerson();
+			addTrackers(
+				username,
+				[{ ...goal, name: 'Bike', unit: '$', amount: 900, dueDay: addDays(today, 60) }],
+				addDays(today, -30)
+			);
+			addEntries(username, 'Bike', [[addDays(today, -3), 450]]);
+			await logIn(page, username);
+			await page.goto('/goals');
+			const bike = page.getByRole('region', { name: 'Bike' });
+			await expect(bike).toContainText('$450 of $900.');
+			await expect(bike).toContainText('$450 to go');
+			await expect(bike).toContainText('$300, so $150 ahead');
+			await expect(bike).toContainText(/Next milestone\s*\$/);
+
+			const field = bike.getByRole('spinbutton', { name: 'Total so far for Bike' });
+			const save = bike.getByRole('button', { name: 'Save total for Bike' });
+			await field.fill('250.5');
+			await save.click();
+			await expect(page.getByRole('status')).toContainText('Bike: $250.50');
+			await expect(bike).toContainText('$300, so $49.50 behind');
+			await expect(field).toHaveValue('250.5');
+
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect(bike).toContainText('$450 of $900.');
+
+			await field.fill('1000');
+			await save.click();
+			await expect(bike).toContainText('$1,000 of $900.');
+			await expect(bike).toContainText('Reached');
+			await expect(bike).not.toContainText('Next milestone');
+		});
+	});
+}
+
+test('Habits goes back to the week someone came from', async ({ page }) => {
+	await logIn(page, addPerson());
+	const link = (name: string) => page.getByRole('link', { name, exact: true });
+	await page.goto('/week');
+	await link('Goals').click();
+	await expect(page.getByText('No goals under way.')).toBeVisible();
+	await link('Habits').click();
+	await expect(page).toHaveURL('/week');
+	await link('Day').click();
+	await link('Goals').click();
+	await expect(link('Goals')).toHaveAttribute('aria-current', 'true');
+	await link('Habits').click();
+	await expect(page).toHaveURL('/');
+});
+
+test('the due day and the pace are only there for a goal that has them', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(
+		username,
+		[
+			{ ...goal, name: 'Books', unit: 'books', amount: 10 },
+			{ ...goal, name: 'Late', unit: 'km', amount: 100, dueDay: addDays(today, -2) }
+		],
+		addDays(today, -20)
+	);
+	await logIn(page, username);
+	await page.goto('/goals');
+	const books = page.getByRole('region', { name: 'Books' });
+	await expect(books).toContainText('0 of 10 books.');
+	await expect(books).toContainText('2.5 books');
+	await expect(books).not.toContainText('Steady pace');
+	const late = page.getByRole('region', { name: 'Late' });
+	await expect(late).toContainText('2 days ago.');
+	await expect(late).toContainText('100 km, so 100 km behind');
+});
