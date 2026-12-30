@@ -5,7 +5,12 @@
 	import LabelPicker from './LabelPicker.svelte';
 	import type { PageData } from './$types';
 
-	let { data }: { data: PageData } = $props();
+	interface Props {
+		data: PageData;
+		/** What keeps the day in the address after saving, if it should stay there. */
+		keepDay: string;
+	}
+	let { data, keepDay }: Props = $props();
 
 	const isToday = $derived(data.day === data.today);
 	const chosen = (choices: PageData['choices']['tag']) =>
@@ -44,8 +49,8 @@
 {#snippet edit(kind: LabelKind, title: string)}
 	<details>
 		<summary>{title}</summary>
-		<!-- The lists belong to no day, but the day keeps this page open. -->
-		<form method="POST" action="?/setLabels&day={data.day}">
+		<!-- The lists belong to no day, but a past day stays open. -->
+		<form method="POST" action="?/setLabels{keepDay}">
 			<input type="hidden" name="kind" value={kind} />
 			<div class="names">
 				{#each data.choices[kind].filter(({ listed }) => listed) as { id, name } (id)}
@@ -74,7 +79,7 @@
 	</div>
 	<form
 		method="POST"
-		action="?/setMood&day={data.day}"
+		action="?/setMood{keepDay}"
 		class="parts"
 		{@attach enhance(
 			() =>
@@ -82,6 +87,7 @@
 					update({ reset: false })
 		)}
 	>
+		<input type="hidden" name="day" value={data.day} />
 		<div>
 			<label for="note">How was your day?</label>
 			<input
@@ -131,7 +137,7 @@
 		<div class="actions">
 			<button class="button">Save mood</button>
 			{#if mood}
-				<button class="quiet" formaction="?/removeMood&day={data.day}" formnovalidate>
+				<button class="quiet" formaction="?/removeMood{keepDay}" formnovalidate>
 					Remove mood
 				</button>
 			{/if}
@@ -141,7 +147,7 @@
 	<form
 		bind:this={listForm}
 		method="POST"
-		action="?/setLabels&day={data.day}"
+		action="?/setLabels{keepDay}"
 		hidden
 		{@attach enhance(({ formData }) => {
 			for (const [name, value] of Object.entries(sending.fields)) formData.set(name, value);

@@ -7,7 +7,13 @@
 	import type { PageData } from './$types';
 
 	/** A habit that's done or not takes one tap. One with an amount has a field for the day's total. */
-	let { habit, day }: { habit: PageData['habits'][number]; day: string } = $props();
+	interface Props {
+		habit: PageData['habits'][number];
+		day: string;
+		/** What keeps the day in the address after saving, if it should stay there. */
+		keepDay: string;
+	}
+	let { habit, day, keepDay }: Props = $props();
 
 	const status = $derived.by(() => {
 		if (habit.weekly) return `${habit.doneThisWeek} of ${habit.target} days this week`;
@@ -28,9 +34,10 @@
 		<EditLink id={habit.id} name={habit.name} />
 		{#snippet control()}
 			{#if habit.hasAmount}
-				<TotalField id={habit.id} name={habit.name} amount={habit.amount} {day} />
+				<TotalField id={habit.id} name={habit.name} amount={habit.amount} {day} {keepDay} />
 			{:else}
-				<form method="POST" action="?/set&day={day}" {@attach enhance()}>
+				<form method="POST" action="?/set{keepDay}" {@attach enhance()}>
+					<input type="hidden" name="day" value={day} />
 					<input type="hidden" name="tracker" value={habit.id} />
 					<input type="hidden" name="amount" value={habit.done ? '' : 1} />
 					<button

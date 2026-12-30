@@ -8,10 +8,12 @@
 		/** Null when nothing was logged, which isn't the same as 0. */
 		amount: number | null;
 		day: string;
+		/** What keeps the day in the address after saving, if it should stay there. */
+		keepDay: string;
 		/** Says that the field is for one day, when the numbers next to it are for longer. */
 		oneDay?: boolean;
 	}
-	let { id, name, amount, day, oneDay = false }: Props = $props();
+	let { id, name, amount, day, keepDay, oneDay = false }: Props = $props();
 
 	const hint = $props.id();
 </script>
@@ -19,13 +21,14 @@
 <!-- Not reset after saving: the field goes on showing the day's total. -->
 <form
 	method="POST"
-	action="?/set&day={day}"
+	action="?/set{keepDay}"
 	{@attach enhance(
 		() =>
 			({ update }) =>
 				update({ reset: false })
 	)}
 >
+	<input type="hidden" name="day" value={day} />
 	<input type="hidden" name="tracker" value={id} />
 	<input
 		name="amount"

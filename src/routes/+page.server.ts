@@ -103,6 +103,13 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	};
 };
 
+/** The day a form was filled in for. The address only names a day in the past, so that today doesn't get stuck there. */
+function formDay(form: FormData, url: URL, today: string): string {
+	const value = text(form, 'day');
+	if (!value) return chosenDay(url, today);
+	return usableDay(value, today) ?? error(404, 'There is nothing to see on that day.');
+}
+
 /** Shows what's wrong with a form. Other errors aren't the person's to fix. */
 function explain(error: unknown) {
 	if (error instanceof FormError) return fail(400, { message: error.message });
@@ -112,8 +119,8 @@ function explain(error: unknown) {
 /** Replaces the day's total, and tells the page what happened and how to undo it. Without an amount it removes the entry. */
 async function setTotal({ locals, request, url }: RequestEvent) {
 	const { id: userId, today } = signedIn(locals);
-	const day = chosenDay(url, today);
 	const form = await request.formData();
+	const day = formDay(form, url, today);
 	const typed = text(form, 'amount');
 	let amount: number | null;
 	try {
@@ -134,8 +141,9 @@ async function setTotal({ locals, request, url }: RequestEvent) {
 /** Marks a step as finished on the day the page shows, or takes that back. */
 async function step({ locals, request, url }: RequestEvent, finish: boolean) {
 	const { id: userId, today } = signedIn(locals);
-	const day = chosenDay(url, today);
-	const stepId = Number(text(await request.formData(), 'step'));
+	const form = await request.formData();
+	const day = formDay(form, url, today);
+	const stepId = Number(text(form, 'step'));
 	const changed = changeStep(db(), userId, stepId, finish ? null : day, finish ? day : null);
 	if (!changed) return fail(409, { message: 'That step has changed since. Nothing was saved.' });
 	return finish
@@ -153,7 +161,7 @@ export const actions: Actions = {
 		try {
 			const change: EntryChange = {
 				trackerId: Number(text(form, 'tracker')),
-				day: chosenDay(url, today),
+				day: formDay(form, url, today),
 				before: parseTotal(text(form, 'before')),
 				after: parseTotal(text(form, 'after'))
 			};
@@ -165,8 +173,8 @@ export const actions: Actions = {
 	},
 	setMood: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
-		const day = chosenDay(url, today);
 		const form = await request.formData();
+		const day = formDay(form, url, today);
 		try {
 			const names = (kind: LabelKind) =>
 				listChoices(db(), userId, kind, day).map(({ name }) => name);
@@ -177,9 +185,9 @@ export const actions: Actions = {
 			return explain(error);
 		}
 	},
-	removeMood: ({ locals, url }) => {
+	removeMood: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
-		removeMood(db(), userId, chosenDay(url, today));
+		removeMood(db(), userId, formDay(await request.formData(), url, today));
 		return { message: 'Mood removed.' };
 	},
 	setLabels: async ({ locals, request }) => {
