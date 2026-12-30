@@ -45,7 +45,7 @@ test.each(['light', 'dark'] as const)('text and controls can be seen in %s mode'
 		...header.flatMap((back) => ['marble', 'marble-mute', 'bronze'].map((name) => [name, back])),
 		['on-accent', 'accent'],
 		['on-bronze', 'bronze'],
-		['glass-empty', 'glass-lead']
+		...Array.from({ length: 10 }, (_, i) => [`on-score-${i + 1}`, `score-${i + 1}`])
 	];
 	const shapes = [
 		...['bg', 'card'].flatMap((back) => ['edge', 'bar'].map((name) => [name, back])),

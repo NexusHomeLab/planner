@@ -291,8 +291,8 @@
 
 	summary,
 	.panel {
-		border: 1.5px solid var(--line);
-		border-radius: 12px;
+		border: 1px solid var(--edge);
+		border-radius: var(--radius);
 		background: var(--field);
 	}
 
@@ -326,7 +326,7 @@
 		inset: calc(100% + 4px) 0 auto;
 		z-index: 1;
 		scroll-margin-bottom: 12px;
-		box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+		box-shadow: 0 10px 28px rgb(0 0 0 / 0.22);
 	}
 
 	/* Over the field itself, so it looks as if the field grows. */
@@ -365,12 +365,12 @@
 
 	.top {
 		padding: 8px 14px;
-		border-bottom: 1.5px solid var(--line);
+		border-bottom: 1px solid var(--line);
 	}
 
 	.top:has(.search:focus-visible) {
-		border-radius: 10px 10px 0 0;
-		outline: 3px solid var(--focus);
+		border-radius: var(--radius) var(--radius) 0 0;
+		outline: 3px solid var(--accent);
 	}
 
 	.search {
@@ -410,7 +410,7 @@
 		width: 14px;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 3;
+		stroke-width: 2;
 		stroke-linecap: round;
 	}
 
@@ -426,7 +426,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		border-radius: 8px;
+		border-radius: 2px;
 	}
 
 	li[hidden] {

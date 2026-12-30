@@ -8,7 +8,7 @@
 		/** Any day in the month. */
 		day: string;
 		today: string;
-		/** Values from 1 to 5, by day. */
+		/** Values from 1 to 10, by day. */
 		moods: Record<string, number>;
 		/** Links the days so far to Progress with this query. Otherwise it's only a small picture. */
 		query?: string;
@@ -20,11 +20,8 @@
 	const month = $derived(periodAround(chosen, 'month'));
 	const days = $derived(weeksOfMonth(chosen));
 
-	function glass(day: string): string {
-		if (day < month[0] || day > month[1]) return 'outside';
-		if (day > today) return 'later';
-		return `${moods[day] ?? 'empty'}`;
-	}
+	const isOutside = (day: string) => day < month[0] || day > month[1];
+	const back = (day: string) => (moods[day] ? `var(--score-${moods[day]})` : undefined);
 
 	/** What the colour and the dots of a day say, for screen readers. */
 	function describe(day: string): string {
@@ -36,26 +33,29 @@
 </script>
 
 <!-- The small one is only a picture: write what it says next to it. -->
-<div class={['window', { links: query }]} aria-hidden={!query}>
+<div class={['grid', { links: query }]} aria-hidden={!query}>
 	{#if query}
 		{#each ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as name (name)}
 			<small aria-hidden="true">{name}</small>
 		{/each}
 	{/if}
 	{#each days as day (day)}
-		{#if !query || day < month[0] || day > month[1]}
-			<span style:--glass="var(--glass-{glass(day)})"></span>
-		{:else if day > today}
-			<span style:--glass="var(--glass-{glass(day)})"><b>{Number(day.slice(8))}</b></span>
+		{#if isOutside(day)}
+			<span class="outside"></span>
+		{:else if !query || day > today}
+			<span class={{ later: day > today }} style:background={back(day)}>
+				{query ? Number(day.slice(8)) : ''}
+			</span>
 		{:else}
 			<a
-				style:--glass="var(--glass-{glass(day)})"
+				style:background={back(day)}
+				style:color={moods[day] && `var(--on-score-${moods[day]})`}
 				href={resolve(`/progress?${query}&day=${day}#month`)}
 				aria-label={describe(day)}
 				aria-current={day === chosen ? 'date' : undefined}
 				data-sveltekit-noscroll
 			>
-				<b>{Number(day.slice(8))}</b>
+				{Number(day.slice(8))}
 				{#if habits[day]?.length}
 					<span class="dots">
 						{#each habits[day] as done, i (i)}<i class={{ done }}></i>{/each}
@@ -67,43 +67,56 @@
 </div>
 
 <style>
-	.window {
+	.grid {
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 		gap: 2px;
-		padding: 4px;
-		border: 5px solid var(--glass-frame);
-		border-radius: 10px;
-		background: var(--glass-lead);
 	}
 
-	.window > * {
-		aspect-ratio: 1 / 0.86;
-		border-radius: 2px;
-		background: linear-gradient(118deg, var(--glass-shine) 0 34%, transparent 34.5%) var(--glass);
+	.grid > span {
+		aspect-ratio: 1;
+		background: var(--line);
+	}
+
+	.grid > .later {
+		opacity: 0.45;
+	}
+
+	.grid > .outside {
+		visibility: hidden;
 	}
 
 	.links {
 		gap: 4px;
-		padding: 6px;
-		border-width: 8px;
 	}
 
-	.links > * {
-		aspect-ratio: 1;
-	}
-
-	.window > small {
-		aspect-ratio: auto;
-		background: none;
-		color: var(--glass-empty);
-		font-size: 12px;
-		text-align: center;
-	}
-
-	a {
+	.links > :is(a, span) {
 		display: grid;
 		align-content: space-between;
+		padding: 4px 6px;
+		aspect-ratio: 1;
+		border-radius: 2px;
+		color: inherit;
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.links > a {
+		background: var(--field);
+		box-shadow: inset 0 0 0 1px var(--line);
+	}
+
+	.links > .later {
+		border: 1px dashed var(--line);
+		background: none;
+		color: var(--mute);
+		opacity: 1;
+	}
+
+	small {
+		font-size: 13px;
+		text-align: center;
 	}
 
 	a:focus-visible,
@@ -112,7 +125,7 @@
 	}
 
 	a[aria-current]:not(:focus-visible) {
-		outline: 3px solid var(--accent);
+		outline: 2px solid var(--ink);
 		outline-offset: 1px;
 	}
 
@@ -120,39 +133,33 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 3px;
-		justify-content: center;
-		padding: 4px 3px;
-		border-radius: 0 0 2px 2px;
-		background: var(--glass-lead);
 	}
 
 	.dots i {
 		width: 6px;
 		height: 6px;
-		border: 1px solid var(--glass-empty);
+		border: 1px solid currentColor;
 		border-radius: 50%;
 	}
 
 	.dots .done {
-		background: var(--glass-empty);
-	}
-
-	/* The number has its own dark corner, so it can be read on every colour. */
-	b {
-		display: block;
-		width: fit-content;
-		padding: 0 5px;
-		border-radius: 2px 0 6px;
-		background: var(--glass-lead);
-		color: var(--glass-empty);
-		font-size: 13px;
+		background: currentColor;
 	}
 
 	@media (max-width: 480px) {
-		b {
-			padding: 0 3px;
-			font-size: 11px;
-			line-height: 1.4;
+		.links > :is(a, span) {
+			padding: 2px 3px;
+			font-size: 12px;
+			line-height: 1.3;
+		}
+
+		.dots {
+			gap: 2px;
+		}
+
+		.dots i {
+			width: 5px;
+			height: 5px;
 		}
 	}
 </style>

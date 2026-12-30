@@ -123,7 +123,9 @@ test('another time zone changes what today is, and not the days that were logged
 	// Today is a day without anything logged, and the one that was logged hasn't come yet.
 	await page.goto('/');
 	await expect(water).toHaveValue('');
-	await expect(page.locator('.mood .title small')).toHaveText(/^\s*0 of \d+\s+days?\s+this month/);
+	await expect(page.locator('.mood .title small')).toHaveText(
+		/^\s*0 of \d+\s+days? logged\s+this month/
+	);
 	expect((await page.request.get(`/?day=${logged}`)).status()).toBe(404);
 	expect((await page.goto('/progress'))?.status()).toBe(200);
 	expect(await (await askApi('/api/day')).json()).toMatchObject({ day: today, mood: null });

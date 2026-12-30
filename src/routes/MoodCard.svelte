@@ -70,8 +70,8 @@
 		<h2>Mood</h2>
 		<small>
 			{Object.keys(data.monthMoods).length} of {daysSoFar}
-			{daysSoFar === 1 ? 'day' : 'days'}
-			<span class="hidden">{isToday ? 'this' : 'that'} month have a mood.</span>
+			{daysSoFar === 1 ? 'day' : 'days'} logged
+			<span class="hidden">{isToday ? 'this' : 'that'} month.</span>
 		</small>
 		<div class="month">
 			<MoodMonth day={data.day} today={data.today} moods={data.monthMoods} />
@@ -99,10 +99,10 @@
 			/>
 		</div>
 		<fieldset class="moods">
-			<legend>Mood from 1, worst, to 10, best</legend>
+			<legend>Score</legend>
 			<div class="scale">
 				{#each moods as name, i (name)}
-					<label style:--glass="var(--glass-{i + 1})">
+					<label style:background="var(--score-{i + 1})" style:color="var(--on-score-{i + 1})">
 						<input
 							type="radio"
 							name="mood"
@@ -111,10 +111,11 @@
 							bind:group={value}
 							required
 						/>
-						<b>{i + 1}</b>
+						{i + 1}
 					</label>
 				{/each}
 			</div>
+			<div class="ends"><small>1 is worst</small><small>10 is best</small></div>
 		</fieldset>
 		<div>
 			<LabelPicker
@@ -174,15 +175,17 @@
 		display: flex;
 		gap: 12px;
 		align-items: center;
+		text-align: right;
 	}
 
 	h2 {
 		flex: 1;
+		text-align: left;
 	}
 
 	.month {
 		flex: none;
-		width: 104px;
+		width: 82px;
 	}
 
 	/* The same space above every part. */
@@ -220,13 +223,13 @@
 	.scale {
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: 8px;
+		gap: 6px;
 	}
 
 	@container (min-width: 430px) {
 		.scale {
 			grid-template-columns: repeat(10, minmax(0, 1fr));
-			gap: 6px;
+			gap: 2px;
 		}
 	}
 
@@ -236,29 +239,26 @@
 		place-items: center;
 		min-height: 48px;
 		margin: 0;
-		border-radius: 6px;
-		background: linear-gradient(118deg, var(--glass-shine) 0 34%, transparent 34.5%), var(--glass);
+		font-weight: 650;
 		cursor: pointer;
 	}
 
 	.scale label:has(:focus-visible) {
-		outline: 3px solid var(--focus);
+		outline: 3px solid var(--accent);
 		outline-offset: 2px;
 	}
 
 	.scale label:has(:checked) {
+		z-index: 1;
 		box-shadow:
 			0 0 0 2px var(--card),
 			0 0 0 5px var(--ink);
 	}
 
-	/* The number has its own dark back, so it can be read on every colour. */
-	.scale b {
-		min-width: 28px;
-		border-radius: 6px;
-		background: var(--glass-lead);
-		color: var(--glass-empty);
-		text-align: center;
+	.ends {
+		display: flex;
+		justify-content: space-between;
+		margin-top: 6px;
 	}
 
 	.actions {

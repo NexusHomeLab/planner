@@ -57,8 +57,8 @@
 	.bars i {
 		position: absolute;
 		inset: auto 2px 0;
-		border-radius: 4px 4px 0 0;
-		background: var(--within);
+		border-radius: 2px 2px 0 0;
+		background: var(--good);
 	}
 
 	.bars u {
