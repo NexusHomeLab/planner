@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { Tracker } from '#lib/tracker.ts';
+import { targetOn, type Tracker } from '#lib/tracker.ts';
 import { transaction } from './transaction.ts';
 
 const needsStep = 'A goal without an amount needs at least one step.';
@@ -79,11 +79,15 @@ export function updateTracker(
 		).run(changes.name, changes.unit, changes.dueDay, Number(changes.missingIsZero), id);
 
 		if (tracker.steps.length === 0) {
-			const current = tracker.targets.at(-1)?.amount;
 			if (changes.amount !== null && changes.everyDay) {
 				db.prepare('DELETE FROM tracker_target WHERE tracker_id = ?').run(id);
 				setTarget(db, id, changes.amount, tracker.startDay);
-			} else if (changes.amount !== null && changes.amount !== current) {
+			} else if (changes.amount !== null && changes.amount !== targetOn(tracker, today)) {
+				// Another time zone can have made today earlier than the day of the last change.
+				db.prepare('DELETE FROM tracker_target WHERE tracker_id = ? AND from_day > ?').run(
+					id,
+					today
+				);
 				setTarget(db, id, changes.amount, today);
 			}
 			return true;

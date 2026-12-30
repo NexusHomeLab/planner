@@ -1,9 +1,17 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { formatTime } from '#lib/format.ts';
 	import { themes } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+
+	/** `America/New_York` is `New York` under `America`. */
+	const regions = $derived(
+		Object.groupBy(data.timeZones, (zone) => (zone.includes('/') ? zone.split('/')[0] : 'Other'))
+	);
+	const nameOf = (zone: string) => zone.slice(zone.indexOf('/') + 1).replaceAll('_', ' ');
 </script>
 
 <svelte:head>
@@ -30,6 +38,42 @@
 	</section>
 
 	<section class="card">
+		<h2><label for="time-zone">Time zone</label></h2>
+		<p>It’s {formatTime(data.now, data.timeZone)} in {data.timeZone.replaceAll('_', ' ')}.</p>
+		<form
+			method="POST"
+			action="?/setTimeZone"
+			class="zone"
+			{@attach enhance(
+				() =>
+					({ update }) =>
+						update({ reset: false })
+			)}
+		>
+			<select
+				id="time-zone"
+				name="timeZone"
+				value={data.timeZone}
+				aria-describedby="time-zone-effect"
+			>
+				{#each Object.entries(regions) as [region, zones] (region)}
+					<optgroup label={region}>
+						{#each zones as zone (zone)}<option value={zone}>{nameOf(zone)}</option>{/each}
+					</optgroup>
+				{/each}
+			</select>
+			<button class="button">Save</button>
+		</form>
+		<p role="status">{form?.saved ? 'Saved.' : ''}</p>
+		{#if form?.message}
+			<p class="notice" role="alert">{form.message}</p>
+		{/if}
+		<p id="time-zone-effect">
+			<small>This decides when a new day starts. Days you logged keep their date.</small>
+		</p>
+	</section>
+
+	<section class="card">
 		<h2>Access keys</h2>
 		<p>A key lets another app or an assistant use your data without your password.</p>
 		<div class="links">
@@ -49,6 +93,28 @@
 		width: fit-content;
 		margin-top: 14px;
 		background: var(--soft);
+	}
+
+	.zone {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 14px;
+		align-items: center;
+		margin-top: 14px;
+	}
+
+	select {
+		flex: 1 1 200px;
+		max-width: 400px;
+	}
+
+	[role='status']:empty {
+		margin: 0;
+	}
+
+	h2 label {
+		margin: 0;
+		font-weight: inherit;
 	}
 
 	.links {

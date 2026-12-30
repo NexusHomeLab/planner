@@ -75,7 +75,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	'GET /login': () => ['/login'],
 	'GET /health': () => ['/health']
 };
-/** These show nobody's data, so there's nothing to find on them. */
+/** Nothing that `fill` adds is on these. Each is the start of a route with its address, as `read` writes them. */
 const withoutData = ['GET /settings /settings', 'GET /keys/', 'GET /login', 'GET /health'];
 
 type Form = Record<string, string | number | boolean>;
@@ -154,6 +154,9 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/settings/keys?/create', { name: 'Changed', habits: 'log' }]
 	],
 	'POST /settings/keys?/revoke': [({ key }) => ['/settings/keys?/revoke', { key }]],
+	'POST /settings?/setTimeZone': [
+		() => ['/settings?/setTimeZone', { timeZone: 'Pacific/Kiritimati' }]
+	],
 	'POST /trackers': [
 		() => ['/trackers', { kind: 'habit', name: 'Changed', period: 'day', amount: 1 }]
 	],
@@ -190,7 +193,10 @@ test('no page shows anything of another person', async ({ playwright, baseURL })
 		for (const [route, addresses] of Object.entries(pages)) {
 			for (const address of addresses(ids)) {
 				const answer = await asker.get(address, { maxRedirects: 0 });
-				answers[`${route} ${address}`] = `${answer.status()} ${await answer.text()}`;
+				let text = await answer.text();
+				// Settings says what time it is, which is another time when it's read again.
+				if (address === '/settings') text = text.replaceAll(/\d\d:\d\d|\d{13}/g, '');
+				answers[`${route} ${address}`] = `${answer.status()} ${text}`;
 			}
 		}
 		// Reading was recorded too. Without those entries, the next time has to give exactly the same.
@@ -422,6 +428,7 @@ function everything(username: string) {
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
 	return {
+		timeZone: db.prepare('SELECT time_zone FROM user WHERE id = ?').get(id),
 		trackers: listTrackers(db, id),
 		entries: listEntries(db, id, '9999-12-31'),
 		moods: listMoods(db, id, '0000-01-01', '9999-12-31'),

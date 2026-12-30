@@ -52,6 +52,8 @@ docker compose exec planner node src/commands/user.ts password robin
 
 A new password logs that person out everywhere. Their access keys keep working until they're revoked. In development, leave out `docker compose exec planner`.
 
+After a move or on a trip, everyone can change their own time zone in Settings.
+
 ## Other apps and assistants
 
 Access keys, in Settings (the gear at the top right), let another app or an assistant read your data, log for you and, if you allow it, change your trackers. [`docs/api.md`](docs/api.md)

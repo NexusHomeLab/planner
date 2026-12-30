@@ -30,7 +30,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		.map((tracker) => ({ tracker, days: entries.get(tracker.id) ?? new Map<string, number>() }));
 
 	const [monthStart, monthEnd] = periodAround(day, 'month');
-	const moods = listMoods(db(), userId, monthStart, monthEnd);
+	const moods = listMoods(db(), userId, monthStart, monthEnd < today ? monthEnd : today);
 	const choices = {
 		feeling: listChoices(db(), userId, 'feeling', day),
 		tag: listChoices(db(), userId, 'tag', day)

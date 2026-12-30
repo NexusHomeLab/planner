@@ -103,6 +103,20 @@ test('changing a target only affects days from then on', () => {
 	expect(targetOn(tracker, '2027-01-01')).toBe(6);
 });
 
+test('a new target also counts when another time zone made today an earlier date', () => {
+	const id = createTracker(db, robin, water, '2026-07-06');
+	updateTracker(db, robin, id, { ...changes, amount: 10 }, '2026-07-21');
+	// The form shows the 8 of that day, so saving it as it is leaves the next day's 10.
+	updateTracker(db, robin, id, { ...changes, amount: 8 }, '2026-07-20');
+	expect(targetOn(getTracker(db, robin, id)!, '2026-07-21')).toBe(10);
+
+	updateTracker(db, robin, id, { ...changes, amount: 10 }, '2026-07-20');
+	expect(targetOn(getTracker(db, robin, id)!, '2026-07-20')).toBe(10);
+	updateTracker(db, robin, id, { ...changes, amount: 6 }, '2026-07-20');
+	expect(targetOn(getTracker(db, robin, id)!, '2026-07-21')).toBe(6);
+	expect(targetOn(getTracker(db, robin, id)!, '2026-07-19')).toBe(8);
+});
+
 test('a target can also be corrected for every day', () => {
 	const id = createTracker(db, robin, water, '2026-07-06');
 	updateTracker(db, robin, id, { ...changes, amount: 10 }, '2026-07-20');
