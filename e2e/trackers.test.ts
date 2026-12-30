@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addDays } from '#lib/day.ts';
-import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
+import { changeStep } from '../src/lib/server/db/entry.ts';
+import { openDatabase } from '../src/lib/server/db/open.ts';
+import { listTrackers } from '../src/lib/server/db/tracker.ts';
+import { findLogin } from '../src/lib/server/db/user.ts';
+import { addEntries, addPerson, addTrackers, databasePath, logIn } from './person.ts';
 
 async function add(page: Page, kind: string, fields: Record<string, string>, period?: string) {
 	await page.goto('/trackers');
@@ -216,6 +220,27 @@ for (const javaScriptEnabled of [true, false]) {
 		});
 	});
 }
+
+test('deleting a goal says how many of its steps were finished', async ({ page }) => {
+	const username = addPerson();
+	const steps = ['Run 2K', 'Run 4K', 'Run 8K'];
+	const rest = { unit: '', dueDay: null, missingIsZero: false };
+	addTrackers(username, [{ ...rest, name: 'Run', rule: 'reach', period: null, steps }]);
+	{
+		using db = openDatabase(databasePath);
+		const { id } = findLogin(db, username)!;
+		const today = new Date().toISOString().slice(0, 10);
+		for (const step of listTrackers(db, id)[0].steps.slice(0, 2)) {
+			changeStep(db, id, step.id, null, today);
+		}
+	}
+	await logIn(page, username);
+	await page.goto('/trackers?kind=goal');
+	await page.getByRole('link', { name: 'Delete Run' }).click();
+	await expect(page.getByText('With 2 finished steps.')).toBeVisible();
+	await page.getByRole('button', { name: 'Delete for good' }).click();
+	await expect(page.getByRole('link', { name: 'Run', exact: true })).toHaveCount(0);
+});
 
 test('requests at the same time can’t take the same room', async ({ page }) => {
 	const username = addPerson();
