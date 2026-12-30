@@ -8,7 +8,7 @@
 	let { data }: { data: PageData } = $props();
 </script>
 
-<section class="card">
+<section>
 	<h2>Budgets</h2>
 	<ul>
 		{#each data.budgets as { id, name, unit, period, average, total, change, byPart } (id)}

@@ -51,7 +51,7 @@
 	<title>What your keys did · Pillar</title>
 </svelte:head>
 
-<main class="page">
+<main class="page narrow">
 	<h1>What your keys did</h1>
 	<p>
 		Apps and assistants with one of your <a href={resolve('/settings/keys')}>access keys</a>, newest
@@ -70,7 +70,7 @@
 		</a>
 	</div>
 
-	<section class="card">
+	<section>
 		{#if data.entries.length}
 			<ul>
 				{#each data.entries as entry (entry.id)}
@@ -149,17 +149,12 @@
 
 	li {
 		padding: 16px 0;
-		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
 		overflow-wrap: anywhere;
 	}
 
 	li:first-child {
 		padding-top: 0;
-		border: 0;
-	}
-
-	li:last-child {
-		padding-bottom: 0;
 	}
 
 	li h2 {

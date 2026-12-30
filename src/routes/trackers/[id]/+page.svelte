@@ -22,7 +22,7 @@
 	<title>{tracker.name} · Pillar</title>
 </svelte:head>
 
-<main class="page">
+<main class="page narrow">
 	<h1>{tracker.name}</h1>
 	<p>{describe(tracker, data.today)}, since {formatDay(tracker.startDay)}.</p>
 
@@ -30,7 +30,7 @@
 		<p class="notice" role="alert">{form.message}</p>
 	{/if}
 
-	<form method="POST" action="?/save" class="card fields" {@attach enhance()}>
+	<form method="POST" action="?/save" class="fields" {@attach enhance()}>
 		<div class="wide">
 			<label for="name">Name</label>
 			<input id="name" name="name" maxlength="30" value={tracker.name} required />
@@ -97,7 +97,7 @@
 		<button class="button">Save</button>
 	</form>
 
-	<section class="card">
+	<section>
 		{#if tracker.archivedDay}
 			<p>Archived on {formatDay(tracker.archivedDay)}. Its history is kept.</p>
 			<form method="POST" action="?/restore" {@attach enhance()}>

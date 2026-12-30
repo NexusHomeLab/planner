@@ -41,10 +41,10 @@
 	</ul>
 {/snippet}
 
-<main class="page">
+<main class="page narrow">
 	<h1>Trackers</h1>
 
-	<section class="card">
+	<section>
 		<h2>Track something new</h2>
 		<nav aria-label="Kind">
 			{#each Object.entries(kinds) as [kind, { title, rule }] (kind)}
@@ -131,7 +131,7 @@
 
 	{#each groups as { title, trackers } (title)}
 		{#if trackers.length}
-			<section class="card">
+			<section>
 				<h2>{title}</h2>
 				{@render list(trackers)}
 			</section>
@@ -139,7 +139,7 @@
 	{/each}
 
 	{#if archived.length}
-		<details class="card">
+		<details>
 			<summary>Archived ({archived.length})</summary>
 			{@render list(archived)}
 		</details>
@@ -157,33 +157,33 @@
 	nav a {
 		display: grid;
 		align-content: start;
-		padding: 12px;
-		border: 2px solid transparent;
-		border-radius: 16px;
-		background: var(--soft);
+		padding: 10px 14px;
+		border: 1px solid var(--edge);
+		border-radius: var(--radius);
 		color: inherit;
 		text-decoration: none;
 	}
 
 	nav a[aria-current] {
-		border-color: var(--ink);
-		background: var(--card);
+		border-color: var(--accent);
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+
+	nav a[aria-current] small {
+		color: inherit;
 	}
 
 	ul {
-		margin: 8px 0 0;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	li {
 		display: grid;
-		padding: 8px 0;
-		border-top: 1px solid var(--line);
-	}
-
-	li:first-child {
-		border: 0;
+		padding: 4px 0 12px;
+		border-bottom: 1px solid var(--line);
 	}
 
 	li a {

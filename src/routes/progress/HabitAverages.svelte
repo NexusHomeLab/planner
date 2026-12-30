@@ -26,7 +26,7 @@
 </script>
 
 {#if habits.length}
-	<section class="card">
+	<section>
 		<h2>Average amounts</h2>
 		<ul>
 			{#each habits as { id, name, unit, average, change, needed, byPart } (id)}
