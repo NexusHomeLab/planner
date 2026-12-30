@@ -13,7 +13,7 @@ import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { archiveTracker, createTracker, listTrackers } from '../src/lib/server/db/tracker.ts';
-import { createTodo, finishTodo, listTodos } from '../src/lib/server/db/todo.ts';
+import { createTodo, finishTodo, listPostponed, listTodos } from '../src/lib/server/db/todo.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
 import { getWeeklyChange, setWeeklyChange } from '../src/lib/server/db/weekly-change.ts';
 import { addPerson, databasePath, password } from './person.ts';
@@ -119,6 +119,7 @@ const actions: Record<string, Attempt[]> = {
 	'POST /?/moveTodo': [({ todo }) => ['/?/moveTodo', { todo, to: 'backlog' }]],
 	'POST /todos/[id]?/save': [({ todo }) => [`/todos/${todo}?/save`, { name: 'Changed' }]],
 	'POST /todos/[id]?/delete': [({ todo }) => [`/todos/${todo}?/delete`, {}]],
+	'POST /?/postponeStep': [({ openStep }) => ['/?/postponeStep', { step: openStep }]],
 	'POST /?/finishStep': [({ openStep }) => [`/?/finishStep&day=${day}`, { step: openStep }]],
 	'POST /?/reopenStep': [
 		({ finishedStep }) => [`/?/reopenStep&day=${day}`, { step: finishedStep }]
@@ -476,6 +477,7 @@ function everything(username: string) {
 		tags: listLabels(db, id, 'tag'),
 		weeklyChange: getWeeklyChange(db, id, '9999-12-31'),
 		keys: listKeys(db, id),
-		todos: listTodos(db, id, day)
+		todos: listTodos(db, id, day),
+		postponed: listPostponed(db, id, new Date().toISOString().slice(0, 10))
 	};
 }

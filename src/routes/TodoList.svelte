@@ -3,46 +3,62 @@
 	import { resolve } from '$app/paths';
 	import { keepFocus } from '#lib/keep-focus.ts';
 	import CheckRow from '#lib/CheckRow.svelte';
-	import { dueText, isLate, type Todo } from '#lib/todo.ts';
+	import { formatDaysLeft } from '#lib/format.ts';
+	import { dueText, isLate, type StepTodo, type Todo } from '#lib/todo.ts';
 
-	/** What there is to do today. On an earlier day, only what was finished then. */
+	/** What there is to do today. On an earlier day, only what was finished then. The next step of a goal is a to-do as well. */
 	interface Props {
-		todos: Todo[];
+		todos: (Todo | StepTodo)[];
 		day: string;
 		isToday: boolean;
 		keepDay: string;
 	}
 	let { todos, day, isToday, keepDay }: Props = $props();
 
-	const detail = ({ dueDay, minutes, finishedDay }: Todo) =>
-		finishedDay
-			? ''
-			: [dueDay && dueText(dueDay, day), minutes && `${minutes} min`].filter(Boolean).join(', ');
+	function detail(todo: Todo | StepTodo): string {
+		if (todo.finishedDay) return 'goal' in todo ? `For ${todo.goal.name}` : '';
+		const due = todo.dueDay && dueText(todo.dueDay, day);
+		if (!('goal' in todo)) {
+			return [due, todo.minutes && `${todo.minutes} min`].filter(Boolean).join(', ');
+		}
+		const { name, daysLeft } = todo.goal;
+		return `Next step for ${name}${daysLeft === null ? '' : `, ${formatDaysLeft(daysLeft)}`}`;
+	}
 </script>
 
 <section aria-labelledby="todos">
 	<h2 id="todos">To do</h2>
-	{#each todos as todo (todo.id)}
+	{#each todos as todo ('goal' in todo ? `step ${todo.id}` : todo.id)}
+		{const isStep = $derived('goal' in todo)}
+		{const finished = $derived(todo.finishedDay !== null)}
 		<CheckRow
 			name={todo.name}
-			finished={todo.finishedDay !== null}
-			action="?/{todo.finishedDay ? 'reopenTodo' : 'finishTodo'}{keepDay}"
+			{finished}
+			action="?/{finished ? 'reopen' : 'finish'}{isStep ? 'Step' : 'Todo'}{keepDay}"
 			detail={detail(todo)}
 			late={isLate(todo, day)}
-			href={resolve('/todos/[id]', { id: `${todo.id}` })}
+			href={'goal' in todo
+				? `${resolve('/goals')}#goal-${todo.goal.id}`
+				: resolve('/todos/[id]', { id: `${todo.id}` })}
 		>
 			{#snippet fields()}
 				<input type="hidden" name="day" value={day} />
-				<input type="hidden" name="todo" value={todo.id} />
+				<input type="hidden" name={isStep ? 'step' : 'todo'} value={todo.id} />
 			{/snippet}
-			{#if !todo.finishedDay}
-				<form method="POST" action="?/moveTodo" {@attach enhance(keepFocus())}>
-					<input type="hidden" name="todo" value={todo.id} />
+			{#if !finished}
+				<form
+					method="POST"
+					action="?/{isStep ? 'postponeStep' : 'moveTodo'}"
+					{@attach enhance(keepFocus())}
+				>
+					<input type="hidden" name={isStep ? 'step' : 'todo'} value={todo.id} />
 					<button
 						class="move"
 						name="to"
 						value="backlog"
-						aria-label="Move {todo.name} to the backlog"
+						aria-label={isStep
+							? `Hide ${todo.name} until tomorrow`
+							: `Move ${todo.name} to the backlog`}
 					>
 						Later
 					</button>

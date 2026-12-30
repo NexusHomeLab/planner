@@ -14,15 +14,26 @@ export interface Todo {
 	inBacklog: boolean;
 }
 
+/** A step of a goal on the list. */
+export interface StepTodo {
+	id: number;
+	name: string;
+	dueDay: string | null;
+	finishedDay: string | null;
+	goal: { id: number; name: string; daysLeft: number | null };
+}
+
+type Dated = Pick<Todo, 'dueDay' | 'finishedDay'>;
+
 /** What's due by now first, and what's finished last. The others stay in the order they were added. */
-export function inOrder(todos: Todo[], today: string): Todo[] {
-	const place = ({ finishedDay, dueDay }: Todo) =>
+export function inOrder<T extends Dated>(todos: T[], today: string): T[] {
+	const place = ({ finishedDay, dueDay }: T) =>
 		finishedDay ? '2' : dueDay && dueDay <= today ? `0${dueDay}` : '1';
 	const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 	return todos.toSorted((a, b) => compare(place(a), place(b)));
 }
 
-export const isLate = ({ dueDay, finishedDay }: Todo, today: string) =>
+export const isLate = ({ dueDay, finishedDay }: Dated, today: string) =>
 	finishedDay === null && dueDay !== null && dueDay < today;
 
 /** `Due today`, `3 days late` or `By 5 January`. */

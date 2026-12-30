@@ -262,5 +262,8 @@ export const migrations = [
 		in_backlog INTEGER NOT NULL DEFAULT 0 CHECK (in_backlog IN (0, 1))
 	) STRICT;
 	CREATE INDEX todo_user ON todo (user_id);
+	`,
+	/* 13: a step can be kept off the to-do list for a day. */ `
+	ALTER TABLE tracker_step ADD COLUMN later_day TEXT CHECK (later_day IS date(later_day));
 	`
 ];

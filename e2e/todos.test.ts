@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addDays, localDay } from '../src/lib/day.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
+import { listTrackers, archiveTracker } from '../src/lib/server/db/tracker.ts';
 import { createTodo, listTodos } from '../src/lib/server/db/todo.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
-import { addPerson, databasePath, logIn } from './person.ts';
+import { addPerson, addTrackers, databasePath, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const list = (page: Page) => page.getByRole('region', { name: 'To do' });
@@ -130,4 +131,67 @@ test('on a phone, the backlog is one line with its number of items', async ({ pa
 	await expect(moved).toBeVisible();
 	const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
 	expect(scrollWidth).toBe(clientWidth);
+});
+
+const goal = { rule: 'reach', period: null, unit: '', dueDay: null, missingIsZero: false } as const;
+
+test('the next step of a goal is on the list, and finishing it finishes it everywhere', async ({
+	page
+}) => {
+	const username = addPerson();
+	const steps = ['Choose the dates', 'Book the train'];
+	addTrackers(username, [
+		{ ...goal, name: 'Trip', dueDay: addDays(today, 60), steps },
+		{ ...goal, name: 'Savings', unit: '$', amount: 900 }
+	]);
+	await logIn(page, username);
+	await expect(page.getByRole('heading', { name: 'Goals' })).toHaveCount(0);
+	await expect(list(page).getByRole('checkbox')).toHaveCount(1);
+	await expect(list(page)).toContainText('Next step for Trip, 60 days left');
+
+	const box = (name: string) => page.getByRole('checkbox', { name });
+	await box('Choose the dates').click();
+	await expect(box('Choose the dates')).toBeChecked();
+	await expect(box('Book the train')).not.toBeChecked();
+	await page.getByRole('link', { name: 'Choose the dates' }).click();
+	await expect(page).toHaveURL(/\/goals#goal-/);
+	await expect(box('Choose the dates')).toBeChecked();
+	await expect(page.getByRole('link', { name: 'Trip 1 of 2 steps' })).toBeVisible();
+
+	await box('Choose the dates').click();
+	await expect(box('Choose the dates')).not.toBeChecked();
+	await page.getByRole('link', { name: 'Habits', exact: true }).click();
+	await expect(list(page).getByRole('checkbox')).toHaveCount(1);
+	await expect(box('Choose the dates')).not.toBeChecked();
+
+	// Off the list until tomorrow, and not in the backlog.
+	await page.getByRole('button', { name: 'Hide Choose the dates until tomorrow' }).click();
+	await expect(list(page).getByRole('checkbox')).toHaveCount(0);
+	await openBacklog(page);
+	await expect(backlog(page)).not.toContainText('Choose the dates');
+	using db = openDatabase(databasePath);
+	db.exec(`UPDATE tracker_step SET later_day = '${addDays(today, -1)}' WHERE later_day = '${today}'
+		AND tracker_id IN (SELECT id FROM tracker WHERE user_id = ${findLogin(db, username)!.id})`);
+	await page.reload();
+	await expect(box('Choose the dates')).toBeVisible();
+});
+
+test('a goal that’s finished or archived has no step on the list', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{ ...goal, name: 'One step', steps: ['Only step'] },
+		{ ...goal, name: 'Archived', steps: ['Never done'] }
+	]);
+	{
+		using db = openDatabase(databasePath);
+		const { id } = findLogin(db, username)!;
+		const archived = listTrackers(db, id).find(({ name }) => name === 'Archived')!;
+		archiveTracker(db, id, archived.id, today);
+	}
+	await logIn(page, username);
+	await expect(list(page).getByRole('checkbox')).toHaveCount(1);
+	await page.getByRole('checkbox', { name: 'Only step' }).click();
+	await expect(page.getByRole('checkbox', { name: 'Only step' })).toBeChecked();
+	await expect(list(page).getByRole('checkbox')).toHaveCount(1);
+	await expect(list(page)).toContainText('For One step');
 });

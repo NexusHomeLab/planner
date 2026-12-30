@@ -8,14 +8,22 @@ import { targetOn } from '#lib/tracker.ts';
 import { changeEntry, listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
-import { createTodo, finishTodo, listTodos, moveTodo, reopenTodo } from '#lib/server/db/todo.ts';
+import {
+	createTodo,
+	finishTodo,
+	listPostponed,
+	listTodos,
+	moveTodo,
+	postponeStep,
+	reopenTodo
+} from '#lib/server/db/todo.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay, usableDay } from '#lib/server/chosen-day.ts';
 import { parseTodo } from '#lib/server/todo-form.ts';
-import { inOrder } from '#lib/todo.ts';
+import { inOrder, type StepTodo } from '#lib/todo.ts';
 import { parseAmount, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -34,7 +42,19 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		tag: listChoices(db(), userId, 'tag', day)
 	};
 	const mood = moods.get(day);
-	const todos = inOrder(listTodos(db(), userId, day), today);
+	const isToday = day === today;
+	const todos = listTodos(db(), userId, day);
+	const later = listPostponed(db(), userId, day);
+	/** The next step of each goal, and those finished that day. */
+	const steps = active.flatMap(({ tracker, days }): StepTodo[] => {
+		const { daysLeft, nextStep } = goalProgress(tracker, days, day);
+		const goal = { id: tracker.id, name: tracker.name, daysLeft };
+		return tracker.steps
+			.filter((step) =>
+				step === nextStep ? isToday && !later.has(step.id) : step.finishedDay === day
+			)
+			.map(({ id, name, finishedDay }) => ({ id, name, finishedDay, dueDay: null, goal }));
+	});
 	return {
 		day,
 		today,
@@ -75,30 +95,14 @@ export const load: PageServerLoad = ({ locals, url }) => {
 					amount: days.get(day) ?? null
 				};
 			}),
-		goals: active
-			.filter(({ tracker }) => tracker.rule === 'reach')
-			.map(({ tracker, days }) => {
-				const { id, name, unit, steps } = tracker;
-				const { reached, target, pace, daysLeft, nextStep } = goalProgress(tracker, days, day);
-				return {
-					id,
-					name,
-					unit,
-					value: reached,
-					target,
-					pace,
-					daysLeft,
-					amount: days.get(day) ?? null,
-					hasSteps: steps.length > 0,
-					steps: steps.length
-						? { next: nextStep, finishedThatDay: steps.filter((step) => step.finishedDay === day) }
-						: undefined
-				};
-			}),
 		mood: mood ? { value: mood.value, note: mood.note } : null,
 		/** On an earlier day only what was finished then, because the list and the backlog are about now. */
-		todos: todos.filter(({ inBacklog, finishedDay }) =>
-			day === today ? finishedDay || !inBacklog : finishedDay
+		todos: inOrder(
+			[
+				...todos.filter(({ inBacklog, finishedDay }) => finishedDay ?? (isToday && !inBacklog)),
+				...steps
+			],
+			today
 		),
 		backlog: todos.filter(({ inBacklog, finishedDay }) => inBacklog && !finishedDay),
 		choices,
@@ -165,6 +169,12 @@ export const actions: Actions = {
 		);
 	},
 	set: setTotal,
+	postponeStep: async ({ locals, request }) => {
+		const { id: userId, today } = signedIn(locals);
+		const stepId = Number(text(await request.formData(), 'step'));
+		if (postponeStep(db(), userId, stepId, today)) return { message: 'Back on the list tomorrow.' };
+		return fail(409, { message: 'That step has changed since. Nothing was saved.' });
+	},
 	finishStep: (event) => step(event, true),
 	reopenStep: (event) => step(event, false),
 	undo,

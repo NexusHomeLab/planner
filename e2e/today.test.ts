@@ -288,67 +288,33 @@ test('a budget’s total for the day can be lowered, set to 0, cleared and undon
 	expect(overflow).toBe(0);
 });
 
-test('a goal goes up by amounts or by finishing steps', async ({ page }) => {
-	const username = addPerson();
-	addTrackers(username, [
-		{ ...common, name: 'Read 5 books', unit: 'books', rule: 'reach', period: null, amount: 5 },
-		{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['Run 2K', 'Run 4K'] }
-	]);
-	await logIn(page, username);
-	await page.getByLabel('Total for Read 5 books', { exact: true }).fill('1');
-	await page.getByRole('button', { name: 'Save total for Read 5 books' }).click();
-	await expect(page.getByText('1 of 5 books')).toBeVisible();
-	await expect(page.getByText('20%', { exact: true })).toBeVisible();
-
-	await page.getByRole('button', { name: 'Finish “Run 2K”' }).click();
-	await expect(page.getByText('1 of 2 steps')).toBeVisible();
-	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(page.getByText('0 of 2 steps')).toBeVisible();
-	await page.getByRole('button', { name: 'Finish “Run 2K”' }).click();
-	await page.getByRole('button', { name: 'Finish “Run 4K”' }).click();
-	await expect(page.getByText('2 of 2 steps')).toBeVisible();
-	await page.getByRole('button', { name: 'Not finished: Run 4K' }).click();
-	await expect(page.getByRole('button', { name: 'Finish “Run 4K”' })).toBeVisible();
-});
-
-test('a total for a week, a month or a goal is for the chosen day only', async ({ page }) => {
+test('a total for a week or a month is for the chosen day only', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [
 		{ ...common, name: 'Eating out', unit: '$', rule: 'under', period: 'month', amount: 200 },
-		{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'day', amount: 5 },
-		{ ...common, name: 'Savings', unit: '$', rule: 'reach', period: null, amount: 100 }
+		{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'day', amount: 5 }
 	]);
 	const [day, before] = ['2026-07-08', '2026-07-07'];
 	addEntries(username, 'Eating out', [[before, 30]]);
-	addEntries(username, 'Savings', [
-		[before, 10],
-		[day, 20]
-	]);
 	await logIn(page, username);
 	await page.goto(`/?day=${day}`);
 	const total = (name: string) => page.getByLabel(`Total for ${name}`, { exact: true });
 	const forOneDay = 'For this day only';
 	await expect(total('Eating out')).toHaveAccessibleDescription(forOneDay);
-	await expect(total('Savings')).toHaveAccessibleDescription(forOneDay);
 	await expect(total('Snacks')).toHaveAccessibleDescription('');
 
 	await expect(total('Eating out')).toHaveValue('');
 	await total('Eating out').fill('5');
 	await total('Eating out').press('Enter');
 	await expect(page.getByText('$35 of $200 that month')).toBeVisible();
-	await expect(total('Savings')).toHaveValue('20');
-	await total('Savings').fill('15');
-	await total('Savings').press('Enter');
-	await expect(page.getByText('$25 of $100')).toBeVisible();
-	await total('Savings').fill('');
-	await total('Savings').press('Enter');
-	await expect(page.getByText('$10 of $100')).toBeVisible();
+	await total('Eating out').fill('');
+	await total('Eating out').press('Enter');
+	await expect(page.getByText('$30 of $200 that month')).toBeVisible();
 	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(page.getByText('$25 of $100')).toBeVisible();
+	await expect(page.getByText('$35 of $200 that month')).toBeVisible();
 
 	await page.getByRole('link', { name: 'Previous day' }).click();
 	await expect(total('Eating out')).toHaveValue('30');
-	await expect(total('Savings')).toHaveValue('10');
 });
 
 test('fields and buttons line up in every row, and fill a narrow one', async ({ page }) => {
@@ -362,8 +328,7 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 			rule: 'under',
 			period: 'week',
 			amount: 9
-		},
-		{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['A step with a long name', 'B'] }
+		}
 	]);
 	await logIn(page, username);
 	// Only the one for to-dos: a total is saved, not added to.
@@ -380,11 +345,9 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 	const drink = await field('Drink water');
 	const done = await box('Mark done: Stretch');
 	const budget = await field('A budget with quite a long name');
-	const step = await box('Finish “A step');
 	expect([done.x, done.width]).toEqual([drink.x, drink.width]);
 	expect(budget.width).toBe(drink.width);
-	expect(step.width).toBe(drink.width);
-	for (const { height } of [drink, done, step]) expect(height).toBeGreaterThanOrEqual(44);
+	for (const { height } of [drink, done]) expect(height).toBeGreaterThanOrEqual(44);
 	if (page.viewportSize()!.width === 375) {
 		// 20 px beside the page, on both sides.
 		expect([drink.x, drink.width]).toEqual([20, 335]);
@@ -396,25 +359,23 @@ test('the columns fill up separately, and the keyboard goes part by part', async
 	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
 	addTrackers(username, [
 		...Array.from({ length: 10 }, (_, i) => ({ ...habit, name: `Habit ${i}` })),
-		{ ...common, name: 'Snacks', rule: 'under', period: 'day', amount: 5 },
-		{ ...common, name: 'Savings', rule: 'reach', period: null, amount: 100 }
+		{ ...common, name: 'Snacks', rule: 'under', period: 'day', amount: 5 }
 	]);
 	await logIn(page, username);
-	const names = ['Habits', 'Budgets', 'Goals', 'Mood'];
+	const names = ['Habits', 'Budgets', 'Mood'];
 	const boxes = await Promise.all(
 		names.map(async (name) => {
 			const heading = page.getByRole('heading', { name, exact: true });
 			return (await page.locator('section').filter({ has: heading }).boundingBox())!;
 		})
 	);
-	const [habits, budgets, goals, mood] = boxes;
+	const [habits, budgets, mood] = boxes;
 	const under = (lower: typeof habits, upper: typeof habits, gap = 40) =>
 		expect(lower.y).toBeCloseTo(upper.y + upper.height + gap, 0);
 	const phone = page.viewportSize()!.width === 375;
 	under(budgets, habits);
-	under(goals, budgets);
 	if (phone) {
-		under(mood, goals, 44);
+		under(mood, budgets, 44);
 	} else {
 		expect(mood.y).toBe(habits.y);
 		expect(mood.width).toBeLessThan(habits.width);
@@ -429,7 +390,7 @@ test('the columns fill up separately, and the keyboard goes part by part', async
 		);
 		if (card && card !== passed.at(-1)) passed.push(card);
 	}
-	expect(passed).toEqual(['Budgets', 'Goals', 'Mood']);
+	expect(passed).toEqual(['Budgets', 'Mood']);
 
 	const columns = await page
 		.locator('.scale')

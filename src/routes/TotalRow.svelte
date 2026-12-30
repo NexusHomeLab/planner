@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import ProgressBar from '#lib/ProgressBar.svelte';
 	import EditLink from './EditLink.svelte';
 	import LogRow from './LogRow.svelte';
 	import TotalField from './TotalField.svelte';
-	import type { Step } from '#lib/tracker.ts';
 
-	/** A budget or a goal: its bar, and a field for the day's total or a button to finish the next step. */
+	/** A budget or a goal with its bar, and with a field for the day's total if there's a day to log on. */
 	interface Props {
 		row: {
 			id: number;
@@ -17,8 +15,6 @@
 			pace: number | null;
 			/** What was logged on `day` alone. Null when nothing was. */
 			amount?: number | null;
-			/** Only for goals with steps, which have no amounts. */
-			steps?: { next: Step | null; finishedThatDay: Step[] };
 		};
 		/** The day to log on. Without it, the row is only shown. */
 		day?: string;
@@ -56,38 +52,18 @@
 			</div>
 			<EditLink id={row.id} name={row.name} />
 			{#snippet control()}
-				{#if !row.steps}
-					<TotalField
-						id={row.id}
-						name={row.name}
-						unit={row.unit}
-						amount={row.amount ?? null}
-						{day}
-						{keepDay}
-						{oneDay}
-					/>
-				{:else if row.steps.next}
-					<form method="POST" action="?/finishStep{keepDay}" {@attach enhance()}>
-						<input type="hidden" name="day" value={day} />
-						<input type="hidden" name="step" value={row.steps.next.id} />
-						<button class="pill">Finish “{row.steps.next.name}”</button>
-					</form>
-				{/if}
+				<TotalField
+					id={row.id}
+					name={row.name}
+					unit={row.unit}
+					amount={row.amount ?? null}
+					{day}
+					{keepDay}
+					{oneDay}
+				/>
 			{/snippet}
 		</LogRow>
 		{@render bar()}
-		{#each row.steps?.finishedThatDay as step (step.id)}
-			<LogRow>
-				<span>Finished “{step.name}”</span>
-				{#snippet control()}
-					<form method="POST" action="?/reopenStep{keepDay}" {@attach enhance()}>
-						<input type="hidden" name="day" value={day} />
-						<input type="hidden" name="step" value={step.id} />
-						<button class="pill" aria-label="Not finished: {step.name}">Not finished</button>
-					</form>
-				{/snippet}
-			</LogRow>
-		{/each}
 	{:else}
 		<div class="line">
 			<h3>{row.name}</h3>
@@ -131,11 +107,5 @@
 
 	small {
 		display: block;
-	}
-
-	button {
-		width: 100%;
-		overflow-wrap: anywhere;
-		white-space: normal;
 	}
 </style>

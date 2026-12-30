@@ -113,24 +113,29 @@ export function describe(tracker: Tracker, day: string): string {
 }
 
 /** How far along a goal is, such as `60%` and `3 of 5 steps, 93 days left`. */
-export function goalStatus(
-	goal: { value: number; target: number; unit: string; daysLeft: number | null; hasSteps: boolean },
-	isToday = true
-): { headline: string; detail: string } {
+export function goalStatus(goal: {
+	value: number;
+	target: number;
+	unit: string;
+	daysLeft: number | null;
+	hasSteps: boolean;
+}): { headline: string; detail: string } {
 	const { value, target, unit, daysLeft, hasSteps } = goal;
 	const headline = `${Math.min(100, Math.floor((value / target) * 100))}%`;
 	const amounts = hasSteps
 		? `${value} of ${target} ${target === 1 ? 'step' : 'steps'}`
 		: `${formatAmount(value, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
-	if (daysLeft === null) return { headline, detail: amounts };
+	return {
+		headline,
+		detail: daysLeft === null ? amounts : `${amounts}, ${formatDaysLeft(daysLeft)}`
+	};
+}
+
+/** `60 days left`, `due today` or `due 3 days ago`. */
+export function formatDaysLeft(daysLeft: number): string {
+	if (daysLeft === 0) return 'due today';
 	const days = `${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'day' : 'days'}`;
-	const due =
-		daysLeft === 0
-			? `due ${isToday ? 'today' : 'that day'}`
-			: daysLeft > 0
-				? `${days} left`
-				: `due ${days} ago`;
-	return { headline, detail: `${amounts}, ${due}` };
+	return daysLeft > 0 ? `${days} left` : `due ${days} ago`;
 }
 
 /** The whole week, month or year from `first` to `last`, such as `21 to 27 December 2026` or `2026`. */

@@ -56,6 +56,33 @@ export function createTodo(
 	return Number(lastInsertRowid);
 }
 
+/** Keeps a step of a goal off the list on `day`. It's back the next day, because it belongs to its goal. */
+export function postponeStep(
+	db: DatabaseSync,
+	userId: number,
+	stepId: number,
+	day: string
+): boolean {
+	const { changes } = db
+		.prepare(
+			`UPDATE tracker_step SET later_day = ? WHERE id = ? AND finished_day IS NULL
+			AND tracker_id IN (SELECT id FROM tracker WHERE user_id = ?)`
+		)
+		.run(day, stepId, userId);
+	return changes === 1;
+}
+
+/** The ids of the steps that are kept off the list on `day`. */
+export function listPostponed(db: DatabaseSync, userId: number, day: string): Set<number> {
+	const rows = db
+		.prepare(
+			`SELECT tracker_step.id FROM tracker_step JOIN tracker ON tracker.id = tracker_id
+			WHERE user_id = ? AND later_day = ?`
+		)
+		.all(userId, day) as { id: number }[];
+	return new Set(rows.map(({ id }) => id));
+}
+
 /* The rest return whether the person has such a to-do, in the state that the change needs. */
 
 export function updateTodo(
