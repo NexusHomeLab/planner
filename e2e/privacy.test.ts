@@ -64,6 +64,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 			`/progress?by=${by}`,
 			`/progress?by=${by}&day=${day}`
 		]),
+	'GET /week': () => ['/week', `/week?day=${day}`],
 	'GET /trackers': (ids) => ['/trackers', '/trackers?kind=goal', `/trackers?delete=${ids.budget}`],
 	'GET /trackers/[id]': (ids) => [
 		`/trackers/${ids.budget}`,

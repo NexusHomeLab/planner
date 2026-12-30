@@ -17,7 +17,11 @@
 	] as const;
 
 	/** Pages that go on with the dark top themselves, and put the steps below it. */
-	const goesOn = $derived(!page.error && page.route.id === '/');
+	const goesOn = $derived(!page.error && (page.route.id === '/' || page.route.id === '/week'));
+
+	/** The week is a part of Today. */
+	const isCurrent = (path: string) =>
+		page.url.pathname === path || (path === '/' && page.route.id === '/week');
 </script>
 
 <svelte:head>
@@ -30,7 +34,7 @@
 			<a class="brand" href={resolve('/')}>Pillar</a>
 			<nav aria-label="Pages">
 				{#each pages as { path, title } (path)}
-					<a href={resolve(path)} aria-current={page.url.pathname === path ? 'page' : undefined}>
+					<a href={resolve(path)} aria-current={isCurrent(path) ? 'page' : undefined}>
 						{title}
 					</a>
 				{/each}

@@ -4,7 +4,9 @@ import {
 	formatAmount,
 	formatPart,
 	formatPeriod,
+	formatShortAmount,
 	formatTime,
+	formatWeek,
 	formatWeekday,
 	goalStatus
 } from './format.ts';
@@ -22,6 +24,22 @@ test.each([
 	[1, '', '1']
 ])('%d in %j is %s', (amount, unit, text) => {
 	expect(formatAmount(amount, unit)).toBe(text);
+});
+
+test.each([
+	[8.1, 'hours', '8.1'],
+	[7300, 'steps', '7,300'],
+	[10400, 'steps', '10.4K'],
+	[14, '$', '$14'],
+	[4.55, '$', '$4.6'],
+	[120.5, '$', '$121']
+])('%d in %j is %s in a small box', (amount, unit, text) => {
+	expect(formatShortAmount(amount, unit)).toBe(text);
+});
+
+test('a week is written with its months', () => {
+	expect(formatWeek('2026-12-28', '2027-01-03')).toBe('28 December to 3 January');
+	expect(formatWeek('2026-12-07', '2026-12-13')).toBe('7 to 13 December');
 });
 
 test('a day is written with its weekday', () => {
