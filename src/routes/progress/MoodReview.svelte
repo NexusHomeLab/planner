@@ -3,7 +3,6 @@
 	import { addDays, periodAround } from '#lib/day.ts';
 	import { formatMonth, formatWeekday } from '#lib/format.ts';
 	import { moods } from '#lib/mood.ts';
-	import MoodIcon from '#lib/MoodIcon.svelte';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import type { PageData } from './$types';
 
@@ -66,7 +65,13 @@
 			<h3>{formatWeekday(data.day)}</h3>
 			{#if data.dayMood}
 				<p class="mood">
-					<MoodIcon value={data.dayMood.value} />
+					<b
+						aria-hidden="true"
+						style:background="var(--score-{data.dayMood.value})"
+						style:color="var(--on-score-{data.dayMood.value})"
+					>
+						{data.dayMood.value}
+					</b>
 					{[moods[data.dayMood.value - 1], ...data.dayMood.feelings, ...data.dayMood.tags].join(
 						', '
 					)}
@@ -100,7 +105,7 @@
 				{#each data.moodCounts as count, i (i)}
 					<li aria-label="Mood {i + 1}: {count} {count === 1 ? 'day' : 'days'}">
 						<span class="column">
-							<i style:height="{(count / most) * 100}%" style:background="var(--glass-{i + 1})"></i>
+							<i style:height="{(count / most) * 100}%" style:background="var(--score-{i + 1})"></i>
 						</span>
 						{i + 1} <b>{count || '–'}</b>
 					</li>
@@ -115,7 +120,7 @@
 							{#if value !== null}
 								<i
 									style:height="{(value / 10) * 100}%"
-									style:background="var(--glass-{Math.round(value)})"
+									style:background="var(--score-{Math.round(value)})"
 								></i>
 							{/if}
 						</span>
@@ -198,7 +203,7 @@
 	.day {
 		margin-top: 16px;
 		padding: 16px;
-		border-radius: 18px;
+		border-radius: var(--radius);
 		background: var(--soft);
 		overflow-wrap: anywhere;
 	}
@@ -217,9 +222,12 @@
 		align-items: center;
 	}
 
-	.mood > :global(svg) {
+	.mood b {
 		flex: none;
-		width: 40px;
+		width: 36px;
+		border-radius: 2px;
+		line-height: 36px;
+		text-align: center;
 	}
 
 	.habit {
@@ -273,7 +281,6 @@
 	.column i {
 		position: absolute;
 		inset: auto 0 0;
-		border-radius: 4px 4px 0 0;
 	}
 
 	.difference {
@@ -290,13 +297,11 @@
 	.axis i {
 		position: absolute;
 		inset: 0 auto 0 50%;
-		border-radius: 0 4px 4px 0;
-		background: var(--accent);
+		background: var(--bar);
 	}
 
 	.axis .lower {
 		inset: 0 50% 0 auto;
-		border-radius: 4px 0 0 4px;
-		background: var(--within);
+		background: var(--mute);
 	}
 </style>

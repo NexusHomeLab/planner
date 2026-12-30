@@ -40,41 +40,27 @@
 	--step-2: light-dark(#dcd6d5, #a2979a);
 	--step-3: light-dark(#bcb3b3, #5f5257);
 
-	/* Older names, until everything that uses them has the new look. */
-	--focus: var(--accent);
-	--within: var(--bar);
-	--quote: var(--soft);
-	--toast: var(--porphyry);
-	--on-toast: var(--marble);
-	--tag-6: var(--tag-1);
-	--tag-7: var(--tag-2);
-	--tag-8: var(--tag-3);
-
-	/* The weather and the stained glass for moods, from 1 to 10. The same day and night. */
-	--cloud-dark: #54648f;
-	--cloud-grey: #7f92b8;
-	--cloud: #c3d3e8;
-	--cloud-light: #eef3fa;
-	--rain: #2f62d9;
-	--sun: #fbb73a;
-	--rainbow-1: #e8604c;
-	--rainbow-3: #3f8fd8;
-	--glass-1: #45203c;
-	--glass-2: #75233f;
-	--glass-3: #a52f45;
-	--glass-4: #d0452f;
-	--glass-5: #e4703a;
-	--glass-6: #ee9a3d;
-	--glass-7: #f5bf3f;
-	--glass-8: #f0dc55;
-	--glass-9: #c9e265;
-	--glass-10: #9fe07f;
-	--glass-empty: #edf4fa;
-	--glass-later: #4a527e;
-	--glass-outside: #39406a;
-	--glass-lead: #2b3157;
-	--glass-frame: #d9cdb8;
-	--glass-shine: #ffffff59;
+	/* The scores from 1 to 10, from porphyry to aged bronze, and the text on them. The same in both modes. */
+	--score-1: #4a1a2b;
+	--score-2: #6b2a38;
+	--score-3: #874147;
+	--score-4: #9f5b56;
+	--score-5: #bd8670;
+	--score-6: #cfab87;
+	--score-7: #d8c9a0;
+	--score-8: #b9c3a4;
+	--score-9: #8fae9c;
+	--score-10: #6a9f8d;
+	--on-score-1: #fff;
+	--on-score-2: #fff;
+	--on-score-3: #fff;
+	--on-score-4: #fff;
+	--on-score-5: #1f191c;
+	--on-score-6: #1f191c;
+	--on-score-7: #1f191c;
+	--on-score-8: #1f191c;
+	--on-score-9: #1f191c;
+	--on-score-10: #1f191c;
 }
 
 /* Someone's own choice, from Settings. */

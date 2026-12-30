@@ -22,8 +22,8 @@
 		width: 16px;
 		height: 12px;
 		margin-right: 6px;
-		border-radius: 3px;
-		background: var(--within);
+		border-radius: 1px;
+		background: var(--good);
 	}
 
 	.legend .missed {

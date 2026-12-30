@@ -28,9 +28,10 @@
 		max-width: calc(100% - 32px);
 		min-height: 52px;
 		padding: 4px 18px;
-		border-radius: 14px;
-		background: var(--toast);
-		color: var(--on-toast);
+		border: 1px solid var(--porphyry-line);
+		border-radius: var(--radius);
+		background: var(--porphyry);
+		color: var(--marble);
 		overflow-wrap: anywhere;
 		translate: -50%;
 	}

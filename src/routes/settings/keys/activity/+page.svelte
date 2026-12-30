@@ -168,8 +168,8 @@
 
 	li strong {
 		padding: 2px 12px;
-		border-radius: 14px;
-		background: var(--quote);
+		border-radius: var(--radius);
+		background: var(--soft);
 		font-size: 14px;
 	}
 

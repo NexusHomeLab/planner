@@ -16,7 +16,7 @@ const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
 
 test('a mood can be saved, changed and removed', async ({ page }) => {
 	await logIn(page, addPerson());
-	await expect(page.getByText('0 of')).toContainText('this month have a mood');
+	await expect(page.getByText('0 of')).toContainText(/days logged this month/);
 	await expect(page.getByRole('button', { name: 'Remove mood' })).toBeHidden();
 
 	await page.locator('.moods').getByText('3', { exact: true }).click();
@@ -31,7 +31,7 @@ test('a mood can be saved, changed and removed', async ({ page }) => {
 	await page.getByLabel('How was your day?').fill('An invented line');
 	await page.getByRole('button', { name: 'Save mood' }).click();
 	await expect(page.getByRole('status')).toContainText('Mood saved.');
-	await expect(page.getByText('1 of')).toContainText('this month have a mood');
+	await expect(page.getByText('1 of')).toContainText(/days logged this month/);
 
 	await page.reload();
 	await expect(page.getByRole('radio', { name: 'Mood 3 of 10' })).toBeChecked();
@@ -59,7 +59,7 @@ test('yesterday has its own mood', async ({ page }) => {
 	await page.locator('.moods').getByText('10', { exact: true }).click();
 	await page.goto(`/?day=${yesterday}`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(formatWeekday(yesterday));
-	await expect(page.getByText('0 of')).toContainText('month have a mood');
+	await expect(page.getByText('0 of')).toContainText('days logged');
 	await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
 	await page.locator('.moods').getByText('1', { exact: true }).click();
 	await page.getByRole('button', { name: 'Save mood' }).click();

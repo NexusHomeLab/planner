@@ -19,17 +19,15 @@
 <style>
 	.bar {
 		position: relative;
-		height: 14px;
+		height: 7px;
 		margin: 10px 0 8px;
-		border-radius: 9px;
 		background: var(--line);
 	}
 
 	i {
 		position: absolute;
 		inset: 0 auto 0 0;
-		border-radius: 9px;
-		background: var(--accent);
+		background: var(--bar);
 		transition: width 0.5s ease-out;
 	}
 
@@ -39,10 +37,9 @@
 
 	u {
 		position: absolute;
-		inset: -4px auto -4px;
-		width: 3px;
+		inset: -5px auto;
+		width: 2px;
 		margin-left: -1px;
-		border-radius: 2px;
 		background: var(--ink);
 	}
 </style>
