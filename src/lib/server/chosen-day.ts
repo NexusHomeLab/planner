@@ -18,3 +18,17 @@ export function chosenDay(url: URL, today: string): string {
 	if (!day) error(404, 'There is nothing to see on that day.');
 	return day;
 }
+
+/**
+ * The day shown on the form, which may be yesterday by the time it is submitted.
+ * Keep the addressed day as a fallback for old forms and explicit past-day requests.
+ */
+export function submittedDay(url: URL, today: string, form: FormData): string {
+	const addressed = chosenDay(url, today);
+	const value = form.get('day');
+	if (value === null) return addressed;
+	const day = typeof value === 'string' ? usableDay(value, today) : undefined;
+	if (!day || (url.searchParams.has('day') && day !== addressed))
+		error(404, 'There is nothing to see on that day.');
+	return day;
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import ProgressBar from '#lib/ProgressBar.svelte';
+	import { dayAction } from './day-action.ts';
 	import EditLink from './EditLink.svelte';
 	import LogRow from './LogRow.svelte';
 	import TotalField from './TotalField.svelte';
@@ -21,6 +22,7 @@
 		};
 		/** The day to log on. Without it, the row is only shown. */
 		day?: string;
+		viewDay?: string;
 		/** Whether the row's numbers are for longer than that day. */
 		oneDay?: boolean;
 		/** The most important number. */
@@ -28,7 +30,7 @@
 		detail: string;
 		over?: boolean;
 	}
-	let { row, day, oneDay = false, headline, detail, over = false }: Props = $props();
+	let { row, day, viewDay, oneDay = false, headline, detail, over = false }: Props = $props();
 
 	const share = $derived(row.value / row.target);
 </script>
@@ -55,9 +57,17 @@
 			<EditLink id={row.id} name={row.name} />
 			{#snippet control()}
 				{#if !row.steps}
-					<TotalField id={row.id} name={row.name} amount={row.amount ?? null} {day} {oneDay} />
+					<TotalField
+						id={row.id}
+						name={row.name}
+						amount={row.amount ?? null}
+						{day}
+						{viewDay}
+						{oneDay}
+					/>
 				{:else if row.steps.next}
-					<form method="POST" action="?/finishStep&day={day}" {@attach enhance()}>
+					<form method="POST" action={dayAction('finishStep', viewDay)} {@attach enhance()}>
+						<input type="hidden" name="day" value={day} />
 						<input type="hidden" name="step" value={row.steps.next.id} />
 						<button class="pill">Finish “{row.steps.next.name}”</button>
 					</form>
@@ -69,7 +79,8 @@
 			<LogRow>
 				<span>Finished “{step.name}”</span>
 				{#snippet control()}
-					<form method="POST" action="?/reopenStep&day={day}" {@attach enhance()}>
+					<form method="POST" action={dayAction('reopenStep', viewDay)} {@attach enhance()}>
+						<input type="hidden" name="day" value={day} />
 						<input type="hidden" name="step" value={step.id} />
 						<button class="pill" aria-label="Not finished: {step.name}">Not finished</button>
 					</form>

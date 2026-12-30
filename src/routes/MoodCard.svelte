@@ -2,12 +2,14 @@
 	import { enhance } from '$app/forms';
 	import { moods, type LabelKind } from '#lib/mood.ts';
 	import MoodMonth from '#lib/MoodMonth.svelte';
+	import { dayAction } from './day-action.ts';
 	import LabelPicker from './LabelPicker.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	const isToday = $derived(data.day === data.today);
+	const viewDay = $derived(isToday ? undefined : data.day);
 	const chosen = (choices: PageData['choices']['tag']) =>
 		choices.filter((choice) => choice.chosen).map(({ id }) => id);
 	// As text, so loading the same mood again doesn't throw away what's being filled in.
@@ -45,7 +47,7 @@
 	<details>
 		<summary>{title}</summary>
 		<!-- The lists belong to no day, but the day keeps this page open. -->
-		<form method="POST" action="?/setLabels&day={data.day}">
+		<form method="POST" action={dayAction('setLabels', viewDay)}>
 			<input type="hidden" name="kind" value={kind} />
 			<div class="names">
 				{#each data.choices[kind].filter(({ listed }) => listed) as { id, name } (id)}
@@ -74,7 +76,7 @@
 	</div>
 	<form
 		method="POST"
-		action="?/setMood&day={data.day}"
+		action={dayAction('setMood', viewDay)}
 		class="parts"
 		{@attach enhance(
 			() =>
@@ -82,6 +84,7 @@
 					update({ reset: false })
 		)}
 	>
+		<input type="hidden" name="day" value={data.day} />
 		<div>
 			<label for="note">How was your day?</label>
 			<input
@@ -131,7 +134,7 @@
 		<div class="actions">
 			<button class="button">Save mood</button>
 			{#if mood}
-				<button class="quiet" formaction="?/removeMood&day={data.day}" formnovalidate>
+				<button class="quiet" formaction={dayAction('removeMood', viewDay)} formnovalidate>
 					Remove mood
 				</button>
 			{/if}
@@ -141,7 +144,7 @@
 	<form
 		bind:this={listForm}
 		method="POST"
-		action="?/setLabels&day={data.day}"
+		action={dayAction('setLabels', viewDay)}
 		hidden
 		{@attach enhance(({ formData }) => {
 			for (const [name, value] of Object.entries(sending.fields)) formData.set(name, value);

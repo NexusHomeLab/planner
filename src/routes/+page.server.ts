@@ -17,7 +17,7 @@ import { listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import { chosenDay, usableDay } from '#lib/server/chosen-day.ts';
+import { chosenDay, submittedDay, usableDay } from '#lib/server/chosen-day.ts';
 import { FormError, parseAmount, parseTotal, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -112,8 +112,8 @@ function explain(error: unknown) {
 /** Replaces the day's total, and tells the page what happened and how to undo it. Without an amount it removes the entry. */
 async function setTotal({ locals, request, url }: RequestEvent) {
 	const { id: userId, today } = signedIn(locals);
-	const day = chosenDay(url, today);
 	const form = await request.formData();
+	const day = submittedDay(url, today, form);
 	const typed = text(form, 'amount');
 	let amount: number | null;
 	try {
@@ -134,8 +134,9 @@ async function setTotal({ locals, request, url }: RequestEvent) {
 /** Marks a step as finished on the day the page shows, or takes that back. */
 async function step({ locals, request, url }: RequestEvent, finish: boolean) {
 	const { id: userId, today } = signedIn(locals);
-	const day = chosenDay(url, today);
-	const stepId = Number(text(await request.formData(), 'step'));
+	const form = await request.formData();
+	const day = submittedDay(url, today, form);
+	const stepId = Number(text(form, 'step'));
 	const changed = changeStep(db(), userId, stepId, finish ? null : day, finish ? day : null);
 	if (!changed) return fail(409, { message: 'That step has changed since. Nothing was saved.' });
 	return finish
@@ -153,7 +154,7 @@ export const actions: Actions = {
 		try {
 			const change: EntryChange = {
 				trackerId: Number(text(form, 'tracker')),
-				day: chosenDay(url, today),
+				day: submittedDay(url, today, form),
 				before: parseTotal(text(form, 'before')),
 				after: parseTotal(text(form, 'after'))
 			};
@@ -165,8 +166,8 @@ export const actions: Actions = {
 	},
 	setMood: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
-		const day = chosenDay(url, today);
 		const form = await request.formData();
+		const day = submittedDay(url, today, form);
 		try {
 			const names = (kind: LabelKind) =>
 				listChoices(db(), userId, kind, day).map(({ name }) => name);
@@ -177,9 +178,9 @@ export const actions: Actions = {
 			return explain(error);
 		}
 	},
-	removeMood: ({ locals, url }) => {
+	removeMood: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
-		removeMood(db(), userId, chosenDay(url, today));
+		removeMood(db(), userId, submittedDay(url, today, await request.formData()));
 		return { message: 'Mood removed.' };
 	},
 	setLabels: async ({ locals, request }) => {
