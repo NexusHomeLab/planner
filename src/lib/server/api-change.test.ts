@@ -48,7 +48,7 @@ test('a habit, a budget and a goal start today', () => {
 		before: null,
 		after: {
 			...{ ...habit, id: 1, startDay: today, dueDay: null, archivedDay: null },
-			...{ missingIsZero: false, steps: [] }
+			...{ missingIsZero: false, steps: [], fellOn: null }
 		}
 	});
 	const counted = { ...budget, missingIsZero: true };

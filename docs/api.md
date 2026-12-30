@@ -33,7 +33,8 @@ Treat the key like a password: keep it out of code, chats and shared shortcuts. 
 
 Everything the person tracks, archived ones included. The `id`s are for logging. A key for moods also gets `feelings` and
 `tags`, the names to choose from. `target` is today's. For a goal with `steps`, it's the number of
-steps. `missingIsZero` is for budgets that count a day without an entry as zero.
+steps. `missingIsZero` is for budgets that count a day without an entry as zero. A goal falls when a step isn't finished
+7 days after its `dueDay`, and `fellOn` is that day.
 
 ```json
 {
@@ -51,9 +52,10 @@ steps. `missingIsZero` is for budgets that count a day without an entry as zero.
 			"archivedDay": null,
 			"missingIsZero": false,
 			"steps": [
-				{ "id": 1, "name": "Book the train", "finishedDay": "2026-07-08" },
-				{ "id": 2, "name": "Pack", "finishedDay": null }
-			]
+				{ "id": 1, "name": "Book the train", "dueDay": "2026-08-03", "finishedDay": "2026-07-08" },
+				{ "id": 2, "name": "Pack", "dueDay": "2026-08-31", "finishedDay": null }
+			],
+			"fellOn": null
 		}
 	],
 	"feelings": ["Happy", "Calm"],
@@ -99,7 +101,8 @@ total went down. A budget's `used` is for its own day, week or month, up to that
 			"reached": 1,
 			"target": 2,
 			"daysLeft": 54,
-			"stepsFinished": ["Book the train"]
+			"stepsFinished": ["Book the train"],
+			"fellOn": null
 		}
 	],
 	"mood": { "value": 7, "feelings": ["Calm"], "tags": ["Outside"] },
@@ -186,6 +189,9 @@ Send one of these:
 `{ "step": 2, "finished": true }` finishes a goal's step. The `id` is in `steps` in `/api/trackers`. `before` and `after`
 are the day it was finished, or `null`. A step that's already finished keeps its day. `"finished": false` takes it back.
 
+A step of a goal that has fallen gives `409`, and so does taking back one whose `dueDay` is more than 7 days ago. The
+person rebuilds the goal in Pillar, with a new due day.
+
 ### `POST /api/log/mood`
 
 ```json
@@ -237,6 +243,9 @@ Starts a tracker today, so `before` is `null`.
 - **A new `target` applies from today,** and earlier days keep theirs. Only the person can change it for earlier days, in
   Pillar.
 - `"dueDay": null` removes the date.
+- The steps of a goal with a due day have a `dueDay` each, spread evenly. A new due day only moves the last step, and those
+  that would be later than it. The person can change the other dates in Pillar. Once a step is late, its date stays, and it
+  can't be removed.
 - `steps` only has the ones to change. `{ "id": 2, "name": "Pack bags" }` gives a step a new name, and
   `{ "name": "Buy snacks" }` adds one. `{ "id": 2, "name": "" }` removes a step, unless it's finished.
 - `kind` and `period` can't be changed. Archive the tracker and create another one.

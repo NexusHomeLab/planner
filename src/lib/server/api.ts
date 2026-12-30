@@ -1,9 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { periodAround } from '#lib/day.ts';
+import { fellDay, type Rebuild } from '#lib/goal.ts';
 import { budgetProgress, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import { type Tracked, type View } from '#lib/review.ts';
 import { targetOn, type Tracker } from '#lib/tracker.ts';
 import type { KeyUse } from './db/api-key.ts';
+import { listRebuilds } from './db/goal.ts';
 import { listLabels, listMoods } from './db/mood.ts';
 import { getWeeklyChange } from './db/weekly-change.ts';
 import { listTracked, reviewPeriod } from './review-period.ts';
@@ -28,7 +30,8 @@ export function answerFor(tracker: Tracker, today: string) {
 	return {
 		...{ id, kind: kinds[rule], name, unit, period, target: targetOn(tracker, today) },
 		...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
-		steps: tracker.steps
+		steps: tracker.steps,
+		fellOn: fellDay(tracker, today)
 	};
 }
 
@@ -45,6 +48,7 @@ export function readTrackers(db: DatabaseSync, key: KeyUse, today: string) {
 
 export function readDay(db: DatabaseSync, key: KeyUse, day: string) {
 	const { user, access } = key;
+	const rebuilds = listRebuilds(db, user.id);
 	const mood = listMoods(db, user.id, day, day).get(day);
 	return {
 		day,
@@ -53,7 +57,14 @@ export function readDay(db: DatabaseSync, key: KeyUse, day: string) {
 			.map((tracked) => {
 				const { id, name, unit, rule } = tracked.tracker;
 				const amount = tracked.entries.get(day) ?? null;
-				return { id, kind: kinds[rule], name, unit, amount, ...standing(tracked, day) };
+				return {
+					id,
+					kind: kinds[rule],
+					name,
+					unit,
+					amount,
+					...standing(tracked, day, rebuilds.get(id))
+				};
 			}),
 		...(access.mood !== 'none' && {
 			mood: mood ? { value: mood.value, feelings: mood.feelings, tags: mood.tags } : null
@@ -67,7 +78,7 @@ export function readDay(db: DatabaseSync, key: KeyUse, day: string) {
 }
 
 /** How a tracker stands on a day. */
-function standing({ tracker, entries }: Tracked, day: string) {
+function standing({ tracker, entries }: Tracked, day: string, rebuilds: Rebuild[] = []) {
 	const { rule, period, steps, missingIsZero } = tracker;
 	if (rule === 'at_least') {
 		return { period, target: targetOn(tracker, day), done: isDone(tracker, entries, day) };
@@ -80,7 +91,11 @@ function standing({ tracker, entries }: Tracked, day: string) {
 	}
 	const { reached, target, daysLeft } = goalProgress(tracker, entries, day);
 	const stepsFinished = steps.filter(({ finishedDay }) => finishedDay === day);
-	return { reached, target, daysLeft, stepsFinished: stepsFinished.map(({ name }) => name) };
+	return {
+		...{ reached, target, daysLeft },
+		stepsFinished: stepsFinished.map(({ name }) => name),
+		fellOn: fellDay(tracker, day, rebuilds)
+	};
 }
 
 /** The same numbers as the Progress page. */

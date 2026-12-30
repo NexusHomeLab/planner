@@ -164,3 +164,19 @@ test('a key only logs what it may, and what it can’t read looks missing', () =
 		expect(() => send(logMood, { value: 5 }, { ...all, mood })).toThrow(refused(403));
 	}
 });
+
+test('a late step can be finished for 7 days, and then the goal has to be rebuilt', () => {
+	const add = (name: string, dueDay: string) => {
+		const tracker = { name, unit: '', rule: 'reach', period: null, missingIsZero: false } as const;
+		const id = createTracker(db, userId, { ...tracker, dueDay, steps: ['Only'] }, '2026-06-01');
+		return listTrackers(db, userId).find((goal) => goal.id === id)!.steps[0].id;
+	};
+	const [late, fallen] = [add('Late', '2026-07-03'), add('Fallen', '2026-07-02')];
+	expect(send(logStep, { step: late, finished: true })).toMatchObject({ after: today });
+	expect(send(logStep, { step: late, finished: false })).toMatchObject({ after: null });
+
+	const step = { step: fallen, finished: true };
+	expect(() => send(logStep, step)).toThrow(refused(409, '“Fallen” fell on 10 July.'));
+	// Not on an earlier day either.
+	expect(() => send(logStep, { ...step, day: '2026-07-01' })).toThrow(refused(409, 'Rebuild it'));
+});

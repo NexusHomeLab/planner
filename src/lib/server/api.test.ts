@@ -5,6 +5,7 @@ import { addDays } from '#lib/day.ts';
 import { readDay, readProgress, readTrackers } from './api.ts';
 import { changeEntry } from './db/entry.ts';
 import { changeLabels, setMood } from './db/mood.ts';
+import { rebuildGoal } from './db/goal.ts';
 import { openDatabase } from './db/open.ts';
 import { createTracker } from './db/tracker.ts';
 import { addUser, findLogin } from './db/user.ts';
@@ -140,4 +141,27 @@ test('a note doesn’t say whether there is a mood', () => {
 	setMood(db, key.user.id, '2026-07-28', { value: 5, note: '', feelings: [], tags: [] });
 	const [withMood, without] = ['2026-07-28', '2026-07-29'].map((day) => readDay(db, key, day));
 	expect({ ...withMood, day: '' }).toEqual({ ...without, day: '' });
+});
+
+test('a goal says when it fell, also on an earlier day after it was rebuilt', () => {
+	const key = keyOf('robin', { ...none, habits: 'read' });
+	const { id: userId } = key.user;
+	const goal = createTracker(
+		db,
+		userId,
+		{
+			...{ name: 'Trip', unit: '', rule: 'reach', period: null, missingIsZero: false },
+			...{ dueDay: '2026-07-10', steps: ['Book'] }
+		},
+		'2026-07-01'
+	);
+	const fellOn = (day: string) => readDay(db, key, day).trackers.find(({ id }) => id === goal);
+	expect(fellOn('2026-07-17')).toMatchObject({ fellOn: null });
+	expect(fellOn('2026-07-18')).toMatchObject({ fellOn: '2026-07-18' });
+	const inList = () => readTrackers(db, key, today).trackers.find(({ id }) => id === goal);
+	expect(inList()).toMatchObject({ fellOn: '2026-07-18', steps: [{ dueDay: '2026-07-10' }] });
+
+	rebuildGoal(db, userId, goal, '2026-08-31', today);
+	expect(inList()).toMatchObject({ fellOn: null, steps: [{ dueDay: '2026-08-31' }] });
+	expect(fellOn('2026-07-20')).toMatchObject({ fellOn: '2026-07-18' });
 });

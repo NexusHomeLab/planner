@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { error } from '@sveltejs/kit';
 import { allows } from '#lib/access.ts';
+import { whyNot } from '#lib/goal.ts';
 import type { LabelKind, Mood } from '#lib/mood.ts';
 import { isActive } from '#lib/progress.ts';
 import type { View } from '#lib/review.ts';
@@ -49,9 +50,12 @@ export function logStep(db: DatabaseSync, key: KeyUse, today: string, sent: Sent
 	const { finished } = sent;
 	if (typeof finished !== 'boolean') error(400, '“finished” is true or false.');
 	const goal = findTracker(db, key, day, ({ steps }) => steps.some(({ id }) => id === sent.step));
-	const { id, name, finishedDay: before } = goal.steps.find(({ id }) => id === sent.step)!;
+	const found = goal.steps.find(({ id }) => id === sent.step)!;
+	const { id, name, finishedDay: before } = found;
 	// A step that's already finished keeps its day, so sending it again changes nothing.
 	const after = finished ? (before ?? day) : null;
+	const refusal = after !== before && whyNot(goal, found, finished, today);
+	if (refusal) error(409, refusal);
 	if (after !== before && !changeStep(db, key.user.id, id, before, after)) {
 		error(404, 'There is no such thing to log on that day.');
 	}

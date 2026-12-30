@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
+import { fellDay, isLateStep } from '#lib/goal.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import type { LabelKind } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
@@ -45,15 +46,18 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const isToday = day === today;
 	const todos = listTodos(db(), userId, day);
 	const later = listPostponed(db(), userId, day);
-	/** The next step of each goal, and those finished that day. */
+	/** The next step of each goal, those that are late, and those finished that day. */
 	const steps = active.flatMap(({ tracker, days }): StepTodo[] => {
 		const { daysLeft, nextStep } = goalProgress(tracker, days, day);
 		const goal = { id: tracker.id, name: tracker.name, daysLeft };
+		// Nothing can be done for a fallen goal until it's rebuilt.
+		const canFinish = isToday && !fellDay(tracker, today);
 		return tracker.steps
-			.filter((step) =>
-				step === nextStep ? isToday && !later.has(step.id) : step.finishedDay === day
-			)
-			.map(({ id, name, finishedDay }) => ({ id, name, finishedDay, dueDay: null, goal }));
+			.filter((step) => {
+				if (step.finishedDay) return step.finishedDay === day;
+				return canFinish && !later.has(step.id) && (step === nextStep || isLateStep(step, today));
+			})
+			.map((step) => ({ ...step, goal }));
 	});
 	return {
 		day,
