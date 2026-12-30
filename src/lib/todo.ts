@@ -25,10 +25,14 @@ export interface StepTodo {
 
 type Dated = Pick<Todo, 'dueDay' | 'finishedDay'>;
 
-/** What's due by now first, and what's finished last. The others stay in the order they were added. */
+/** Late steps of goals first, then what's due by now, and what's finished last. The others stay in the order they were added. */
 export function inOrder<T extends Dated>(todos: T[], today: string): T[] {
-	const place = ({ finishedDay, dueDay }: T) =>
-		finishedDay ? '2' : dueDay && dueDay <= today ? `0${dueDay}` : '1';
+	const place = (todo: T) => {
+		const { finishedDay, dueDay } = todo;
+		if (finishedDay) return '3';
+		if (!dueDay || dueDay > today) return '2';
+		return `${'goal' in todo && dueDay < today ? 0 : 1}${dueDay}`;
+	};
 	const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 	return todos.toSorted((a, b) => compare(place(a), place(b)));
 }

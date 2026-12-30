@@ -199,3 +199,27 @@ test('a goal that’s finished or archived has no step on the list', async ({ pa
 	await expect(list(page).getByRole('checkbox')).toHaveCount(1);
 	await expect(list(page)).toContainText('For One step');
 });
+
+test('a late step is at the top, and a fallen goal has none', async ({ page }) => {
+	const username = addPerson();
+	const steps = ['Run 4 km', 'Run 6 km'];
+	addTrackers(
+		username,
+		[{ ...goal, name: 'Run 10 km', dueDay: addDays(today, 7), steps }],
+		addDays(today, -13)
+	);
+	addTrackers(
+		username,
+		[{ ...goal, name: 'Trip', dueDay: addDays(today, -8), steps: ['Pack'] }],
+		addDays(today, -20)
+	);
+	await logIn(page, username);
+	await add(page, 'Call the dentist');
+	const boxes = list(page).getByRole('checkbox');
+	await expect(boxes).toHaveCount(2);
+	await expect(boxes.first()).toHaveAccessibleName('Run 4 km');
+	await expect(list(page)).toContainText('3 days late for Run 10 km');
+	await boxes.first().click();
+	await expect(list(page)).toContainText('Next step for Run 10 km, 7 days left');
+	await expect(list(page)).not.toContainText('late');
+});

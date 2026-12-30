@@ -27,6 +27,18 @@ test('what’s due comes first, and what’s finished last', () => {
 	expect(todos.filter((one) => isLate(one, today)).map(({ name }) => name)).toEqual(['late']);
 });
 
+test('a late step of a goal comes before everything else', () => {
+	const goal = { id: 1, name: 'Run 10 km', daysLeft: 60 };
+	const todos = [
+		todo('late to-do', { dueDay: '2026-12-01' }),
+		{ ...todo('step for today', { dueDay: today }), goal },
+		{ ...todo('late step', { dueDay: '2026-12-27' }), goal }
+	];
+	expect(inOrder(todos, today).map(({ name }) => name)).toEqual([
+		...['late step', 'late to-do', 'step for today']
+	]);
+});
+
 test.each([
 	['2026-12-30', 'Due today'],
 	['2026-12-29', '1 day late'],

@@ -22,6 +22,7 @@
 			return [due, todo.minutes && `${todo.minutes} min`].filter(Boolean).join(', ');
 		}
 		const { name, daysLeft } = todo.goal;
+		if (due && isLate(todo, day)) return `${due} for ${name}`;
 		return `Next step for ${name}${daysLeft === null ? '' : `, ${formatDaysLeft(daysLeft)}`}`;
 	}
 </script>

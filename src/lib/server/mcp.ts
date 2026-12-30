@@ -123,7 +123,8 @@ const tools: Tool[] = [
 	},
 	{
 		name: 'log_step',
-		description: "Marks a goal's step as finished on a day, or as not finished.",
+		description:
+			"Marks a goal's step as finished on a day, or as not finished. A goal falls when a step isn't done 7 days after its dueDay. Then only the person can rebuild it, in Pillar.",
 		input: input(
 			{
 				step: { type: 'integer', description: 'The id of the step from list_trackers.' },
