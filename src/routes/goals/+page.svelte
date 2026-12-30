@@ -1,0 +1,111 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { formatAmount, formatNear } from '#lib/format.ts';
+	import Toast from '#lib/Toast.svelte';
+	import EditLink from '../EditLink.svelte';
+	import Top from '../Top.svelte';
+	import type { PageProps } from './$types';
+	import StepRow from './StepRow.svelte';
+	import TotalSoFar from './TotalSoFar.svelte';
+
+	let { data, form }: PageProps = $props();
+
+	type Goal = PageProps['data']['goals'][number];
+
+	/** `1 of 4 steps` or `$450 of $900`. */
+	function amounts({ reached, target, unit, steps }: Goal): string {
+		if (steps.length) return `${reached} of ${target} ${target === 1 ? 'step' : 'steps'}`;
+		return `${formatAmount(reached, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
+	}
+
+	function due({ dueDay, daysLeft }: Goal): string {
+		if (dueDay === null || daysLeft === null) return '';
+		const days = `${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'day' : 'days'}`;
+		const by = formatNear(dueDay, data.today);
+		if (daysLeft === 0) return ` By ${by}, which is today.`;
+		return daysLeft > 0 ? ` By ${by}, ${days} left.` : ` Was due on ${by}, ${days} ago.`;
+	}
+</script>
+
+<svelte:head>
+	<title>Goals · Pillar</title>
+</svelte:head>
+
+<Top
+	title="Goals"
+	view="goals"
+	day={data.today}
+	today={data.today}
+	fromWeek={data.fromWeek}
+	summary="{data.goals.length || 'None'} under way"
+>
+	<div class="space"></div>
+</Top>
+
+<main class="page">
+	{#each data.goals as goal (goal.id)}
+		<section id="goal-{goal.id}" tabindex="-1" aria-labelledby="name-{goal.id}">
+			<div class="name">
+				<h2 id="name-{goal.id}">{goal.name}</h2>
+				<EditLink id={goal.id} name={goal.name} />
+			</div>
+			<p>{amounts(goal)}.{due(goal)}</p>
+			{#each goal.steps as step (step.id)}
+				<StepRow {step} day={data.today} />
+			{:else}
+				<TotalSoFar {goal} day={data.today} />
+			{/each}
+		</section>
+	{:else}
+		<p>
+			No goals under way.
+			<a href={resolve('/trackers?kind=goal')}>Add your first goal</a>
+		</p>
+	{/each}
+</main>
+
+<Toast message={form?.message}>
+	{#if form && 'undo' in form && form.undo}
+		<form method="POST" action="?/undo" {@attach enhance()}>
+			<input type="hidden" name="day" value={form.undo.day} />
+			<input type="hidden" name="tracker" value={form.undo.trackerId} />
+			<input type="hidden" name="before" value={form.undo.before ?? ''} />
+			<input type="hidden" name="after" value={form.undo.after ?? ''} />
+			<button class="quiet">Undo</button>
+		</form>
+	{/if}
+</Toast>
+
+<style>
+	.space {
+		height: 24px;
+	}
+
+	main {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+		gap: 48px 44px;
+		align-items: start;
+	}
+
+	section {
+		max-width: 520px;
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.name {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	p {
+		margin: 0 0 6px;
+		color: var(--mute);
+	}
+
+	p a {
+		color: var(--ink);
+	}
+</style>

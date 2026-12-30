@@ -3,20 +3,22 @@
 	import { resolve } from '$app/paths';
 	import Steps from '#lib/Steps.svelte';
 
-	/** The dark top of Today: what's shown, the ways to another day or week, and the temple. */
+	/** The dark top of Today, its week and the goals: what's shown, the ways to another day or week, and the picture. */
 	interface Props {
 		title: string;
-		view: 'day' | 'week';
+		view: 'day' | 'week' | 'goals';
 		day: string;
 		today: string;
 		/** A day in what comes before and after. Null where there's nothing to open. */
-		before: string | null;
-		after: string | null;
+		before?: string | null;
+		after?: string | null;
+		/** Whether someone came to the goals from the week, so that's where Habits goes back to. */
+		fromWeek?: boolean;
 		/** Below the title. */
 		summary?: string;
 		children: Snippet;
 	}
-	let { title, view, day, today, before, after, summary, children }: Props = $props();
+	let { title, view, day, today, before, after, fromWeek, summary, children }: Props = $props();
 
 	/** Today isn't in the address, or it would still be there tomorrow. */
 	const dayLink = (day: string) => (day === today ? resolve('/') : resolve(`/?day=${day}`));
@@ -31,36 +33,54 @@
 			{#if summary}<p>{summary}</p>{/if}
 		</div>
 		<div class="ways">
-			<nav aria-label="Show">
-				<a href={dayLink(day)} aria-current={view === 'day' ? 'true' : undefined}>Day</a>
-				<a href={weekLink(day)} aria-current={view === 'week' ? 'true' : undefined}>Week</a>
-			</nav>
-			<div class="days">
-				{#if before}
-					<a
-						href={view === 'day' ? dayLink(before) : weekLink(before)}
-						class="arrow"
-						aria-label="Previous {view}"
-					>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-					</a>
-				{/if}
-				<a href={resolve(`/progress?day=${day}#month`)} class="pick">
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4" />
-					</svg>
-					<span>Pick a {view}</span>
+			<nav class="segments" aria-label="Habits or goals">
+				<a
+					href={view === 'week' || fromWeek ? weekLink(day) : dayLink(day)}
+					aria-current={view === 'goals' ? undefined : 'true'}
+				>
+					Habits
 				</a>
-				{#if after}
-					<a
-						href={view === 'day' ? dayLink(after) : weekLink(after)}
-						class="arrow"
-						aria-label="Next {view}"
-					>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-					</a>
-				{/if}
-			</div>
+				<a
+					href={view === 'week' ? resolve('/goals?from=week') : resolve('/goals')}
+					aria-current={view === 'goals' ? 'true' : undefined}
+				>
+					Goals
+				</a>
+			</nav>
+			{#if view !== 'goals'}
+				<div class="period">
+					<nav class="views" aria-label="Show">
+						<a href={dayLink(day)} aria-current={view === 'day' ? 'true' : undefined}>Day</a>
+						<a href={weekLink(day)} aria-current={view === 'week' ? 'true' : undefined}>Week</a>
+					</nav>
+					<div class="days">
+						{#if before}
+							<a
+								href={view === 'day' ? dayLink(before) : weekLink(before)}
+								class="arrow"
+								aria-label="Previous {view}"
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+							</a>
+						{/if}
+						<a href={resolve(`/progress?day=${day}#month`)} class="pick">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4" />
+							</svg>
+							<span>Pick a {view}</span>
+						</a>
+						{#if after}
+							<a
+								href={view === 'day' ? dayLink(after) : weekLink(after)}
+								class="arrow"
+								aria-label="Next {view}"
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+							</a>
+						{/if}
+					</div>
+				</div>
+			{/if}
 		</div>
 	</div>
 	{@render children()}
@@ -92,22 +112,36 @@
 		font-size: 17px;
 	}
 
-	.ways,
+	.ways {
+		display: grid;
+		gap: 10px;
+		justify-items: end;
+	}
+
+	.segments {
+		border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+	}
+
+	.segments a {
+		padding: 0 24px;
+	}
+
+	.period,
 	.days,
-	nav {
+	.views {
 		display: flex;
 		align-items: center;
 	}
 
-	.ways {
+	.period {
 		gap: 22px;
 	}
 
-	nav {
+	.views {
 		gap: 20px;
 	}
 
-	nav a {
+	.views a {
 		display: grid;
 		min-width: 32px;
 		min-height: 44px;
@@ -118,7 +152,7 @@
 		text-decoration: none;
 	}
 
-	nav a[aria-current] {
+	.views a[aria-current] {
 		border-bottom-color: var(--accent);
 		color: inherit;
 	}
@@ -153,6 +187,15 @@
 
 		.ways {
 			width: 100%;
+			gap: 4px;
+			justify-items: stretch;
+		}
+
+		.segments a {
+			flex: 1;
+		}
+
+		.period {
 			justify-content: space-between;
 		}
 

@@ -41,6 +41,18 @@ export function formatDay(day: string): string {
 	);
 }
 
+/** A day such as 2027-03-31 as `31 March`, with the year if it's not within a year of `today`. */
+export function formatNear(day: string, today: string): string {
+	const year = Math.abs(Date.parse(day) - Date.parse(today)) > 330 * 24 * 60 * 60 * 1000;
+	return year
+		? formatDay(day)
+		: new Intl.DateTimeFormat('en-GB', {
+				day: 'numeric',
+				month: 'long',
+				timeZone: 'UTC'
+			}).format(new Date(day));
+}
+
 /** A moment in milliseconds since 1970 as `25 December 2026 at 18:30` for someone in `timeZone`. */
 export function formatTime(time: number, timeZone: string): string {
 	return new Intl.DateTimeFormat('en-GB', {

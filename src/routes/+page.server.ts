@@ -1,24 +1,19 @@
-import { error, fail } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
 import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import type { LabelKind } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
 import { targetOn } from '#lib/tracker.ts';
-import {
-	changeEntry,
-	changeStep,
-	listEntries,
-	undoEntry,
-	type EntryChange
-} from '#lib/server/db/entry.ts';
+import { changeEntry, listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
+import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay, usableDay } from '#lib/server/chosen-day.ts';
-import { FormError, parseAmount, parseTotal, text } from '#lib/server/tracker-form.ts';
+import { parseAmount, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -103,19 +98,6 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	};
 };
 
-/** The day a form was filled in for. The address only names a day in the past, so that today doesn't get stuck there. */
-function formDay(form: FormData, url: URL, today: string): string {
-	const value = text(form, 'day');
-	if (!value) return chosenDay(url, today);
-	return usableDay(value, today) ?? error(404, 'There is nothing to see on that day.');
-}
-
-/** Shows what's wrong with a form. Other errors aren't the person's to fix. */
-function explain(error: unknown) {
-	if (error instanceof FormError) return fail(400, { message: error.message });
-	throw error;
-}
-
 /** Replaces the day's total, and tells the page what happened and how to undo it. Without an amount it removes the entry. */
 async function setTotal({ locals, request, url }: RequestEvent) {
 	const { id: userId, today } = signedIn(locals);
@@ -138,39 +120,11 @@ async function setTotal({ locals, request, url }: RequestEvent) {
 	return { message: `${name}: ${done ? 'done' : formatAmount(undo.after, unit)}`, undo };
 }
 
-/** Marks a step as finished on the day the page shows, or takes that back. */
-async function step({ locals, request, url }: RequestEvent, finish: boolean) {
-	const { id: userId, today } = signedIn(locals);
-	const form = await request.formData();
-	const day = formDay(form, url, today);
-	const stepId = Number(text(form, 'step'));
-	const changed = changeStep(db(), userId, stepId, finish ? null : day, finish ? day : null);
-	if (!changed) return fail(409, { message: 'That step has changed since. Nothing was saved.' });
-	return finish
-		? { message: 'Step finished.', undoStep: { stepId, day } }
-		: { message: 'Step marked as not finished.' };
-}
-
 export const actions: Actions = {
 	set: setTotal,
 	finishStep: (event) => step(event, true),
 	reopenStep: (event) => step(event, false),
-	undo: async ({ locals, request, url }) => {
-		const { id: userId, today } = signedIn(locals);
-		const form = await request.formData();
-		try {
-			const change: EntryChange = {
-				trackerId: Number(text(form, 'tracker')),
-				day: formDay(form, url, today),
-				before: parseTotal(text(form, 'before')),
-				after: parseTotal(text(form, 'after'))
-			};
-			const undone = undoEntry(db(), userId, change);
-			return { message: undone ? 'Undone.' : 'It has changed since, so it wasn’t undone.' };
-		} catch (error) {
-			return explain(error);
-		}
-	},
+	undo,
 	setMood: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
 		const form = await request.formData();
