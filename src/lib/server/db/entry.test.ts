@@ -145,6 +145,7 @@ test('a new total of a goal stores the difference for that day', () => {
 	expect(save(1, tuesday, sam)).toBeUndefined();
 	for (const other of [water, run]) {
 		expect(setGoalTotal(db, robin, other, tuesday, 1)).toBeUndefined();
+		expect(setGoalTotal(db, robin, other, tuesday, 0)).toBeUndefined();
 	}
 });
 

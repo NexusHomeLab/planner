@@ -69,11 +69,8 @@ export function setGoalTotal(
 		if (goal?.rule !== 'reach') return undefined;
 		const entries = listEntries(db, userId, day).get(trackerId) ?? new Map<string, number>();
 		const { reached } = goalProgress(goal, entries, day);
-		if (total === reached) {
-			const same = entries.get(day) ?? null;
-			return { trackerId, day, before: same, after: same };
-		}
 		return changeEntry(db, userId, trackerId, day, (before) => {
+			if (total === reached) return before;
 			const after = Math.round(((before ?? 0) + total - reached) * 100) / 100;
 			// Back to what it was before today, so nothing happened today.
 			return after === 0 ? null : after;
