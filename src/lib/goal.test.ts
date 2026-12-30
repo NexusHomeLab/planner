@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { milestones, steadyPace } from './goal.ts';
+import { milestones, spreadDays, steadyPace } from './goal.ts';
 
 test('there’s a milestone at the end of each month, and on the due day', () => {
 	const marks = milestones('2026-10-01', '2027-06-30', 900);
@@ -32,4 +32,14 @@ test('the pace says how far ahead or behind the total is', () => {
 	expect(steadyPace(450, 900, 1 / 3)).toEqual({ amount: 300, ahead: 150 });
 	expect(steadyPace(2, 10, 0.333)).toEqual({ amount: 3.33, ahead: -1.33 });
 	expect(steadyPace(1000, 900, 1)).toEqual({ amount: 900, ahead: 100 });
+});
+
+test('days are spread evenly, and the last one is the last day', () => {
+	expect(spreadDays('2026-12-01', '2026-12-11', 3)).toEqual([
+		...['2026-12-04', '2026-12-08', '2026-12-11']
+	]);
+	expect(spreadDays('2026-12-01', '2026-12-02', 3)).toEqual([
+		...['2026-12-01', '2026-12-02', '2026-12-02']
+	]);
+	expect(spreadDays('2026-12-01', '2026-12-11', 0)).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { noRoom, targetOn, type Rule, type Tracker } from '#lib/tracker.ts';
+import { spreadDays } from '#lib/goal.ts';
+import { noRoom, targetOn, type Rule, type Step, type Tracker } from '#lib/tracker.ts';
 import { FormError } from '../tracker-form.ts';
 import { transaction } from './transaction.ts';
 
@@ -20,6 +21,8 @@ export interface TrackerChanges {
 	/** Applies from today, or to every day. Ignored for a goal with steps. */
 	amount: number | null;
 	everyDay: boolean;
+	/** New dates by step id. The last step always has the due day of the goal. */
+	stepDays: Map<number, string>;
 	/** New names by step id. An empty name removes the step, unless it's finished. */
 	stepNames: Map<number, string>;
 	newSteps: string[];
@@ -52,7 +55,10 @@ export function createTracker(
 			);
 		const id = Number(lastInsertRowid);
 		if ('amount' in tracker) setTarget(db, id, tracker.amount, today);
-		else addSteps(db, id, tracker.steps);
+		else {
+			addSteps(db, id, tracker.steps);
+			setStepDays(db, getTracker(db, userId, id)!, today);
+		}
 		return id;
 	});
 }
@@ -66,7 +72,10 @@ export function getTracker(db: DatabaseSync, userId: number, id: number): Tracke
 	return read(db, 'tracker.user_id = ? AND tracker.id = ?', userId, id)[0];
 }
 
-/** Returns false if the person has no such tracker. Throws if it would remove a goal's last step. */
+/**
+ * Returns false if the person has no such tracker. Throws a `FormError` if the dates don't fit, and another error if it
+ * would remove a goal's last step.
+ */
 export function updateTracker(
 	db: DatabaseSync,
 	userId: number,
@@ -95,6 +104,18 @@ export function updateTracker(
 			}
 			return true;
 		}
+		const dueDay = changes.dueDay;
+		if (dueDay && dueDay < today && (dueDay !== tracker.dueDay || changes.newSteps.length)) {
+			throw new FormError('Choose a due day that hasn’t passed.');
+		}
+		for (const step of tracker.steps) {
+			if (!isPast(step, today)) continue;
+			// Otherwise there would be a way around a missed date.
+			if (!dueDay) throw new FormError(`“${step.name}” is late. Finish it to remove the due day.`);
+			if (changes.stepNames.get(step.id) === '') {
+				throw new FormError(`“${step.name}” is late, so it can’t be removed.`);
+			}
+		}
 		for (const step of tracker.steps) {
 			const name = changes.stepNames.get(step.id);
 			if (name) db.prepare('UPDATE tracker_step SET name = ? WHERE id = ?').run(name, step.id);
@@ -104,7 +125,10 @@ export function updateTracker(
 		}
 		addSteps(db, id, changes.newSteps);
 		// Without steps or a target there would be nothing to reach. Throwing undoes the changes above.
-		if (getTracker(db, userId, id)!.steps.length === 0) throw new Error(needsStep);
+		const changed = getTracker(db, userId, id)!;
+		if (changed.steps.length === 0) throw new Error(needsStep);
+		if (!dueDay || !tracker.dueDay) setStepDays(db, changed, today);
+		else if (dueDay >= today) moveStepDays(db, changed, changes.stepDays, today);
 		return true;
 	});
 }
@@ -176,6 +200,39 @@ function addSteps(db: DatabaseSync, id: number, names: string[]): void {
 	for (const name of names) add.run(id, name);
 }
 
+const isPast = ({ dueDay, finishedDay }: Step, today: string) =>
+	finishedDay === null && dueDay !== null && dueDay < today;
+
+/** Spreads the dates of the steps that are left evenly up to the due day. Without one that's still to come, they have none. */
+function setStepDays(db: DatabaseSync, { dueDay, steps }: Tracker, today: string): void {
+	const left = steps.filter(({ finishedDay }) => finishedDay === null);
+	const days = dueDay && dueDay >= today ? spreadDays(today, dueDay, left.length) : [];
+	for (const [i, { id }] of left.entries()) setStepDay(db, id, days[i] ?? null);
+}
+
+/** Gives steps the dates in `days`. The last one has the due day, and none is later than that. */
+function moveStepDays(
+	db: DatabaseSync,
+	{ dueDay, steps }: Tracker,
+	days: Map<number, string>,
+	today: string
+): void {
+	for (const step of steps) {
+		if (step.finishedDay || isPast(step, today)) continue;
+		const isLast = step === steps.at(-1);
+		const day = days.get(step.id) ?? step.dueDay ?? dueDay!;
+		const isNew = !isLast && day !== step.dueDay && step.dueDay !== null;
+		if (isNew && (day < today || day > dueDay!)) {
+			throw new FormError(`Choose a day for “${step.name}” from today to the due day.`);
+		}
+		setStepDay(db, step.id, isLast || day > dueDay! ? dueDay : day);
+	}
+}
+
+function setStepDay(db: DatabaseSync, id: number, day: string | null): void {
+	db.prepare('UPDATE tracker_step SET due_day = ? WHERE id = ?').run(day, id);
+}
+
 /** `where` is always written in this file and starts with the person's id. */
 function read(db: DatabaseSync, where: string, ...values: number[]): Tracker[] {
 	const trackers = db
@@ -197,7 +254,8 @@ function read(db: DatabaseSync, where: string, ...values: number[]): Tracker[] {
 	const steps = byTracker(
 		db
 			.prepare(
-				`SELECT tracker_id, tracker_step.id, tracker_step.name, finished_day AS finishedDay
+				`SELECT tracker_id, tracker_step.id, tracker_step.name,
+					tracker_step.due_day AS dueDay, finished_day AS finishedDay
 				FROM tracker_step JOIN tracker ON tracker.id = tracker_id
 				WHERE ${where} ORDER BY position`
 			)

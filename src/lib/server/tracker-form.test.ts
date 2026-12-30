@@ -81,8 +81,8 @@ const run: Tracker = {
 	missingIsZero: false,
 	targets: [],
 	steps: [
-		{ id: 5, name: 'Run 2K', finishedDay: null },
-		{ id: 6, name: 'Run 4K', finishedDay: null }
+		{ id: 5, name: 'Run 2K', dueDay: null, finishedDay: null },
+		{ id: 6, name: 'Run 4K', dueDay: null, finishedDay: null }
 	]
 };
 

@@ -265,5 +265,18 @@ export const migrations = [
 	`,
 	/* 13: a step can be kept off the to-do list for a day. */ `
 	ALTER TABLE tracker_step ADD COLUMN later_day TEXT CHECK (later_day IS date(later_day));
+	`,
+	/* 14: steps have dates. Those of goals under way are spread from the day after this runs, so that it's in the future in every time zone. */ `
+	ALTER TABLE tracker_step ADD COLUMN due_day TEXT CHECK (due_day IS date(due_day));
+	UPDATE tracker_step SET due_day = spread.day FROM (
+		SELECT tracker_step.id, date('now', '+1 day', '+' || cast(round(
+			(julianday(goal.due_day) - julianday('now', 'start of day', '+1 day'))
+			* row_number() OVER (PARTITION BY tracker_id ORDER BY position)
+			/ count(*) OVER (PARTITION BY tracker_id)
+		) AS INTEGER) || ' days') AS day
+		FROM (SELECT id AS goal_id, due_day FROM tracker WHERE archived_day IS NULL) AS goal
+			JOIN tracker_step ON tracker_id = goal_id
+		WHERE finished_day IS NULL AND goal.due_day > date('now', '+1 day')
+	) AS spread WHERE tracker_step.id = spread.id;
 	`
 ];

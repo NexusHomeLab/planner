@@ -106,9 +106,9 @@ test('a goal counts everything since its start, up to that day', () => {
 
 test('a goal with steps counts the finished ones', () => {
 	const steps = [
-		{ id: 1, name: 'Run 2K', finishedDay: '2026-07-10' },
-		{ id: 2, name: 'Run 4K', finishedDay: '2026-07-12' },
-		{ id: 3, name: 'Run 6K', finishedDay: null }
+		{ id: 1, name: 'Run 2K', dueDay: null, finishedDay: '2026-07-10' },
+		{ id: 2, name: 'Run 4K', dueDay: null, finishedDay: '2026-07-12' },
+		{ id: 3, name: 'Run 6K', dueDay: null, finishedDay: null }
 	];
 	const run = tracker({ rule: 'reach', period: null, targets: [], steps });
 	expect(goalProgress(run, new Map(), '2026-07-11')).toMatchObject({ reached: 1, target: 3 });

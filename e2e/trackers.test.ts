@@ -1,10 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addDays } from '#lib/day.ts';
+import { formatNear } from '#lib/format.ts';
 import { changeStep } from '../src/lib/server/db/entry.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { listTrackers } from '../src/lib/server/db/tracker.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
 import { addEntries, addPerson, addTrackers, databasePath, logIn } from './person.ts';
+
+const today = new Date().toISOString().slice(0, 10);
+const common = { unit: '', missingIsZero: false } as const;
 
 async function add(page: Page, kind: string, fields: Record<string, string>, period?: string) {
 	await page.goto('/trackers');
@@ -106,8 +110,8 @@ test('a goal’s name, due day and steps can be changed', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Run' })).toBeVisible();
 	await page.getByLabel('Name', { exact: true }).fill('Run a 10K');
 	await page.getByLabel('By (optional)').fill('2030-03-28');
-	await page.getByLabel('Step 1').fill('Walk 2K');
-	await page.getByLabel('Step 2').fill('');
+	await page.getByLabel('Step 1', { exact: true }).fill('Walk 2K');
+	await page.getByLabel('Step 2', { exact: true }).fill('');
 	await page.getByLabel('More steps, one per line').fill('Run 8K\nRun 10K');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Reach 3 steps by 28 March 2030')).toBeVisible();
@@ -115,14 +119,38 @@ test('a goal’s name, due day and steps can be changed', async ({ page }) => {
 	await page.getByRole('link', { name: 'Run a 10K', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Run a 10K' })).toBeVisible();
 	for (const [index, name] of ['Walk 2K', 'Run 8K', 'Run 10K'].entries()) {
-		await expect(page.getByLabel(`Step ${index + 1}`)).toHaveValue(name);
-		await page.getByLabel(`Step ${index + 1}`).fill('');
+		await expect(page.getByLabel(`Step ${index + 1}`, { exact: true })).toHaveValue(name);
+		await page.getByLabel(`Step ${index + 1}`, { exact: true }).fill('');
 	}
 	// Nothing is saved when there's a mistake.
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('alert')).toHaveText('Keep at least one step.');
 	await page.reload();
-	await expect(page.getByLabel('Step 3')).toHaveValue('Run 10K');
+	await expect(page.getByLabel('Step 3', { exact: true })).toHaveValue('Run 10K');
+});
+
+test('the steps of a goal have dates that can be changed', async ({ page }) => {
+	const username = addPerson();
+	const steps = ['Choose the dates', 'Book the train', 'Pack'];
+	const [soon, dueDay] = [addDays(today, 5), addDays(today, 30)];
+	addTrackers(
+		username,
+		[{ ...common, name: 'Trip', rule: 'reach', period: null, dueDay, steps }],
+		today
+	);
+	await logIn(page, username);
+	await page.goto('/trackers');
+	await page.getByRole('link', { name: 'Trip', exact: true }).click();
+	const date = (step: number) => page.getByLabel(`Date of step ${step}`);
+	await expect(date(1)).toHaveValue(addDays(today, 10));
+	await expect(date(2)).toHaveValue(addDays(today, 20));
+	await expect(date(3)).toHaveCount(0);
+	await date(1).fill(soon);
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.waitForURL('/trackers');
+	await page.getByRole('link', { name: 'Trip', exact: true }).click();
+	await expect(date(1)).toHaveValue(soon);
+	await expect(page.getByText(`By ${formatNear(dueDay, today)}`, { exact: true })).toBeVisible();
 });
 
 test('a budget can start counting missing days as zero', async ({ page }) => {

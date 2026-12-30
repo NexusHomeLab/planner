@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { targetOn } from '#lib/tracker.ts';
+import { changeStep } from './entry.ts';
 import { openDatabase } from './open.ts';
 import {
 	archiveTracker,
@@ -50,6 +51,7 @@ const changes: TrackerChanges = {
 	missingIsZero: false,
 	amount: 8,
 	stepNames: new Map(),
+	stepDays: new Map(),
 	newSteps: []
 };
 
@@ -252,4 +254,63 @@ test('someone with more habits than there’s room for keeps them all', () => {
 	}
 	archiveTracker(db, robin, ids[2], '2026-07-08');
 	add();
+});
+
+const days = (id: number) => getTracker(db, robin, id)!.steps.map(({ dueDay }) => dueDay);
+const monday = '2026-07-06';
+
+test('the dates of steps are spread evenly up to the due day', () => {
+	const id = createTracker(db, robin, { ...run, dueDay: '2026-07-16' }, monday);
+	expect(days(id)).toEqual(['2026-07-09', '2026-07-13', '2026-07-16']);
+	expect(days(createTracker(db, robin, { ...run, dueDay: null }, monday))).toEqual(
+		Array(3).fill(null)
+	);
+	// One that's over before it starts has none, so nothing is late at once.
+	expect(days(createTracker(db, robin, { ...run, dueDay: '2026-07-01' }, monday))).toEqual(
+		Array(3).fill(null)
+	);
+});
+
+test('dates can be moved up to the due day, and the last step always has that day', () => {
+	const id = createTracker(db, robin, { ...run, dueDay: '2026-07-16' }, monday);
+	const [first, second, last] = getTracker(db, robin, id)!.steps;
+	const save = (dueDay: string | null, changed: [number, string][], more = {}, today = monday) =>
+		updateTracker(
+			db,
+			robin,
+			id,
+			{ ...changes, name: 'Run', dueDay, stepDays: new Map(changed), ...more },
+			today
+		);
+	save('2026-07-16', [[first.id, '2026-07-07']]);
+	expect(days(id)).toEqual(['2026-07-07', '2026-07-13', '2026-07-16']);
+	// With an earlier due day, nothing is due after it.
+	save('2026-07-10', [
+		[first.id, '2026-07-07'],
+		[second.id, '2026-07-13']
+	]);
+	expect(days(id)).toEqual(['2026-07-07', '2026-07-10', '2026-07-10']);
+	save('2026-07-20', [[last.id, '2026-07-07']], { newSteps: ['Run 21K'] });
+	expect(days(id)).toEqual(['2026-07-07', '2026-07-10', '2026-07-07', '2026-07-20']);
+
+	for (const day of ['2026-07-05', '2026-07-21']) {
+		expect(() => save('2026-07-20', [[first.id, day]])).toThrow('from today to the due day');
+	}
+	expect(() => save('2026-07-05', [])).toThrow('hasn’t passed');
+
+	// A date that has passed stays, and there's no way around it.
+	const late = '2026-07-08';
+	save('2026-07-20', [[first.id, '2026-07-19']], {}, late);
+	expect(days(id)[0]).toBe('2026-07-07');
+	expect(() => save(null, [], {}, late)).toThrow('is late');
+	expect(() => save('2026-07-20', [], { stepNames: new Map([[first.id, '']]) }, late)).toThrow(
+		'can’t be removed'
+	);
+
+	changeStep(db, robin, first.id, null, late);
+	changeStep(db, robin, last.id, null, late);
+	save(null, [], {}, late);
+	expect(days(id)).toEqual(['2026-07-07', null, '2026-07-07', null]);
+	save('2026-07-18', [], {}, late);
+	expect(days(id)).toEqual(['2026-07-07', '2026-07-13', '2026-07-07', '2026-07-18']);
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { describe, formatDay } from '#lib/format.ts';
+	import { describe, formatDay, formatNear } from '#lib/format.ts';
 	import { targetOn } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
@@ -74,15 +74,35 @@
 			<fieldset class="wide">
 				<legend>Steps</legend>
 				{#each tracker.steps as step, index (step.id)}
-					<input
-						name="step-{step.id}"
-						aria-label="Step {index + 1}{step.finishedDay ? ', finished' : ''}"
-						maxlength="60"
-						value={step.name}
-						required={step.finishedDay !== null}
-					/>
+					{const isLast = $derived(index === tracker.steps.length - 1)}
+					<div class="step">
+						<input
+							name="step-{step.id}"
+							aria-label="Step {index + 1}{step.finishedDay ? ', finished' : ''}"
+							maxlength="60"
+							value={step.name}
+							required={step.finishedDay !== null}
+						/>
+						<!-- The last step has the due day, and a date that has passed stays. -->
+						{#if step.dueDay && !step.finishedDay && step.dueDay >= data.today && !isLast}
+							<input
+								name="day-{step.id}"
+								type="date"
+								aria-label="Date of step {index + 1}"
+								min={data.today}
+								value={step.dueDay}
+								required
+							/>
+						{:else if step.dueDay}
+							<small>By {formatNear(step.dueDay, data.today)}</small>
+						{/if}
+					</div>
 				{/each}
-				<small>Empty a step to remove it. Finished steps stay.</small>
+				<small>
+					Empty a step to remove it. Finished steps stay.{tracker.dueDay
+						? ' The last one is due on the day above.'
+						: ''}
+				</small>
 			</fieldset>
 			<div class="wide">
 				<label for="steps">More steps, one per line</label>
@@ -104,6 +124,13 @@
 		margin: 0;
 		padding: 0;
 		border: 0;
+	}
+
+	.step {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 160px;
+		gap: 8px;
+		align-items: center;
 	}
 
 	legend {

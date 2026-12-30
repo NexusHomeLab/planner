@@ -65,7 +65,7 @@ export function editTracker(db: DatabaseSync, key: KeyUse, today: string, sent: 
 	if (sent.name === undefined) changes.name = name;
 	if (sent.unit === undefined) changes.unit = unit;
 	if (sent.target === undefined) changes.amount = null;
-	updateTracker(db, key.user.id, id, changes, today);
+	explained(() => updateTracker(db, key.user.id, id, changes, today));
 	return changed(db, key, today, tracker);
 }
 

@@ -89,7 +89,7 @@ test.each<[Partial<Tracker>, string]>([
 			period: null,
 			dueDay: '2027-03-28',
 			targets: [],
-			steps: [{ id: 1, name: 'Run 2K', finishedDay: null }]
+			steps: [{ id: 1, name: 'Run 2K', dueDay: null, finishedDay: null }]
 		},
 		'Reach 1 step by 28 March 2027'
 	]
