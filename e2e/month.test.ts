@@ -29,11 +29,11 @@ test('an entry for last Tuesday changes that week’s total', async ({ page }) =
 	await page.getByRole('link', { name: formatWeekday(tuesday) }).click();
 	await expect(page.getByRole('heading', { name: formatWeekday(tuesday) })).toBeVisible();
 	await page.getByRole('link', { name: 'Change what’s logged' }).click();
-	await page.getByLabel('Other amount for Eating out').fill('25');
-	await page.getByLabel('Other amount for Eating out').press('Enter');
+	await page.getByLabel('Total for Eating out', { exact: true }).fill('25');
+	await page.getByLabel('Total for Eating out', { exact: true }).press('Enter');
 	await expect(page.getByText('$25 of $60 that week')).toBeVisible();
 
-	await page.getByRole('link', { name: 'Back to the month' }).click();
+	await page.getByRole('link', { name: 'Pick a day' }).click();
 	await expect(page.getByText('$25 Eating out')).toBeVisible();
 	await page.goto(`/?day=${addDays(lastMonday, 6)}`);
 	await expect(page.getByText('$25 of $60 that week')).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('without JavaScript', () => {
 		]);
 		addMoods(username, [[today, 8, 'Work']]);
 		await logIn(page, username);
-		await page.getByRole('button', { name: 'Stretch Not yet' }).click();
+		await page.getByRole('button', { name: 'Mark done: Stretch' }).click();
 		await page.getByRole('link', { name: 'Progress' }).click();
 		const day = page.getByRole('link', {
 			name: `${formatWeekday(today)}, Mood 8 of 10, 1 of 2 habits done`

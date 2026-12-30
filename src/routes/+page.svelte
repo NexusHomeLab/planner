@@ -48,13 +48,27 @@
 
 <div class="sky">
 	<div>
-		<h1>{formatWeekday(data.day)}</h1>
+		<div class="date">
+			{#if data.dayBefore}
+				<a href={resolve(`/?day=${data.dayBefore}`)} class="arrow" aria-label="Previous day">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+				</a>
+			{/if}
+			<h1>{formatWeekday(data.day)}</h1>
+			{#if data.dayAfter}
+				<a
+					href={data.dayAfter === data.today ? resolve('/') : resolve(`/?day=${data.dayAfter}`)}
+					class="arrow"
+					aria-label="Next day"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+				</a>
+			{/if}
+		</div>
 		{#if data.habits.length}
 			<p>{doneCount} of {data.habits.length} habits done.</p>
 		{/if}
-		{#if !isToday}
-			<a href={resolve(`/progress?day=${data.day}#month`)}>Back to the month</a>
-		{/if}
+		<a href={resolve(`/progress?day=${data.day}#month`)} class="pill">Pick a day</a>
 	</div>
 </div>
 
@@ -100,10 +114,11 @@
 						<h2>Budgets</h2>
 						<small>The mark is an even pace</small>
 					</div>
-					{#each data.budgets as budget (budget.id)}
+					{#each data.budgets as budget (`${data.day} ${budget.id}`)}
 						<TotalRow
 							row={budget}
 							day={data.day}
+							oneDay={budget.period !== 'day'}
 							headline={left(budget)}
 							detail={spent(budget)}
 							over={budget.value > budget.target}
@@ -117,34 +132,12 @@
 						<h2>Goals</h2>
 						<small>The mark is an even pace</small>
 					</div>
-					{#each data.goals as goal (goal.id)}
-						<TotalRow row={goal} day={data.day} {...goalStatus(goal, isToday)} />
+					{#each data.goals as goal (`${data.day} ${goal.id}`)}
+						<TotalRow row={goal} day={data.day} oneDay {...goalStatus(goal, isToday)} />
 					{/each}
 				</section>
 			{/if}
 		</div>
-	{/if}
-
-	{#if data.totals.length}
-		<details class="card">
-			<summary>Correct a total</summary>
-			<form method="POST" action="?/set&day={data.day}" class="fields" {@attach enhance()}>
-				<div class="wide">
-					<label for="tracker">Tracker</label>
-					<select id="tracker" name="tracker">
-						{#each data.totals as { id, name, logged } (id)}
-							<option value={id}>{name} ({logged ?? 'nothing logged'})</option>
-						{/each}
-					</select>
-				</div>
-				<div>
-					<label for="amount">Total for the day</label>
-					<input id="amount" name="amount" type="number" inputmode="decimal" min="0" step="any" />
-				</div>
-				<button class="button">Save</button>
-				<small class="wide">Leave it empty to remove what was logged.</small>
-			</form>
-		</details>
 	{/if}
 
 	{#if !data.habits.length && !data.budgets.length && !data.goals.length}
@@ -178,6 +171,9 @@
 	}
 
 	.sky > div {
+		display: grid;
+		gap: 12px;
+		justify-items: start;
 		max-width: 1120px;
 		margin: auto;
 	}
@@ -187,15 +183,18 @@
 	}
 
 	.sky p {
-		margin: 8px 0 0;
+		margin: 0;
 		font-size: 18px;
 	}
 
-	.sky a {
-		display: inline-block;
-		padding: 10px 0;
-		color: inherit;
-		font-weight: 600;
+	.date {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+	}
+
+	.date .arrow {
+		flex: none;
 	}
 
 	.first {

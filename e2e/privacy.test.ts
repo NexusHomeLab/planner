@@ -85,7 +85,6 @@ type Attempt = (ids: Ids, own: Ids) => [address: string, form: Form | Record<str
 
 /** Every action that changes someone's data. Each one works with the person's own ids. */
 const actions: Record<string, Attempt[]> = {
-	'POST /?/add': [({ budget }) => [`/?/add&day=${day}`, { tracker: budget, amount: 5 }]],
 	'POST /?/set': [
 		({ budget }) => [`/?/set&day=${day}`, { tracker: budget, amount: 5 }],
 		({ budget }) => [`/?/set&day=${day}`, { tracker: budget, amount: '' }]
