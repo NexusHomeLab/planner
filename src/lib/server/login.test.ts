@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { endSession, sessionDays, sessionUser } from './db/session.ts';
 import { openDatabase } from './db/open.ts';
-import { addUser } from './db/user.ts';
+import { addUser, setPassword } from './db/user.ts';
 import { logIn } from './login.ts';
 import { hashPassword } from './password.ts';
 
@@ -63,6 +63,15 @@ test('a session ends by itself, and is cleared away at the next login', async ()
 	expect(sessionUser(db, token, after(end))).toBeUndefined();
 	await logIn(db, name, 'right password', after(end));
 	expect(db.prepare('SELECT count(*) AS n FROM session').get()).toEqual({ n: 1 });
+});
+
+test('an old password doesn’t log in when it’s replaced during the check', async () => {
+	const newHash = await hashPassword('another password');
+	const login = logIn(db, name, 'right password', start);
+	setPassword(db, 1, newHash);
+	expect(await login).toEqual({ wrong: true });
+	expect(db.prepare('SELECT count(*) AS n FROM session').get()).toEqual({ n: 0 });
+	expect(await logIn(db, name, 'another password', start)).toHaveProperty('token');
 });
 
 test.each(['a known', 'an unknown'])('wrong passwords for %s username slow down', async (kind) => {
