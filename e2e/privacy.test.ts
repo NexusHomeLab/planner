@@ -29,6 +29,7 @@ interface Ids {
 	budget: number;
 	archived: number;
 	goal: number;
+	savings: number;
 	openStep: number;
 	finishedStep: number;
 	tag: number;
@@ -38,6 +39,7 @@ const missing: Ids = {
 	budget: 999999999,
 	archived: 999999999,
 	goal: 999999999,
+	savings: 999999999,
 	openStep: 999999999,
 	finishedStep: 999999999,
 	tag: 999999999,
@@ -93,6 +95,17 @@ const actions: Record<string, Attempt[]> = {
 	'POST /?/set': [
 		({ budget }) => [`/?/set&day=${day}`, { tracker: budget, amount: 5 }],
 		({ budget }) => [`/?/set&day=${day}`, { tracker: budget, amount: '' }]
+	],
+	// The page is always about today, so the day is in the form.
+	'POST /goals?/setTotal': [
+		({ savings }) => ['/goals?/setTotal', { tracker: savings, day, amount: 5 }]
+	],
+	'POST /goals?/finishStep': [({ openStep }) => ['/goals?/finishStep', { step: openStep, day }]],
+	'POST /goals?/reopenStep': [
+		({ finishedStep }) => ['/goals?/reopenStep', { step: finishedStep, day }]
+	],
+	'POST /goals?/undo': [
+		({ budget }) => ['/goals?/undo', { tracker: budget, day, before: 1, after: 4321 }]
 	],
 	'POST /?/finishStep': [({ openStep }) => [`/?/finishStep&day=${day}`, { step: openStep }]],
 	'POST /?/reopenStep': [
@@ -382,6 +395,12 @@ function fill(username: string, word: string): Ids {
 		{ ...common, name: `${word} goal`, rule: 'reach', steps: [`${word} one`, `${word} two`] },
 		start
 	);
+	const savings = createTracker(
+		db,
+		id,
+		{ ...common, name: `${word} savings`, rule: 'reach', amount: 9000 },
+		start
+	);
 	changeEntry(db, id, budget, day, () => 4321);
 	changeEntry(db, id, habit, day, () => 1);
 	archiveTracker(db, id, archived, '2026-07-10');
@@ -412,6 +431,7 @@ function fill(username: string, word: string): Ids {
 		budget,
 		archived,
 		goal,
+		savings,
 		openStep: open.id,
 		finishedStep: finished.id,
 		tag: tag.id,
