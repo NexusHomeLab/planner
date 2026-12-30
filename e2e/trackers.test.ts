@@ -172,3 +172,55 @@ test('another person’s tracker looks the same as a missing one', async ({ page
 	expect(answers[2]).toEqual(answers[1]);
 	expect(answers[0][0]).toBe(404);
 });
+
+const six = Array.from({ length: 6 }, (_, i) => ({
+	...{ unit: '', dueDay: null, missingIsZero: false, amount: 1 },
+	...{ name: `Practice ${i}`, rule: 'at_least', period: 'day' }
+})) as Parameters<typeof addTrackers>[1];
+const full = 'You can have 6 habits at a time. Archive or delete one to make room.';
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`with JavaScript: ${javaScriptEnabled}`, () => {
+		test.use({ javaScriptEnabled });
+		test('a sentence takes the place of the form when all habits are in use', async ({ page }) => {
+			const username = addPerson();
+			addTrackers(username, six);
+			await logIn(page, username);
+			await page.goto('/trackers');
+			await expect(page.getByText('6 of 6 in use')).toBeVisible();
+			await expect(page.getByText(full)).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0);
+			await add(page, 'Budget', { Name: 'Eating out', 'Stay under': '240' });
+
+			await page.getByRole('link', { name: 'Practice 0' }).click();
+			await page.getByRole('button', { name: 'Archive Practice 0' }).click();
+			await expect(page.getByText('5 of 6 in use')).toBeVisible();
+			await add(page, 'Habit', { Name: 'Read', Amount: '1' });
+			await page.getByText('Archived (1)').click();
+			await page.getByRole('link', { name: 'Practice 0' }).click();
+			await page.getByRole('button', { name: 'Bring it back' }).click();
+			await expect(page.getByRole('alert')).toContainText(full);
+		});
+	});
+}
+
+test('requests at the same time can’t take the same room', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, six.slice(1));
+	await logIn(page, username);
+	const { origin } = new URL(page.url());
+	const answers = await Promise.all(
+		['A', 'B', 'C', 'D'].map((name) =>
+			page.request.post('/trackers', {
+				form: { kind: 'habit', name, amount: '1', period: 'day' },
+				headers: { origin, accept: 'text/html' },
+				maxRedirects: 0
+			})
+		)
+	);
+	// The others get the sentence, not a server error.
+	expect(answers.map((answer) => answer.status()).sort()).toEqual([303, 400, 400, 400]);
+	await page.goto('/trackers');
+	await expect(page.getByText('6 of 6 in use')).toBeVisible();
+	await expect(page.getByRole('listitem')).toHaveCount(6);
+});

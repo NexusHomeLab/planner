@@ -212,6 +212,19 @@ test('a tracker is archived once and can be brought back', () => {
 	expect(archive({ tracker, archived: false }).after).toEqual(after);
 });
 
+test('without room, a habit isn’t created or brought back, and the error says what to do', () => {
+	const { tracker } = create(habit);
+	archive({ tracker, archived: true });
+	for (let i = 0; i < 6; i++) create(habit);
+	const full = refused(400, '6 habits at a time. Archive or delete one to make room.');
+	expect(() => create(habit)).toThrow(full);
+	expect(() => archive({ tracker, archived: false })).toThrow(full);
+	expect(listActivity(db, userId)[0]).toMatchObject({ outcome: 'refused' });
+	expect(listTrackers(db, userId)).toHaveLength(7);
+	create(budget);
+	create(goal);
+});
+
 test('a tracker that can’t be read looks missing, and one that can isn’t changed', () => {
 	for (const [part, sent] of [
 		['habits', habit],

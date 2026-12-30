@@ -31,7 +31,7 @@ export async function logIn(page: Page, username: string): Promise<void> {
 	await page.waitForURL('/');
 }
 
-/** By default they started on 6 July 2026, so earlier days can be tested too. */
+/** Also more than someone can add now, as from before there was a limit. By default they started on 6 July 2026, so earlier days can be tested too. */
 export function addTrackers(
 	username: string,
 	trackers: NewTracker[],
@@ -39,7 +39,13 @@ export function addTrackers(
 ): void {
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
-	for (const tracker of trackers) createTracker(db, id, tracker, startDay);
+	for (const tracker of trackers) {
+		createTracker(db, id, tracker, startDay);
+		db.exec(
+			`UPDATE tracker SET archived_day = '${startDay}' WHERE user_id = ${id} AND archived_day IS NULL`
+		);
+	}
+	db.exec(`UPDATE tracker SET archived_day = NULL WHERE user_id = ${id}`);
 }
 
 /** Doesn't wait for the disk, so a year of test data doesn't keep other tests from saving. */

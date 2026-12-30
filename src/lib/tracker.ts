@@ -1,4 +1,7 @@
 export type Rule = 'at_least' | 'under' | 'reach';
+/** How many of them someone can have in use at a time. Budgets are limits themselves, so they don't count. */
+export const mostInUse = { at_least: 6, reach: 3 } as const;
+
 export type Period = 'day' | 'week' | 'month';
 
 export interface Step {
@@ -36,4 +39,11 @@ export function targetOn(tracker: Pick<Tracker, 'targets' | 'steps'>, day: strin
 	if (tracker.steps.length > 0) return tracker.steps.length;
 	const { targets } = tracker;
 	return (targets.findLast((target) => target.fromDay <= day) ?? targets[0]).amount;
+}
+
+/** What to show when there's no room for another one, given what's in use. */
+export function noRoom(rule: Rule, inUse: number): string | undefined {
+	if (rule === 'under' || inUse < mostInUse[rule]) return;
+	const what = rule === 'reach' ? 'goals' : 'habits';
+	return `You can have ${mostInUse[rule]} ${what} at a time. Archive or delete one to make room. Archiving keeps what was logged.`;
 }

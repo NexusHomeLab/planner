@@ -43,7 +43,12 @@ export const actions: Actions = {
 	},
 	restore: ({ locals, params }) => {
 		const { userId, tracker } = find(locals, params);
-		archiveTracker(db(), userId, tracker.id, null);
+		try {
+			archiveTracker(db(), userId, tracker.id, null);
+		} catch (problem) {
+			if (problem instanceof FormError) return fail(400, { message: problem.message });
+			throw problem;
+		}
 		redirect(303, '/trackers');
 	},
 	delete: ({ locals, params }) => {
