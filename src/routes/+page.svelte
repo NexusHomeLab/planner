@@ -77,7 +77,7 @@
 		<p class="notice"><b>{isToday ? 'This week' : 'That week'}:</b> {data.weeklyChange}</p>
 	{/if}
 
-	<!-- Each column fills up by itself. On a phone they're one, in the order of `order` below. -->
+	<!-- Each column fills up by itself. On a phone they're one, in this order. -->
 	<div class={['columns', { both: data.habits.length || data.budgets.length }]}>
 		{#if data.habits.length || data.budgets.length}
 			<div>
@@ -107,7 +107,7 @@
 					</section>
 				{/if}
 				{#if data.budgets.length}
-					<section class="card budgets">
+					<section class="card">
 						<div class="head">
 							<h2>Budgets</h2>
 							<small>The mark is an even pace</small>
@@ -129,7 +129,7 @@
 		<div>
 			{#key data.day}<MoodCard {data} />{/key}
 			{#if data.goals.length}
-				<section class="card goals">
+				<section class="card">
 					<div class="head">
 						<h2>Goals</h2>
 						<small>The mark is an even pace</small>
@@ -212,10 +212,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/*
-	 * A phone shows the mood between habits and budgets. The keyboard and screen readers go through the cards as on a wide
-	 * screen: there's no order of the HTML that fits both.
-	 */
 	.columns {
 		display: flex;
 		flex-direction: column;
@@ -224,14 +220,6 @@
 
 	.columns > div {
 		display: contents;
-	}
-
-	.budgets {
-		order: 1;
-	}
-
-	.goals {
-		order: 2;
 	}
 
 	@media (min-width: 860px) {

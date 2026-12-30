@@ -385,9 +385,9 @@ test('the columns fill up separately, and the keyboard goes card by card', async
 		expect(lower.y).toBeCloseTo(upper.y + upper.height + 20, 0);
 	const phone = page.viewportSize()!.width === 375;
 	if (phone) {
-		under(mood, habits);
-		under(budgets, mood);
-		under(goals, budgets);
+		under(budgets, habits);
+		under(mood, budgets);
+		under(goals, mood);
 	} else {
 		expect(mood.y).toBe(habits.y);
 		expect(mood.width).toBeLessThan(habits.width);
@@ -396,9 +396,8 @@ test('the columns fill up separately, and the keyboard goes card by card', async
 	}
 
 	await page.getByRole('button', { name: 'Mark done: Habit 9' }).focus();
-	// On a phone the mood is shown before the budgets, but each card is still gone through as a whole.
 	const passed: string[] = [];
-	for (let i = 0; i < 20; i++) {
+	for (let i = 0; i < 40 && passed.at(-1) !== 'Goals'; i++) {
 		await page.keyboard.press('Tab');
 		const card = await page.evaluate(
 			() => document.activeElement?.closest('section')?.querySelector('h2')?.textContent
