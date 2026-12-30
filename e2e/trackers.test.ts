@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addDays } from '#lib/day.ts';
-import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
+import { changeStep } from '../src/lib/server/db/entry.ts';
+import { openDatabase } from '../src/lib/server/db/open.ts';
+import { listTrackers } from '../src/lib/server/db/tracker.ts';
+import { findLogin } from '../src/lib/server/db/user.ts';
+import { addEntries, addPerson, addTrackers, databasePath, logIn } from './person.ts';
 
 async function add(page: Page, kind: string, fields: Record<string, string>, period?: string) {
 	await page.goto('/trackers');
@@ -61,31 +65,25 @@ test('a mistake is explained and nothing is created', async ({ page }) => {
 test('a tracker can be changed, archived and brought back', async ({ page }) => {
 	await logIn(page, addPerson());
 	await add(page, 'Habit', { Name: 'Read', Amount: '15', Unit: 'pages' });
-	await page.getByRole('link', { name: 'Read' }).click();
+	await page.getByRole('link', { name: 'Read', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Read' })).toBeVisible();
 	await page.getByLabel('Amount', { exact: true }).fill('20');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('At least 20 pages a day')).toBeVisible();
 
-	await page.getByRole('link', { name: 'Read' }).click();
 	await page.getByRole('button', { name: 'Archive Read' }).click();
 	await expect(page.getByRole('heading', { name: 'Habits' })).toBeHidden();
 	await page.getByText('Archived (1)').click();
-	await page.getByRole('link', { name: 'Read' }).click();
-	await page.getByRole('button', { name: 'Bring it back' }).click();
+	await page.getByRole('button', { name: 'Bring back Read' }).click();
 	await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible();
 });
 
-test('an amount can be corrected for earlier days, and a tracker deleted', async ({ page }) => {
+test('an amount can be corrected for earlier days', async ({ page }) => {
 	const username = addPerson();
 	const day = addDays(new Date().toISOString().slice(0, 10), -3);
 	const walk = { name: 'Walk', unit: 'min', rule: 'at_least', period: 'day', amount: 30 } as const;
-	const run = { name: 'Run', unit: '', rule: 'reach', period: null, steps: ['Run 2K'] } as const;
 	const rest = { dueDay: null, missingIsZero: false };
-	addTrackers(username, [
-		{ ...walk, ...rest },
-		{ ...run, ...rest, steps: [...run.steps] }
-	]);
+	addTrackers(username, [{ ...walk, ...rest }]);
 	addEntries(username, 'Walk', [[day, 20]]);
 	await logIn(page, username);
 	await page.goto(`/?day=${day}`);
@@ -99,26 +97,12 @@ test('an amount can be corrected for earlier days, and a tracker deleted', async
 	await page.waitForURL('/trackers');
 	await page.goto(`/?day=${day}`);
 	await expect(page.getByText('20 min of 20 min, done')).toBeVisible();
-
-	await page.getByRole('link', { name: 'Edit Walk' }).click();
-	await expect(page.getByRole('button', { name: 'Delete Walk' })).toBeHidden();
-	await page.getByText('Delete for good').click();
-	await expect(
-		page.getByText('This deletes Walk with 1 logged day. It can’t be undone.')
-	).toBeVisible();
-	await page.getByRole('button', { name: 'Delete Walk' }).click();
-	await page.waitForURL('/trackers');
-	await expect(page.getByRole('link', { name: 'Walk' })).toHaveCount(0);
-	await page.getByRole('link', { name: 'Run' }).click();
-	await expect(page.getByLabel('Use this amount for earlier days too')).toHaveCount(0);
-	await page.getByText('Delete for good').click();
-	await expect(page.getByText('This deletes Run. It can’t be undone.')).toBeVisible();
 });
 
 test('a goal’s name, due day and steps can be changed', async ({ page }) => {
 	await logIn(page, addPerson());
 	await add(page, 'Goal', { Name: 'Run', 'Or named steps, one per line': 'Run 2K\nRun 4K' });
-	await page.getByRole('link', { name: 'Run' }).click();
+	await page.getByRole('link', { name: 'Run', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Run' })).toBeVisible();
 	await page.getByLabel('Name', { exact: true }).fill('Run a 10K');
 	await page.getByLabel('By (optional)').fill('2030-03-28');
@@ -128,7 +112,7 @@ test('a goal’s name, due day and steps can be changed', async ({ page }) => {
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Reach 3 steps by 28 March 2030')).toBeVisible();
 
-	await page.getByRole('link', { name: 'Run a 10K' }).click();
+	await page.getByRole('link', { name: 'Run a 10K', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Run a 10K' })).toBeVisible();
 	for (const [index, name] of ['Walk 2K', 'Run 8K', 'Run 10K'].entries()) {
 		await expect(page.getByLabel(`Step ${index + 1}`)).toHaveValue(name);
@@ -144,13 +128,13 @@ test('a goal’s name, due day and steps can be changed', async ({ page }) => {
 test('a budget can start counting missing days as zero', async ({ page }) => {
 	await logIn(page, addPerson());
 	await add(page, 'Budget', { Name: 'Coffees', 'Stay under': '2' });
-	await page.getByRole('link', { name: 'Coffees' }).click();
+	await page.getByRole('link', { name: 'Coffees', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Coffees' })).toBeVisible();
 	await expect(page.getByRole('checkbox', { name: 'Count days without' })).not.toBeChecked();
 	await page.getByRole('checkbox', { name: 'Count days without' }).check();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await page.waitForURL('/trackers');
-	await page.getByRole('link', { name: 'Coffees' }).click();
+	await page.getByRole('link', { name: 'Coffees', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Coffees' })).toBeVisible();
 	await expect(page.getByRole('checkbox', { name: 'Count days without' })).toBeChecked();
 });
@@ -158,7 +142,7 @@ test('a budget can start counting missing days as zero', async ({ page }) => {
 test('another person’s tracker looks the same as a missing one', async ({ page, browser }) => {
 	await logIn(page, addPerson());
 	await add(page, 'Habit', { Name: 'Private thing', Amount: '1' });
-	await page.getByRole('link', { name: 'Private thing' }).click();
+	await page.getByRole('link', { name: 'Private thing', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Private thing' })).toBeVisible();
 
 	const other = await (await browser.newContext()).newPage();
@@ -171,6 +155,12 @@ test('another person’s tracker looks the same as a missing one', async ({ page
 	expect(answers[0]).toEqual(answers[1]);
 	expect(answers[2]).toEqual(answers[1]);
 	expect(answers[0][0]).toBe(404);
+	const id = page.url().split('/').at(-1);
+	for (const missing of [id, 999999999]) {
+		await other.goto(`/trackers?delete=${missing}`);
+		await expect(other.getByRole('heading', { name: 'Trackers' })).toBeVisible();
+		await expect(other.getByRole('button', { name: 'Delete for good' })).toHaveCount(0);
+	}
 });
 
 const six = Array.from({ length: 6 }, (_, i) => ({
@@ -192,17 +182,82 @@ for (const javaScriptEnabled of [true, false]) {
 			await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0);
 			await add(page, 'Budget', { Name: 'Eating out', 'Stay under': '240' });
 
-			await page.getByRole('link', { name: 'Practice 0' }).click();
 			await page.getByRole('button', { name: 'Archive Practice 0' }).click();
 			await expect(page.getByText('5 of 6 in use')).toBeVisible();
 			await add(page, 'Habit', { Name: 'Read', Amount: '1' });
 			await page.getByText('Archived (1)').click();
-			await page.getByRole('link', { name: 'Practice 0' }).click();
-			await page.getByRole('button', { name: 'Bring it back' }).click();
+			await page.getByRole('button', { name: 'Bring back Practice 0' }).click();
 			await expect(page.getByRole('alert')).toContainText(full);
+		});
+
+		test('deleting takes two choices, also for an archived one', async ({ page }) => {
+			const username = addPerson();
+			addTrackers(username, six.slice(0, 2));
+			addEntries(username, 'Practice 0', [
+				['2026-07-06', 1],
+				['2026-07-08', 1]
+			]);
+			await logIn(page, username);
+			await page.goto('/trackers');
+			const ask = page.getByRole('link', { name: 'Delete Practice 0' });
+			await ask.press('Enter');
+			await expect(
+				page.getByText('Delete Practice 0 and everything logged for it? This can’t be undone.')
+			).toBeVisible();
+			await expect(page.getByText('With 2 logged days.')).toBeVisible();
+			await page.getByRole('link', { name: 'Keep it' }).press('Enter');
+			await expect(ask).toBeVisible();
+
+			await page.getByRole('button', { name: 'Archive Practice 0' }).click();
+			await page.getByText('Archived (1)').click();
+			await ask.click();
+			await page.getByRole('button', { name: 'Delete for good' }).press('Enter');
+			await expect(page.getByText('Archived (1)')).toHaveCount(0);
+			await expect(page.getByRole('listitem')).toHaveCount(1);
+			await page.getByRole('link', { name: 'Practice 1', exact: true }).click();
+			await expect(page.getByRole('heading', { name: 'Practice 1' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 		});
 	});
 }
+
+test('deleting a goal says how many of its steps were finished', async ({ page }) => {
+	const username = addPerson();
+	const steps = ['Run 2K', 'Run 4K', 'Run 8K'];
+	const rest = { unit: '', dueDay: null, missingIsZero: false };
+	addTrackers(username, [{ ...rest, name: 'Run', rule: 'reach', period: null, steps }]);
+	{
+		using db = openDatabase(databasePath);
+		const { id } = findLogin(db, username)!;
+		const today = new Date().toISOString().slice(0, 10);
+		for (const step of listTrackers(db, id)[0].steps.slice(0, 2)) {
+			changeStep(db, id, step.id, null, today);
+		}
+	}
+	await logIn(page, username);
+	await page.goto('/trackers?kind=goal');
+	await page.getByRole('link', { name: 'Delete Run' }).click();
+	await expect(page.getByText('With 2 finished steps.')).toBeVisible();
+	await page.getByRole('button', { name: 'Delete for good' }).click();
+	await expect(page.getByRole('link', { name: 'Run', exact: true })).toHaveCount(0);
+});
+
+test('a tracker that isn’t one is never an error of the server', async ({ page }) => {
+	await logIn(page, addPerson());
+	const { origin } = new URL(page.url());
+	for (const value of ['', 'abc', '1.5', '-1', '1e99']) {
+		const asked = await page.goto(`/trackers?delete=${value}`);
+		expect(asked!.status()).toBe(200);
+		await expect(page.getByRole('button', { name: 'Delete for good' })).toHaveCount(0);
+		for (const action of ['archive', 'restore', 'delete']) {
+			const answer = await page.request.post(`/trackers?/${action}`, {
+				form: { tracker: value },
+				headers: { origin, accept: 'text/html' }
+			});
+			expect(answer.status()).toBe(404);
+		}
+	}
+});
 
 test('requests at the same time can’t take the same room', async ({ page }) => {
 	const username = addPerson();
@@ -211,7 +266,7 @@ test('requests at the same time can’t take the same room', async ({ page }) =>
 	const { origin } = new URL(page.url());
 	const answers = await Promise.all(
 		['A', 'B', 'C', 'D'].map((name) =>
-			page.request.post('/trackers', {
+			page.request.post('/trackers?/create', {
 				form: { kind: 'habit', name, amount: '1', period: 'day' },
 				headers: { origin, accept: 'text/html' },
 				maxRedirects: 0

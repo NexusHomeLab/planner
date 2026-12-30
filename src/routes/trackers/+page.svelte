@@ -22,6 +22,16 @@
 		{ title: 'Budgets', trackers: inUse('under') },
 		{ title: 'Goals', trackers: inUse('reach'), most: mostInUse.reach }
 	]);
+	/** What goes with the tracker that would be deleted. */
+	const lost = $derived.by(() => {
+		if (!data.asked) return '';
+		const { days, steps } = data.asked;
+		const parts = [
+			...(days ? [`${days} logged ${days === 1 ? 'day' : 'days'}`] : []),
+			...(steps ? [`${steps} finished ${steps === 1 ? 'step' : 'steps'}`] : [])
+		];
+		return parts.length ? `With ${parts.join(' and ')}.` : '';
+	});
 	/** Takes the place of the form when there's no room for another one. */
 	const full = $derived(noRoom(kinds[data.kind].rule, inUse(kinds[data.kind].rule).length));
 </script>
@@ -34,11 +44,49 @@
 	<ul>
 		{#each trackers as tracker (tracker.id)}
 			<li>
-				<a href={resolve('/trackers/[id]', { id: String(tracker.id) })}>
-					<span>{tracker.name}</span>
-					<span class="edit" aria-hidden="true">Edit</span>
-				</a>
-				<small>{describe(tracker, data.today)}</small>
+				{#if data.asked?.id === tracker.id}
+					<p id="ask">Delete {tracker.name} and everything logged for it? This can’t be undone.</p>
+					{#if lost}<small>{lost}</small>{/if}
+					<form method="POST" action="?/delete" class="actions" {@attach enhance()}>
+						<input type="hidden" name="tracker" value={tracker.id} />
+						<button class="button" aria-describedby="ask">Delete for good</button>
+						<a
+							href={resolve(`/trackers#delete-${tracker.id}`)}
+							class="pill"
+							aria-describedby="ask"
+							data-sveltekit-noscroll
+							{@attach (link: HTMLElement) => link.focus()}
+						>
+							Keep it
+						</a>
+					</form>
+				{:else}
+					<div>
+						<a href={resolve('/trackers/[id]', { id: String(tracker.id) })}>{tracker.name}</a>
+						<small>{describe(tracker, data.today)}</small>
+					</div>
+					<form
+						method="POST"
+						action={tracker.archivedDay ? '?/restore' : '?/archive'}
+						class="actions"
+						{@attach enhance()}
+					>
+						<input type="hidden" name="tracker" value={tracker.id} />
+						{#if tracker.archivedDay}
+							<button aria-label="Bring back {tracker.name}">Bring back</button>
+						{:else}
+							<button aria-label="Archive {tracker.name}">Archive</button>
+						{/if}
+						<a
+							href={resolve(`/trackers?delete=${String(tracker.id)}`)}
+							id="delete-{tracker.id}"
+							aria-label="Delete {tracker.name}"
+							data-sveltekit-noscroll
+						>
+							Delete
+						</a>
+					</form>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -46,6 +94,9 @@
 
 <main class="page narrow">
 	<h1>Trackers</h1>
+	{#if form?.message}
+		<p class="notice" role="alert">{form.message}</p>
+	{/if}
 
 	<section>
 		<h2>Track something new</h2>
@@ -61,11 +112,8 @@
 				</a>
 			{/each}
 		</nav>
-		{#if form?.message}
-			<p class="notice" role="alert">{form.message}</p>
-		{/if}
 		{#if full}<p class="notice">{full}</p>{:else}{#key data.kind}
-				<form method="POST" action="?kind={data.kind}" class="fields" {@attach enhance()}>
+				<form method="POST" action="?/create&kind={data.kind}" class="fields" {@attach enhance()}>
 					<input type="hidden" name="kind" value={data.kind} />
 					<div class="wide">
 						<label for="name">Name</label>
@@ -145,7 +193,7 @@
 	{/each}
 
 	{#if archived.length}
-		<details>
+		<details open={data.asked?.archived}>
 			<summary>Archived ({archived.length})</summary>
 			{@render list(archived)}
 		</details>
@@ -187,26 +235,58 @@
 	}
 
 	li {
-		display: grid;
-		padding: 4px 0 12px;
-		border-bottom: 1px solid var(--line);
-	}
-
-	li a {
 		display: flex;
-		gap: 12px;
+		flex-wrap: wrap;
+		gap: 0 16px;
 		align-items: center;
 		justify-content: space-between;
-		min-height: 44px;
-		color: inherit;
-		font-weight: 600;
+		padding: 8px 0;
+		border-bottom: 1px solid var(--line);
 		overflow-wrap: anywhere;
+	}
+
+	li > div {
+		flex: 1 1 120px;
+	}
+
+	li > div a {
+		display: block;
+		color: inherit;
+		font-size: 17px;
+		font-weight: 600;
+		text-decoration-color: var(--edge);
+		text-underline-offset: 4px;
+	}
+
+	li p {
+		flex: 1 1 100%;
+		margin: 4px 0;
+		font-weight: 600;
+	}
+
+	.actions {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+	}
+
+	.actions > :not(.button, .pill) {
+		display: grid;
+		min-height: 44px;
+		padding: 0 6px;
+		align-content: center;
+		color: var(--mute);
+		font-weight: 600;
 		text-decoration: none;
 	}
 
-	.edit {
-		flex: none;
+	.actions > :not(.button, .pill):hover {
 		text-decoration: underline;
+	}
+
+	li p ~ .actions {
+		flex-basis: 100%;
+		margin: 8px 0 4px;
 	}
 
 	summary {

@@ -145,8 +145,7 @@ test('an archived habit still counts for the weeks it was used', async ({ page }
 	);
 	await logIn(page, username);
 	await page.goto('/trackers');
-	await page.getByRole('link', { name: 'Dropped' }).click();
-	await page.getByRole('button', { name: 'Archive' }).click();
+	await page.getByRole('button', { name: 'Archive Dropped' }).click();
 	await expect(page.getByText('Archived (1)')).toBeVisible();
 
 	await page.goto('/progress');
