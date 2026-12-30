@@ -23,7 +23,14 @@ test('a key is shown once, works, and stops working when it’s revoked', async 
 	await logIn(page, addPerson());
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('link', { name: 'Access keys' }).click();
-	for (const part of ['Habits and goals', 'Budgets', 'Mood', 'Written notes', 'To-dos']) {
+	for (const part of [
+		'Habits and goals',
+		'Budgets',
+		'Mood',
+		'Written notes',
+		'To-dos',
+		'Suggestions'
+	]) {
 		await expect(page.getByLabel(part)).toHaveValue('none');
 	}
 	const key = await createOnPage(page, 'Phone');

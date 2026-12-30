@@ -18,7 +18,8 @@ const access: Access = {
 	budgets: 'read',
 	mood: 'none',
 	notes: 'none',
-	todos: 'change'
+	todos: 'change',
+	suggestions: 'log'
 };
 const now = new Date('2026-07-06T23:30:00Z');
 
@@ -104,7 +105,11 @@ test('keys from before the level for changes keep their access and still work', 
 	const listed = [...listKeys(updated, 1), ...listKeys(updated, 2)].sort((a, b) => a.id - b.id);
 	expect(listed).toEqual(
 		keys.map((access, i) => ({
-			...{ id: i * 3 + 5, name: `Key ${i}`, access: { ...access, todos: 'none' } },
+			...{
+				id: i * 3 + 5,
+				name: `Key ${i}`,
+				access: { ...access, todos: 'none', suggestions: 'none' }
+			},
 			lastUsedDay: i % 2 ? '2026-07-05' : null
 		}))
 	);
@@ -131,7 +136,11 @@ test('keys that can change trackers don’t get to delete them', () => {
 		key = addOldKey(old, before);
 	}
 	using updated = openDatabase(file);
-	expect(useKey(updated, key, now)?.access).toEqual({ ...before, todos: 'none' });
+	expect(useKey(updated, key, now)?.access).toEqual({
+		...before,
+		todos: 'none',
+		suggestions: 'none'
+	});
 	createKey(updated, 1, 'New', { ...before, habits: 'delete', budgets: 'delete' });
 });
 
@@ -148,7 +157,11 @@ test('keys from before moods and notes had every level keep their access', () =>
 		expect(() => addOldKey(old, { ...before, mood: 'change' })).toThrow('CHECK');
 	}
 	using updated = openDatabase(file);
-	expect(useKey(updated, key, now)?.access).toEqual({ ...before, todos: 'none' });
+	expect(useKey(updated, key, now)?.access).toEqual({
+		...before,
+		todos: 'none',
+		suggestions: 'none'
+	});
 	const every = { habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' } as const;
 	expect(useKey(updated, createKey(updated, 1, 'New', every), now)?.access).toMatchObject(every);
 	const unknown = { ...every, notes: 'everything' as 'log' };
