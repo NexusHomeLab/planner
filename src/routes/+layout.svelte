@@ -12,6 +12,7 @@
 
 	const pages = [
 		{ path: '/', title: 'Today' },
+		{ path: '/log', title: 'Log' },
 		{ path: '/progress', title: 'Progress' },
 		{ path: '/trackers', title: 'Trackers' }
 	] as const;
