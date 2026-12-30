@@ -16,7 +16,10 @@
 	$effect(() => {
 		const ends = suggestions.flatMap(({ slot }) => slot?.end ?? []);
 		if (!ends.length) return;
-		const timer = setTimeout(() => void invalidateAll(), Math.min(...ends) - Date.now() + 1000);
+		const left = Math.min(...ends) - Date.now() + 1000;
+		// When the clock here is ahead of the server's, it's still there. Then wait a while before asking again.
+		const wait = left > 0 ? left : 30_000;
+		const timer = setTimeout(() => void invalidateAll(), wait);
 		return () => clearTimeout(timer);
 	});
 </script>

@@ -91,6 +91,22 @@ test('one is gone when its time is over, also from a page that stays open', asyn
 	await expect(panel(page)).toHaveCount(0);
 });
 
+test('a clock that’s ahead of the server’s doesn’t ask over and over', async ({ page }) => {
+	const username = addPerson();
+	const now = Date.now();
+	suggest(username, 'Walk', { slot: { start: now - 1000, end: now + 60_000 } });
+	await page.clock.install({ time: now + 60 * 60_000 });
+	await logIn(page, username);
+	let asked = 0;
+	page.on('request', (request) => {
+		if (request.url().includes('__data.json')) asked++;
+	});
+	await page.goto('/');
+	await expect(panel(page)).toContainText('Walk');
+	await page.waitForTimeout(1500);
+	expect(asked).toBe(0);
+});
+
 test('it’s between the list and the backlog on a phone, and next to them otherwise', async ({
 	page
 }) => {
