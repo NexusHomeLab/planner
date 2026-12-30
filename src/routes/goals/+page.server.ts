@@ -1,13 +1,14 @@
 import { error } from '@sveltejs/kit';
-import { milestones, steadyPace } from '#lib/goal.ts';
+import { fellDay, isLateStep, milestones, steadyPace } from '#lib/goal.ts';
 import { formatAmount } from '#lib/format.ts';
 import { goalProgress, isActive } from '#lib/progress.ts';
 import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
 import { listEntries, setGoalTotal } from '#lib/server/db/entry.ts';
+import { rebuildGoal } from '#lib/server/db/goal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import { parseAmount, text } from '#lib/server/tracker-form.ts';
+import { parseAmount, parseDate, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -24,6 +25,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				const { reached, target, pace, daysLeft } = progress;
 				return {
 					...{ id, name, unit, dueDay, daysLeft, reached, target, steps, pace },
+					late: steps.filter((step) => isLateStep(step, today)).length,
+					fell: fellDay(goal, today),
 					/** Only for a goal with an amount. */
 					milestones: steps.length ? [] : milestones(startDay, dueDay, target),
 					steady: steps.length || pace === null ? null : steadyPace(reached, target, pace)
@@ -49,6 +52,19 @@ export const actions: Actions = {
 		const { name, unit } = getTracker(db(), userId, goalId)!;
 		const message = `${name}: ${formatAmount(total, unit)}`;
 		return undo.before === undo.after ? { message } : { message, undo };
+	},
+	rebuild: async ({ locals, request }) => {
+		const { id: userId, today } = signedIn(locals);
+		const form = await request.formData();
+		try {
+			const dueDay = parseDate(text(form, 'dueDay'), 'Enter the date as a real day.');
+			if (rebuildGoal(db(), userId, Number(text(form, 'goal')), dueDay, today)) {
+				return { message: 'Rebuilt.' };
+			}
+		} catch (problem) {
+			return explain(problem);
+		}
+		error(404, 'There is no such goal.');
 	},
 	finishStep: (event) => step(event, true),
 	reopenStep: (event) => step(event, false),

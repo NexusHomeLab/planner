@@ -114,7 +114,7 @@ export function parseDueDay(form: FormData): string | null {
 	return value ? parseDate(value, 'Enter the date as a real day.') : null;
 }
 
-function parseDate(value: string, message: string): string {
+export function parseDate(value: string, message: string): string {
 	const day = parseDay(value);
 	if (!day) throw new FormError(message);
 	return day;

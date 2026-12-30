@@ -140,10 +140,14 @@ test('the next step of a goal is on the list, and finishing it finishes it every
 }) => {
 	const username = addPerson();
 	const steps = ['Choose the dates', 'Book the train'];
-	addTrackers(username, [
-		{ ...goal, name: 'Trip', dueDay: addDays(today, 60), steps },
-		{ ...goal, name: 'Savings', unit: '$', amount: 900 }
-	]);
+	addTrackers(
+		username,
+		[
+			{ ...goal, name: 'Trip', dueDay: addDays(today, 60), steps },
+			{ ...goal, name: 'Savings', unit: '$', amount: 900 }
+		],
+		today
+	);
 	await logIn(page, username);
 	await expect(page.getByRole('heading', { name: 'Goals' })).toHaveCount(0);
 	await expect(list(page).getByRole('checkbox')).toHaveCount(1);

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDays } from '../src/lib/day.ts';
+import { formatNear } from '../src/lib/format.ts';
 import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
@@ -12,11 +13,7 @@ for (const javaScriptEnabled of [true, false]) {
 		test('a step is checked off and taken back', async ({ page }) => {
 			const username = addPerson();
 			const steps = ['Choose the dates', 'Book the train'];
-			addTrackers(
-				username,
-				[{ ...goal, name: 'Trip', dueDay: addDays(today, 1), steps }],
-				addDays(today, -9)
-			);
+			addTrackers(username, [{ ...goal, name: 'Trip', dueDay: addDays(today, 1), steps }], today);
 			await logIn(page, username);
 			await page.getByRole('link', { name: 'Goals', exact: true }).click();
 			await expect(page).toHaveURL('/goals');
@@ -138,5 +135,57 @@ for (const count of [1, 2, 3]) {
 		await page.getByRole('checkbox', { name: 'Step 1', exact: true }).first().click();
 		await expect(inTop.first().locator('.stone:not(.off):visible')).toHaveCount(1);
 		await expect(page.getByRole('link', { name: 'Run 1 of 7 steps' })).toBeVisible();
+	});
+}
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`missed dates with JavaScript: ${javaScriptEnabled}`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('a late step says until when, and finishing it repairs the arch', async ({ page }) => {
+			const username = addPerson();
+			// Steps are due 3 days ago, in 7 days and in 17 days.
+			const run = {
+				...goal,
+				name: 'Run',
+				dueDay: addDays(today, 17),
+				steps: ['1 km', '2 km', '3 km']
+			};
+			addTrackers(username, [run], addDays(today, -13));
+			await logIn(page, username);
+			await page.goto('/goals');
+			const region = page.getByRole('region', { name: 'Run' });
+			await expect(page.getByRole('link', { name: 'Run 0 of 3 steps, 1 late' })).toBeVisible();
+			const text = `Was due on ${formatNear(addDays(today, -3), today)}. Finish it by ${formatNear(addDays(today, 4), today)}, or the arch falls.`;
+			await expect(region).toContainText(text);
+
+			const step = page.getByRole('checkbox', { name: '1 km' });
+			await step.click();
+			await expect(page.getByRole('link', { name: 'Run 1 of 3 steps' })).toBeVisible();
+			await expect(region).not.toContainText('Was due on');
+			await step.click();
+			await expect(region).toContainText(text);
+		});
+
+		test('a fallen goal is rebuilt with a new due day', async ({ page }) => {
+			const username = addPerson();
+			const trip = { ...goal, name: 'Trip', dueDay: addDays(today, 10), steps: ['Dates', 'Train'] };
+			addTrackers(username, [trip], addDays(today, -28));
+			await logIn(page, username);
+			await page.goto('/goals');
+			const region = page.getByRole('region', { name: 'Trip' });
+			const fell = `Fell on ${formatNear(addDays(today, -1), today)}`;
+			await expect(page.getByRole('link', { name: `Trip ${fell}` })).toBeVisible();
+			await expect(region).toContainText(`${fell}. 0 of 2 steps were done, and they’re kept.`);
+			await expect(region).toContainText('“Dates” was due on');
+			await expect(region.getByRole('checkbox')).toHaveCount(0);
+
+			await region.getByLabel('New due day').fill(addDays(today, 20));
+			await region.getByRole('button', { name: 'Rebuild' }).click();
+			await expect(page.getByRole('link', { name: 'Trip 0 of 2 steps' })).toBeVisible();
+			await expect(region).toContainText(`By ${formatNear(addDays(today, 10), today)}`);
+			await region.getByRole('checkbox', { name: 'Dates' }).click();
+			await expect(region.getByRole('checkbox', { name: 'Dates' })).toBeChecked();
+		});
 	});
 }

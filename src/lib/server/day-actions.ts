@@ -1,7 +1,9 @@
 import { error, fail, type RequestEvent } from '@sveltejs/kit';
+import { whyNot } from '#lib/goal.ts';
 import { chosenDay, usableDay } from './chosen-day.ts';
 import { changeStep, undoEntry, type EntryChange } from './db/entry.ts';
 import { db } from './db/index.ts';
+import { listTrackers } from './db/tracker.ts';
 import { signedIn } from './signed-in.ts';
 import { FormError, parseTotal, text } from './tracker-form.ts';
 
@@ -26,6 +28,12 @@ export async function step({ locals, request, url }: RequestEvent, finish: boole
 	const form = await request.formData();
 	const day = formDay(form, url, today);
 	const stepId = Number(text(form, 'step'));
+	const goal = listTrackers(db(), userId).find(({ steps }) =>
+		steps.some(({ id }) => id === stepId)
+	);
+	const found = goal?.steps.find(({ id }) => id === stepId);
+	const refusal = goal && found && whyNot(goal, found, finish, today);
+	if (refusal) return fail(409, { message: refusal });
 	const changed = changeStep(db(), userId, stepId, finish ? null : day, finish ? day : null);
 	if (!changed) return fail(409, { message: 'That step has changed since. Nothing was saved.' });
 	return finish

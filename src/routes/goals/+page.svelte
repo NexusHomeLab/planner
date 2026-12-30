@@ -8,6 +8,7 @@
 	import Top from '../Top.svelte';
 	import type { PageProps } from './$types';
 	import Picture from './Picture.svelte';
+	import Rebuild from './Rebuild.svelte';
 	import StepRow from './StepRow.svelte';
 	import TotalSoFar from './TotalSoFar.svelte';
 
@@ -15,9 +16,13 @@
 
 	type Goal = PageProps['data']['goals'][number];
 
-	/** `1 of 4 steps` or `$450 of $900`. */
-	function amounts({ reached, target, unit, steps }: Goal): string {
-		if (steps.length) return `${reached} of ${target} ${target === 1 ? 'step' : 'steps'}`;
+	const fellOn = (day: string) => `Fell on ${formatNear(day, data.today)}`;
+
+	/** `1 of 4 steps, 1 late` or `$450 of $900`. */
+	function amounts({ reached, target, unit, steps, late }: Goal): string {
+		if (steps.length) {
+			return `${reached} of ${target} ${target === 1 ? 'step' : 'steps'}${late ? `, ${late} late` : ''}`;
+		}
 		return `${formatAmount(reached, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
 	}
 
@@ -50,7 +55,7 @@
 					<Picture {goal} wide={false} />
 					<PictureLink
 						name={goal.name}
-						text={amounts(goal)}
+						text={goal.fell ? fellOn(goal.fell) : amounts(goal)}
 						done={goal.reached >= goal.target}
 						target="goal-{goal.id}"
 					/>
@@ -71,12 +76,20 @@
 				<h2 id="name-{goal.id}">{goal.name}</h2>
 				<EditLink id={goal.id} name={goal.name} />
 			</div>
-			<p>{amounts(goal)}.{due(goal)}</p>
-			{#each goal.steps as step (step.id)}
-				<StepRow {step} day={data.today} />
+			{#if goal.fell}
+				<p>
+					{fellOn(goal.fell)}. {goal.reached} of {goal.target}
+					{goal.target === 1 ? 'step was' : 'steps were'} done, and they’re kept.
+				</p>
+				<Rebuild {goal} day={data.today} />
 			{:else}
-				<TotalSoFar {goal} day={data.today} />
-			{/each}
+				<p>{amounts(goal)}.{due(goal)}</p>
+				{#each goal.steps as step (step.id)}
+					<StepRow {step} day={data.today} />
+				{:else}
+					<TotalSoFar {goal} day={data.today} />
+				{/each}
+			{/if}
 		</section>
 	{/each}
 </main>
