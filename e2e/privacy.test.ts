@@ -7,6 +7,7 @@ import {
 	type APIResponse,
 	type PlaywrightWorkerArgs
 } from '@playwright/test';
+import type { Access } from '../src/lib/access.ts';
 import { addActivity, listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey, listKeys, useKey } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
@@ -67,6 +68,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	'GET /api/trackers': () => ['/api/trackers'],
 	'GET /api/day': () => ['/api/day', `/api/day?day=${day}`],
 	'GET /api/progress': () => ['/api/progress', `/api/progress?by=month&day=${day}`],
+	'GET /api/todos': () => ['/api/todos'],
 	'GET /': () => ['/', `/?day=${day}`],
 	'GET /progress': () =>
 		['week', 'month', 'year'].flatMap((by) => [
@@ -172,7 +174,16 @@ const actions: Record<string, Attempt[]> = {
 		({ finishedStep }) => ['/api/log/step', { step: finishedStep, day, finished: false }]
 	],
 	'POST /api/log/mood': [() => ['/api/log/mood', { day, value: 9, note: 'Changed' }]],
+	'POST /api/todos': [() => ['/api/todos', { name: 'Changed' }]],
+	'POST /api/todos/edit': [({ todo }) => ['/api/todos/edit', { todo, name: 'Changed' }]],
+	'POST /api/todos/finish': [
+		({ todo }) => ['/api/todos/finish', { todo, finished: true }],
+		({ doneTodo }) => ['/api/todos/finish', { todo: doneTodo, finished: false }]
+	],
 	'POST /mcp': [
+		() => ['/mcp', use('create_todo', { name: 'Changed' })],
+		({ todo }) => ['/mcp', use('edit_todo', { todo, name: 'Changed' })],
+		({ todo }) => ['/mcp', use('finish_todo', { todo, finished: true })],
 		({ budget }) => ['/mcp', use('log_amount', { tracker: budget, day, set: 5 })],
 		({ openStep }) => ['/mcp', use('log_step', { step: openStep, day, finished: true })],
 		() => ['/mcp', use('log_mood', { day, value: 9, note: 'Changed' })],
@@ -351,7 +362,10 @@ async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: 
 	const username = addPerson();
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
-	const access = { habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' } as const;
+	const access: Access = {
+		...{ habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' },
+		todos: 'change'
+	};
 	const key = createKey(db, id, 'Test', access);
 	// Now, so that using it later in the test doesn't change when it was last used.
 	useKey(db, key, new Date());

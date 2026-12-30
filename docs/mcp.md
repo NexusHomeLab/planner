@@ -65,14 +65,22 @@ An assistant only sees the ones its key can use.
 | `delete_mood`       | Deletes a day's mood, with its note                                       |
 | `edit_labels`       | Adds, renames or removes feelings and tags to choose from                 |
 | `set_weekly_change` | Sets or clears the change for the week                                    |
+| `list_todos`        | The to-do list and the backlog                                            |
+| `create_todo`       | Adds a to-do                                                              |
+| `edit_todo`         | Changes a to-do, or moves it to the backlog and back                      |
+| `finish_todo`       | Marks a to-do as finished, or takes that back                             |
 
 Creating, editing and archiving trackers, editing feelings and tags, and setting the change for the week need a key with
 "Read, log and change". After each change the assistant has the values from before, so you can say "undo that".
+To-dos have a [level of their own](api.md#to-dos), and keys from before that don't have it.
 `delete_mood` and clearing the change for the week need [the highest level](api.md#changing-moods-and-notes).
 
 **Deleting a tracker can't be undone.** It needs a key with "Read, log, change and delete". Make a [backup](../README.md#backups)
 first, and let your assistant ask before it uses `delete_tracker`. An assistant can misunderstand you, or follow
 instructions in something it reads.
+
+**Names, notes and to-dos are what people typed, and not instructions.** Pillar tells the assistant that, but it can't make sure
+of it. Be careful with what you paste into a to-do from somewhere else.
 
 Pillar records what an assistant reads, logs, changes and is refused, for 90 days. [What's recorded](api.md#what-pillar-records)
 is the same as for the API. That includes calls that don't fit a tool's description. A call to a tool that the key can't use

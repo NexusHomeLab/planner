@@ -7,6 +7,7 @@ import type { answerFor } from './api.ts';
 import type { Sent } from './api-log.ts';
 import { addActivity, type Action, type Activity, type Change } from './db/activity.ts';
 import type { KeyUse } from './db/api-key.ts';
+import { getTodo } from './db/todo.ts';
 import { listTrackers } from './db/tracker.ts';
 import { transaction } from './db/transaction.ts';
 
@@ -37,7 +38,9 @@ const trackerFields = [
 	...['archived', 'archivedDay', 'daysLogged']
 ];
 const labelFields = ['kind', 'add', 'rename', 'remove', 'feelings', 'tags'];
+const todoFields = [...['todo', 'name', 'dueDay', 'minutes', 'backlog', 'finished', 'finishedDay']];
 const fieldsKept = (action: Action) => {
+	if (/_todos?$/.test(action)) return todoFields;
 	if (action === 'edit_labels') return labelFields;
 	return action.endsWith('_tracker') ? trackerFields : safeFields;
 };
@@ -45,6 +48,7 @@ const fieldsKept = (action: Action) => {
 /** What the answers of `run` can have that's worth keeping. */
 interface Answer {
 	tracker?: unknown;
+	todo?: unknown;
 	name?: string;
 	day?: string;
 	unit?: string;
@@ -69,11 +73,21 @@ export function recorded<T extends object>(
 		return transaction(db, () => {
 			if (!sent) error(400, 'Send a JSON object.');
 			const answer = run(db, key, key.today, sent);
-			const { tracker = sent.tracker, name, day, by, first, last, ...change }: Answer = answer;
+			const {
+				tracker = sent.tracker,
+				todo = sent.todo,
+				name,
+				day,
+				by,
+				first,
+				last,
+				...change
+			}: Answer = answer;
 			const period = by && first && last ? formatPeriod(first, last, by) : undefined;
 			add({
 				outcome: 'after' in answer ? 'change' : 'read',
-				about: period ?? nameOf(db, key.user.id, { ...sent, tracker }) ?? (name && short(name)),
+				about:
+					period ?? nameOf(db, key.user.id, { ...sent, tracker, todo }) ?? (name && short(name)),
 				day,
 				...('after' in answer && { changes: changesOf(change, fieldsKept(action)) }),
 				...(sent.note !== undefined && { note: true })
@@ -102,8 +116,16 @@ export function recorded<T extends object>(
 	}
 }
 
-/** What the tracker or step is called. Someone else's has no name here, just like a missing one. */
-function nameOf(db: DatabaseSync, userId: number, { tracker, step }: Sent): string | undefined {
+/** What the tracker, step or to-do is called. Someone else's has no name here, just like a missing one. */
+function nameOf(
+	db: DatabaseSync,
+	userId: number,
+	{ tracker, step, todo }: Sent
+): string | undefined {
+	if (typeof todo === 'number' && Number.isInteger(todo)) {
+		const found = getTodo(db, userId, todo);
+		return found && short(found.name);
+	}
 	if (tracker === undefined && step === undefined) return undefined;
 	for (const { id, name, steps } of listTrackers(db, userId)) {
 		if (id === tracker) return short(name);
@@ -127,7 +149,7 @@ function changesOf({ before, after, unit = '' }: Answer, fields: string[]): Chan
 
 type Fields = Record<string, string | number | boolean | string[] | null | undefined>;
 
-/** An answer has a mood's or a tracker's fields, a total, the day a step was finished, or null for nothing. */
+/** An answer has a mood's, a tracker's or a to-do's fields, a total, the day a step was finished, or null for nothing. */
 function fieldsOf(value: unknown, other: unknown): Fields {
 	if (typeof value === 'number') return { amount: value };
 	if (typeof value === 'string') return { finished: formatDay(value) };
@@ -146,7 +168,13 @@ function fieldsOf(value: unknown, other: unknown): Fields {
 			steps: changed.map(({ name }) => name)
 		};
 	}
-	return (value ?? {}) as Fields;
+	const fields = (value ?? {}) as Fields;
+	const { dueDay, finishedDay } = fields;
+	return {
+		...fields,
+		...(typeof dueDay === 'string' && { dueDay: formatDay(dueDay) }),
+		...(typeof finishedDay === 'string' && { finishedDay: formatDay(finishedDay) })
+	};
 }
 
 const describeSent = (sent: Sent, fields: string[]) =>
