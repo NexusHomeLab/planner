@@ -48,6 +48,7 @@
 					<input type="hidden" name="tracker" value={habit.id} />
 					<input type="hidden" name="amount" value={habit.done ? '' : 1} />
 					<button
+						id="log-{habit.id}"
 						class={['pill', { done: habit.done }]}
 						aria-pressed={habit.done}
 						aria-label="{habit.done ? 'Done' : 'Mark done'}: {habit.name}"

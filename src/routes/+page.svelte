@@ -4,10 +4,12 @@
 	import { resolve } from '$app/paths';
 	import { formatAmount, formatWeekday, goalStatus } from '#lib/format.ts';
 	import Steps from '#lib/Steps.svelte';
+	import Temple from '#lib/Temple.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
 	import TotalRow from './TotalRow.svelte';
+	import { mostPillars } from '#lib/temple.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -15,7 +17,25 @@
 	const isToday = $derived(data.day === data.today);
 	/** Keeps a past day in the address after saving. Today isn't in it, or it would still be there tomorrow. */
 	const keepDay = $derived(isToday ? '' : `&day=${data.day}`);
-	const doneCount = $derived(data.habits.filter((habit) => habit.done).length);
+	/** The pillars of the temple. A weekly habit fills up with its days of the week. */
+	const pillars = $derived(
+		data.habits.map(({ id, name, weekly, hasAmount, target, amount, done, doneThisWeek }) => {
+			const value = weekly ? doneThisWeek : (amount ?? 0);
+			const numbers = `${formatAmount(value, '')} of ${formatAmount(target, '')}`;
+			let text = 'Not logged';
+			if (weekly) text = `${numbers} ${isToday ? 'this' : 'that'} week`;
+			else if (amount !== null) text = hasAmount ? numbers : done ? 'Done' : 'Not done';
+			return {
+				id,
+				name,
+				text,
+				share: value / target,
+				done: value >= target,
+				target: `log-${id}`
+			};
+		})
+	);
+	const doneCount = $derived(pillars.filter(({ done }) => done).length);
 	/** The habit that's least on track for its own target, of those still to do. */
 	const focus = $derived(
 		data.habits
@@ -54,7 +74,10 @@
 		<div>
 			<h1>{formatWeekday(data.day)}</h1>
 			{#if data.habits.length}
-				<p>{doneCount} of {data.habits.length} habits done.</p>
+				<p>
+					{doneCount} of {pillars.length}
+					{pillars.length === 1 ? 'habit is' : 'habits are'} done
+				</p>
 			{/if}
 		</div>
 		<div class="days">
@@ -80,6 +103,19 @@
 			{/if}
 		</div>
 	</div>
+	<!-- Another day is another temple, so nothing moves when going there. -->
+	{#key data.day}
+		<Temple
+			pillars={pillars.slice(0, mostPillars)}
+			finished={pillars.length > 0 && doneCount === pillars.length}
+		>
+			{#snippet empty()}
+				{#if isToday}
+					<a href={resolve('/trackers?kind=habit')} class="add">Add your first habit</a>
+				{/if}
+			{/snippet}
+		</Temple>
+	{/key}
 </div>
 <Steps />
 
@@ -186,7 +222,7 @@
 		justify-content: space-between;
 		max-width: 1120px;
 		margin: auto;
-		padding: 18px 28px 28px;
+		padding: 18px 28px 0;
 	}
 
 	h1 {
@@ -228,12 +264,21 @@
 
 	@media (max-width: 820px) {
 		.inside {
-			padding: 4px 20px 18px;
+			padding: 4px 20px 8px;
 		}
 
 		.days {
 			margin-left: -10px;
 		}
+	}
+
+	.add {
+		display: inline-grid;
+		min-height: 44px;
+		align-items: center;
+		color: inherit;
+		font-weight: 600;
+		text-underline-offset: 4px;
 	}
 
 	.first {

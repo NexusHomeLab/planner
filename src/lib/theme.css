@@ -36,6 +36,14 @@
 	--marble-mute: #d9c6c8;
 	--bronze: #d8bc8a;
 	--on-bronze: #231418;
+	/* The temple: marble from the light side to the shade, the lines of the drawing, and the ring of a finished pillar. */
+	--stone-1: #fcf7f0;
+	--stone-2: #ddd1cd;
+	--stone-3: #cbbdbb;
+	--stone-4: #8d777c;
+	--stone-5: #685258;
+	--bronze-line: #cda873;
+	--bronze-ring: #c39a5c;
 	--step-1: light-dark(#fbfaf8, #d9d0cb);
 	--step-2: light-dark(#dcd6d5, #a2979a);
 	--step-3: light-dark(#bcb3b3, #5f5257);

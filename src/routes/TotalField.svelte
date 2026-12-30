@@ -38,6 +38,7 @@
 	<label class="field">
 		{#if unit === '$'}<span aria-hidden="true">$</span>{/if}
 		<input
+			id="log-{id}"
 			name="amount"
 			type="number"
 			inputmode="decimal"
@@ -59,6 +60,11 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 72px;
 		gap: 8px;
+	}
+
+	/* With its name in view after a link to it. */
+	input {
+		scroll-margin-top: 90px;
 	}
 
 	button {
