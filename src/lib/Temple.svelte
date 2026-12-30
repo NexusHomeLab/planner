@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import PictureLink from './PictureLink.svelte';
 	import { drawTemple, stonesLaid } from './temple.ts';
 
 	interface Props {
@@ -26,15 +27,6 @@
 	const narrow = $derived(drawTemple(pillars.length, stones, false));
 	const columns = ({ side, slot }: typeof wide) =>
 		`${side}fr repeat(${pillars.length}, minmax(0, ${slot}fr)) ${side}fr`;
-
-	/** The link works by itself. This also puts the cursor in the field. */
-	function focus(event: MouseEvent, id: string) {
-		const target = document.getElementById(id);
-		if (!target) return;
-		event.preventDefault();
-		target.focus({ preventScroll: true });
-		target.scrollIntoView({ block: 'center' });
-	}
 </script>
 
 {#snippet motto({ x, y, length, size }: typeof wide.motto)}
@@ -125,12 +117,7 @@
 	{#if pillars.length}
 		<ul style:--wide={columns(wide)} style:--narrow={columns(narrow)}>
 			{#each pillars as { id, name, text, done, target } (id)}
-				<li>
-					<a href="#{target}" onclick={(event) => focus(event, target)}>
-						<b>{name}</b>
-						<span class={{ done }}>{text}</span>
-					</a>
-				</li>
+				<li><PictureLink {name} {text} {done} {target} /></li>
 			{/each}
 		</ul>
 	{:else}
@@ -224,46 +211,10 @@
 		margin: 0;
 		padding: 8px 0 0;
 		list-style: none;
-		text-align: center;
 	}
 
 	li:first-child {
 		grid-column-start: 2;
-	}
-
-	a {
-		display: block;
-		min-height: 48px;
-		padding: 0 4px;
-		border-radius: var(--radius);
-		color: inherit;
-		line-height: 1.25;
-		text-decoration: none;
-	}
-
-	a:hover {
-		background: var(--soft);
-	}
-
-	b,
-	span {
-		display: block;
-		overflow-wrap: break-word;
-		hyphens: auto;
-	}
-
-	b {
-		font-size: 17px;
-		font-weight: 600;
-	}
-
-	span {
-		color: var(--mute);
-		font-size: 15px;
-	}
-
-	.done {
-		color: var(--bronze);
 	}
 
 	p {
@@ -288,18 +239,6 @@
 
 		ul {
 			grid-template-columns: var(--narrow);
-		}
-
-		a {
-			padding: 0 2px;
-		}
-
-		b {
-			font-size: 14px;
-		}
-
-		span {
-			font-size: 13px;
 		}
 	}
 </style>

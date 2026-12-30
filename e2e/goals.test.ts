@@ -75,7 +75,7 @@ test('Habits goes back to the week someone came from', async ({ page }) => {
 	const link = (name: string) => page.getByRole('link', { name, exact: true });
 	await page.goto('/week');
 	await link('Goals').click();
-	await expect(page.getByText('No goals under way.')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Add your first goal' })).toBeVisible();
 	await link('Habits').click();
 	await expect(page).toHaveURL('/week');
 	await link('Day').click();
@@ -105,3 +105,38 @@ test('the due day and the pace are only there for a goal that has them', async (
 	await expect(late).toContainText('2 days ago.');
 	await expect(late).toContainText('100 km, so 100 km behind');
 });
+
+for (const count of [1, 2, 3]) {
+	test(`${count} goals have their pictures in one row, and the text says the same`, async ({
+		page
+	}) => {
+		const username = addPerson();
+		const steps = Array.from({ length: 14 }, (_, i) => `Step ${i + 1}`);
+		addTrackers(
+			username,
+			[
+				{ ...goal, name: 'Run', steps: steps.slice(0, 7) },
+				{ ...goal, name: 'Bike', unit: '$', amount: 900, dueDay: addDays(today, 90) },
+				{ ...goal, name: 'Course', steps }
+			].slice(0, count)
+		);
+		await logIn(page, username);
+		await page.goto('/goals');
+		const inTop = page.locator('header, .top').locator('li');
+		await expect(inTop).toHaveCount(count);
+		const tops = await inTop.evaluateAll((all) => all.map((li) => li.getBoundingClientRect().top));
+		expect(new Set(tops).size).toBe(1);
+		for (const svg of await inTop.locator('svg').all()) {
+			await expect(svg).toHaveAttribute('aria-hidden', 'true');
+		}
+		const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+		expect(scrollWidth).toBe(clientWidth);
+
+		const run = page.getByRole('link', { name: 'Run 0 of 7 steps' });
+		await run.press('Enter');
+		await expect(page.getByRole('region', { name: 'Run' })).toBeFocused();
+		await page.getByRole('checkbox', { name: 'Step 1', exact: true }).first().click();
+		await expect(inTop.first().locator('.stone:not(.off):visible')).toHaveCount(1);
+		await expect(page.getByRole('link', { name: 'Run 1 of 7 steps' })).toBeVisible();
+	});
+}

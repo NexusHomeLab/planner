@@ -96,7 +96,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px 24px;
-		align-items: end;
+		align-items: start;
 		justify-content: space-between;
 		max-width: 1120px;
 		margin: auto;
