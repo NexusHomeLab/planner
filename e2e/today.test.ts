@@ -366,7 +366,8 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 		{ ...common, name: 'Run', rule: 'reach', period: null, steps: ['A step with a long name', 'B'] }
 	]);
 	await logIn(page, username);
-	await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+	// Only the one for to-dos: a total is saved, not added to.
+	await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(1);
 	const box = async (name: string) => (await page.getByRole('button', { name }).boundingBox())!;
 	const field = async (name: string) => {
 		const input = (await page

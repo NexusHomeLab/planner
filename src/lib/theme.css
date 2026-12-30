@@ -357,6 +357,13 @@ summary {
 	text-underline-offset: 4px;
 }
 
+/* Moves a to-do between today and the backlog. */
+.move {
+	padding: 0 10px;
+	color: var(--mute);
+	font-weight: 600;
+}
+
 :focus-visible {
 	outline: 3px solid var(--accent);
 	outline-offset: 2px;

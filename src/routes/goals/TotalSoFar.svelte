@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { keepFocus } from '#lib/keep-focus.ts';
 	import { formatAmount, formatNear } from '#lib/format.ts';
 	import type { PageData } from './$types';
 
@@ -21,15 +22,7 @@
 </script>
 
 <!-- Not reset after saving: the field goes on showing the total. -->
-<form
-	method="POST"
-	action="?/setTotal"
-	{@attach enhance(
-		() =>
-			({ update }) =>
-				update({ reset: false })
-	)}
->
+<form method="POST" action="?/setTotal" {@attach enhance(keepFocus({ reset: false }))}>
 	<input type="hidden" name="day" value={day} />
 	<input type="hidden" name="tracker" value={goal.id} />
 	<div>

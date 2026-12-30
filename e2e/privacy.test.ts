@@ -13,6 +13,7 @@ import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { archiveTracker, createTracker, listTrackers } from '../src/lib/server/db/tracker.ts';
+import { createTodo, finishTodo, listTodos } from '../src/lib/server/db/todo.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
 import { getWeeklyChange, setWeeklyChange } from '../src/lib/server/db/weekly-change.ts';
 import { addPerson, databasePath, password } from './person.ts';
@@ -30,6 +31,8 @@ interface Ids {
 	archived: number;
 	goal: number;
 	savings: number;
+	todo: number;
+	doneTodo: number;
 	openStep: number;
 	finishedStep: number;
 	tag: number;
@@ -40,6 +43,8 @@ const missing: Ids = {
 	archived: 999999999,
 	goal: 999999999,
 	savings: 999999999,
+	todo: 999999999,
+	doneTodo: 999999999,
 	openStep: 999999999,
 	finishedStep: 999999999,
 	tag: 999999999,
@@ -68,6 +73,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 		]),
 	'GET /week': () => ['/week', `/week?day=${day}`],
 	'GET /goals': () => ['/goals', '/goals?from=week'],
+	'GET /todos/[id]': ({ todo }) => [`/todos/${todo}`],
 	'GET /trackers': (ids) => ['/trackers', '/trackers?kind=goal', `/trackers?delete=${ids.budget}`],
 	'GET /trackers/[id]': (ids) => [
 		`/trackers/${ids.budget}`,
@@ -107,6 +113,12 @@ const actions: Record<string, Attempt[]> = {
 	'POST /goals?/undo': [
 		({ budget }) => ['/goals?/undo', { tracker: budget, day, before: 1, after: 4321 }]
 	],
+	'POST /?/addTodo': [() => ['/?/addTodo', { name: 'Changed' }]],
+	'POST /?/finishTodo': [({ todo }) => ['/?/finishTodo', { todo, day }]],
+	'POST /?/reopenTodo': [({ doneTodo }) => ['/?/reopenTodo', { todo: doneTodo }]],
+	'POST /?/moveTodo': [({ todo }) => ['/?/moveTodo', { todo, to: 'backlog' }]],
+	'POST /todos/[id]?/save': [({ todo }) => [`/todos/${todo}?/save`, { name: 'Changed' }]],
+	'POST /todos/[id]?/delete': [({ todo }) => [`/todos/${todo}?/delete`, {}]],
 	'POST /?/finishStep': [({ openStep }) => [`/?/finishStep&day=${day}`, { step: openStep }]],
 	'POST /?/reopenStep': [
 		({ finishedStep }) => [`/?/reopenStep&day=${day}`, { step: finishedStep }]
@@ -363,7 +375,7 @@ async function post(
 
 /** Answers repeat the address that was asked for, so its id is left out to compare them. */
 const textOf = async (answer: APIResponse) =>
-	(await answer.text()).replaceAll(/\/trackers\/\d+/g, '/trackers/(id)');
+	(await answer.text()).replaceAll(/\/(trackers|todos)\/\d+/g, '/$1/(id)');
 
 /** Gives a person some of everything. Every name and text starts with `word`. */
 function fill(username: string, word: string): Ids {
@@ -401,6 +413,10 @@ function fill(username: string, word: string): Ids {
 		{ ...common, name: `${word} savings`, rule: 'reach', amount: 9000 },
 		start
 	);
+	const [todo, doneTodo] = ['to-do', 'finished to-do'].map((name) =>
+		createTodo(db, id, { name: `${word} ${name}`, dueDay: null, minutes: null }, start)
+	);
+	finishTodo(db, id, doneTodo, day);
 	changeEntry(db, id, budget, day, () => 4321);
 	changeEntry(db, id, habit, day, () => 1);
 	archiveTracker(db, id, archived, '2026-07-10');
@@ -432,6 +448,8 @@ function fill(username: string, word: string): Ids {
 		archived,
 		goal,
 		savings,
+		todo,
+		doneTodo,
 		openStep: open.id,
 		finishedStep: finished.id,
 		tag: tag.id,
@@ -457,6 +475,7 @@ function everything(username: string) {
 		feelings: listLabels(db, id, 'feeling'),
 		tags: listLabels(db, id, 'tag'),
 		weeklyChange: getWeeklyChange(db, id, '9999-12-31'),
-		keys: listKeys(db, id)
+		keys: listKeys(db, id),
+		todos: listTodos(db, id, day)
 	};
 }

@@ -5,8 +5,10 @@
 	import { formatAmount, formatWeekday, goalStatus } from '#lib/format.ts';
 	import Temple from '#lib/Temple.svelte';
 	import Toast from '#lib/Toast.svelte';
+	import Backlog from './Backlog.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
+	import TodoList from './TodoList.svelte';
 	import Top from './Top.svelte';
 	import TotalRow from './TotalRow.svelte';
 	import { mostInUse } from '#lib/tracker.ts';
@@ -96,6 +98,14 @@
 </Top>
 
 <main class="page">
+	{#if isToday || data.todos.length}
+		<div class="columns">
+			<div>
+				<TodoList todos={data.todos} day={data.day} {isToday} {keepDay} />
+				{#if isToday}<Backlog todos={data.backlog} today={data.today} />{/if}
+			</div>
+		</div>
+	{/if}
 	<h2>{isToday ? 'Today’s numbers' : 'Numbers of the day'}</h2>
 	<!-- Each column fills up by itself. On a phone they're one, in this order. -->
 	<div class="columns">
@@ -206,11 +216,11 @@
 		overflow-wrap: anywhere;
 	}
 
-	h2 {
+	main :global(h2) {
 		font-size: 32px;
 	}
 
-	h3 {
+	main :global(h3) {
 		font-size: 23px;
 	}
 
@@ -234,6 +244,11 @@
 		gap: 40px;
 	}
 
+	/* Between the to-dos and the numbers. */
+	.columns + h2 {
+		margin-top: 32px;
+	}
+
 	.columns p {
 		margin: 0;
 	}
@@ -245,7 +260,7 @@
 	}
 
 	@media (max-width: 820px) {
-		h2 {
+		main :global(h2) {
 			font-size: 28px;
 		}
 	}
