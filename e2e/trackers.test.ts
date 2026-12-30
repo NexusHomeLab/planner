@@ -209,14 +209,17 @@ test('requests at the same time can’t take the same room', async ({ page }) =>
 	addTrackers(username, six.slice(1));
 	await logIn(page, username);
 	const { origin } = new URL(page.url());
-	await Promise.all(
+	const answers = await Promise.all(
 		['A', 'B', 'C', 'D'].map((name) =>
 			page.request.post('/trackers', {
 				form: { kind: 'habit', name, amount: '1', period: 'day' },
-				headers: { origin }
+				headers: { origin, accept: 'text/html' },
+				maxRedirects: 0
 			})
 		)
 	);
+	// The others get the sentence, not a server error.
+	expect(answers.map((answer) => answer.status()).sort()).toEqual([303, 400, 400, 400]);
 	await page.goto('/trackers');
 	await expect(page.getByText('6 of 6 in use')).toBeVisible();
 	await expect(page.getByRole('listitem')).toHaveCount(6);
