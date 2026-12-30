@@ -44,6 +44,8 @@ interface Ids {
 	doneTodo: number;
 	/** In the backlog. */
 	waiting: number;
+	suggestion: number;
+	reminder: number;
 	openStep: number;
 	finishedStep: number;
 	tag: number;
@@ -58,6 +60,8 @@ const missing: Ids = {
 	todo: 999999999,
 	doneTodo: 999999999,
 	waiting: 999999999,
+	suggestion: 999999999,
+	reminder: 999999999,
 	openStep: 999999999,
 	finishedStep: 999999999,
 	tag: 999999999,
@@ -135,6 +139,12 @@ const actions: Record<string, Attempt[]> = {
 	'POST /?/finishTodo': [({ todo }) => ['/?/finishTodo', { todo, day }]],
 	'POST /?/reopenTodo': [({ doneTodo }) => ['/?/reopenTodo', { todo: doneTodo }]],
 	'POST /?/moveTodo': [({ todo }) => ['/?/moveTodo', { todo, to: 'backlog' }]],
+	'POST /?/addSuggestion': [
+		({ suggestion }) => ['/?/addSuggestion', { suggestion }],
+		// One for something in the backlog.
+		({ reminder }) => ['/?/addSuggestion', { suggestion: reminder }]
+	],
+	'POST /?/declineSuggestion': [({ suggestion }) => ['/?/declineSuggestion', { suggestion }]],
 	'POST /todos/[id]?/save': [({ todo }) => [`/todos/${todo}?/save`, { name: 'Changed' }]],
 	'POST /todos/[id]?/delete': [({ todo }) => [`/todos/${todo}?/delete`, {}]],
 	'POST /?/postponeStep': [({ openStep }) => ['/?/postponeStep', { step: openStep }]],
@@ -464,7 +474,9 @@ function fill(username: string, word: string): Ids {
 	finishTodo(db, id, doneTodo, day);
 	moveTodo(db, id, waiting, true);
 	const idea = { name: `${word} idea`, reason: `${word} reason`, slot: null, todoId: null };
-	createSuggestion(db, id, new Date().toISOString().slice(0, 10), idea);
+	const now = new Date().toISOString().slice(0, 10);
+	const suggestion = createSuggestion(db, id, now, idea);
+	const reminder = createSuggestion(db, id, now, { ...idea, todoId: waiting });
 	changeEntry(db, id, budget, day, () => 4321);
 	changeEntry(db, id, habit, day, () => 1);
 	archiveTracker(db, id, archived, '2026-07-10');
@@ -500,6 +512,8 @@ function fill(username: string, word: string): Ids {
 		todo,
 		doneTodo,
 		waiting,
+		suggestion,
+		reminder,
 		openStep: open.id,
 		finishedStep: finished.id,
 		tag: tag.id,
