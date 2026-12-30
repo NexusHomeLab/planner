@@ -144,8 +144,6 @@
 			{@render list(archived)}
 		</details>
 	{/if}
-
-	<p><a class="quiet" href={resolve('/keys')}>Access keys for other apps</a></p>
 </main>
 
 <style>
@@ -203,13 +201,6 @@
 	.edit {
 		flex: none;
 		text-decoration: underline;
-	}
-
-	p a {
-		display: inline-grid;
-		min-height: 44px;
-		align-items: center;
-		color: inherit;
 	}
 
 	summary {

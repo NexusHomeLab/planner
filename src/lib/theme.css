@@ -61,7 +61,7 @@
 	--glass-shine: #ffffff59;
 }
 
-/* Someone's own choice, from the button in the header. */
+/* Someone's own choice, from Settings. */
 [data-theme='light'] {
 	color-scheme: light;
 }

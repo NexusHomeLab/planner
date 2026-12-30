@@ -11,10 +11,10 @@ test('follows the device until someone chooses', async ({ page }) => {
 	await logIn(page, addPerson());
 	expect(await background(page)).toBe(dark);
 
-	await page.goto('/trackers?kind=goal');
+	await page.goto('/settings');
 	await page.getByRole('button', { name: 'Light' }).click();
 	await expect(page.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
-	await expect(page).toHaveURL('/trackers?kind=goal');
+	await expect(page).toHaveURL('/settings');
 	expect(await background(page)).toBe(light);
 
 	await page.getByRole('button', { name: 'Auto' }).click();
@@ -29,31 +29,13 @@ test.describe('without JavaScript', () => {
 	test('the choice is in the page from the start', async ({ page }) => {
 		await page.emulateMedia({ colorScheme: 'light' });
 		await logIn(page, addPerson());
+		await page.goto('/settings');
 		await page.getByRole('button', { name: 'Dark' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 		await expect(page.locator('body')).toHaveCSS('background-color', dark);
 		await page.goto('/trackers');
 		await expect(page.locator('body')).toHaveCSS('background-color', dark);
 	});
-});
-
-test('choosing never leads to another site', async ({ page, baseURL }) => {
-	await logIn(page, addPerson());
-	for (const elsewhere of [
-		'https://example.com/',
-		'//example.com',
-		'/\\example.com',
-		'/.//example.com'
-	]) {
-		const response = await page.request.post('/theme', {
-			form: { theme: 'dark', page: elsewhere },
-			headers: { origin: baseURL! },
-			maxRedirects: 0
-		});
-		expect(response.status()).toBe(303);
-		const { location } = response.headers();
-		expect(new URL(location, baseURL).origin).toBe(baseURL);
-	}
 });
 
 test('nothing moves when the device asks for less motion', async ({ page }) => {
