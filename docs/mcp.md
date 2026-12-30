@@ -7,7 +7,7 @@ of tapping. If you allow it, it can also set up and change your trackers. It fol
 
 ## Claude Code
 
-1. In Pillar, open Trackers, then "Access keys for other apps". Make a key only for this and copy it.
+1. In Pillar, open Settings with the gear at the top right, then "Access keys". Make a key only for this and copy it.
 2. On a computer that can reach Pillar, paste the key here and press Return. It isn't shown:
 
    ```bash
@@ -37,7 +37,7 @@ Claude Code asks before it uses a tool. To let it read without asking, but not l
 ```
 
 To let it do more without asking, add more tools from the list below in the same way, such as `mcp__pillar__log_amount`.
-Pillar itself never asks: what the key allows is the only limit. "What your keys did", under "Access keys for other apps",
+Pillar itself never asks: what the key allows is the only limit. "What your keys did", in Settings,
 shows what it changed.
 
 ## Other assistants

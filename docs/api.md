@@ -5,7 +5,7 @@ delete trackers, moods, feelings, tags and notes.
 
 ## Connect
 
-1. In Pillar, open Trackers, then "Access keys for other apps". Choose what the key can read, log, change or delete, and copy it.
+1. In Pillar, open Settings with the gear at the top right, then "Access keys". Choose what the key can read, log, change or delete, and copy it.
 2. Send it with every request, to the address where you open Pillar:
 
 ```bash
@@ -294,7 +294,7 @@ line of up to 90 characters. `"note": ""` clears it. Only the API and MCP give i
 
 Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
 time, the key's name, what was done and with which tracker, step or day. They can see it in Pillar under
-"Access keys for other apps", then "What your keys did".
+Settings, then "What your keys did".
 
 - A change also has the values before and after.
 - A refused request has the reason and what was sent. Fields that Pillar doesn't know are named without their value.

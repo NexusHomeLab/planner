@@ -20,7 +20,7 @@ test('a key is shown once, works, and stops working when it’s revoked', async 
 	baseURL
 }) => {
 	await logIn(page, addPerson());
-	await page.goto('/trackers');
+	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('link', { name: 'Access keys' }).click();
 	for (const part of ['Habits and goals', 'Budgets', 'Mood', 'Written notes']) {
 		await expect(page.getByLabel(part)).toHaveValue('none');

@@ -68,12 +68,13 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 		`/trackers/${ids.archived}`,
 		`/trackers/${ids.goal}`
 	],
+	'GET /settings': () => ['/settings'],
 	'GET /keys': () => ['/keys'],
 	'GET /login': () => ['/login'],
 	'GET /health': () => ['/health']
 };
 /** These show nobody's data, so there's nothing to find on them. */
-const withoutData = ['GET /login', 'GET /health'];
+const withoutData = ['GET /settings', 'GET /login', 'GET /health'];
 
 type Form = Record<string, string | number | boolean>;
 /** A request to use one of the tools for assistants. */

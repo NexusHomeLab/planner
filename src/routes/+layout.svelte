@@ -4,7 +4,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import '#lib/theme.css';
-	import { themes } from '#lib/theme.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -31,18 +30,30 @@
 				</a>
 			{/each}
 		</nav>
-		<!-- Not enhanced: the page has to load again to get the other colours. -->
-		<form method="POST" action="/theme" class="segments" role="group" aria-label="Colours">
-			<input type="hidden" name="page" value={page.url.pathname + page.url.search} />
-			{#each themes as theme (theme)}
-				<button name="theme" value={theme} aria-pressed={data.theme === theme}>
-					{theme[0].toUpperCase() + theme.slice(1)}
+		<!-- The names are always there for screen readers, and show as a tooltip. -->
+		<div class="icons">
+			<a
+				href={resolve('/settings')}
+				aria-current={page.url.pathname === '/settings' ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="12" cy="12" r="3.2" />
+					<path
+						d="M10.3 2.5h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3.4l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9-2.7-.5v-3.4l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8z"
+						transform="translate(1.2 1.2) scale(.9)"
+					/>
+				</svg>
+				<span>Settings</span>
+			</a>
+			<form method="POST" action="/logout">
+				<button>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
+					</svg>
+					<span>Log out {data.username}</span>
 				</button>
-			{/each}
-		</form>
-		<form method="POST" action="/logout">
-			<button class="quiet">Log out <span>{data.username}</span></button>
-		</form>
+			</form>
+		</div>
 	</header>
 {/if}
 
@@ -88,22 +99,61 @@
 		color: var(--on-ink);
 	}
 
-	@media (max-width: 480px) {
-		header {
-			gap: 8px;
-		}
+	.icons {
+		display: flex;
+		gap: 4px;
+	}
 
-		.segments button {
-			padding: 0 9px;
-		}
+	.icons :is(a, button) {
+		position: relative;
+		display: grid;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		place-items: center;
+		border-radius: 50%;
+		color: inherit;
+	}
 
-		/* No room to show it, but screen readers still say whose session it is. */
-		.quiet span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
+	.icons a[aria-current] {
+		background: var(--ink);
+		color: var(--on-ink);
+	}
+
+	.icons svg {
+		width: 24px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.icons span {
+		position: absolute;
+		top: calc(100% + 6px);
+		right: 0;
+		z-index: 2;
+		width: max-content;
+		max-width: 260px;
+		padding: 4px 12px;
+		border-radius: 10px;
+		background: var(--toast);
+		color: var(--on-toast);
+		font-size: 14px;
+		overflow-wrap: anywhere;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.icons :focus-visible span {
+		opacity: 1;
+	}
+
+	/* On a touch screen it would stay after a tap. */
+	@media (hover: hover) {
+		.icons :hover > span {
+			opacity: 1;
 		}
 	}
 
