@@ -13,11 +13,7 @@ for (const javaScriptEnabled of [true, false]) {
 		test('a step is checked off and taken back', async ({ page }) => {
 			const username = addPerson();
 			const steps = ['Choose the dates', 'Book the train'];
-			addTrackers(
-				username,
-				[{ ...goal, name: 'Trip', dueDay: addDays(today, 1), steps }],
-				addDays(today, -9)
-			);
+			addTrackers(username, [{ ...goal, name: 'Trip', dueDay: addDays(today, 1), steps }], today);
 			await logIn(page, username);
 			await page.getByRole('link', { name: 'Goals', exact: true }).click();
 			await expect(page).toHaveURL('/goals');
