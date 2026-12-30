@@ -3,7 +3,8 @@ export const parts = {
 	habits: 'Habits and goals',
 	budgets: 'Budgets',
 	mood: 'Mood, feelings and tags',
-	notes: 'Written notes'
+	notes: 'Written notes',
+	todos: 'To-dos'
 } as const;
 export type Part = keyof typeof parts;
 
@@ -17,11 +18,14 @@ export const levels = {
 } as const;
 export type Level = keyof typeof levels;
 
-export type Access = Record<Part, Level>;
+/** A part that a key was never asked about can be missing. That's the same as no access, so check it with `allows`. */
+export type Access = Record<Exclude<Part, 'todos'>, Level> & Partial<Record<Part, Level>>;
 
 const order = Object.keys(levels);
 /** Whether `level` is at least `needed`. */
-export const allows = (level: Level, needed: Level) =>
-	order.indexOf(level) >= order.indexOf(needed);
+export const allows = (level: Level | undefined, needed: Level) =>
+	order.indexOf(level ?? 'none') >= order.indexOf(needed);
 
-export const isLevel = (value: string): value is Level => Object.hasOwn(levels, value);
+/** The levels to choose from for a part. Nothing about to-dos needs the highest one. */
+export const levelsFor = (part: Part) =>
+	(Object.keys(levels) as Level[]).filter((level) => part !== 'todos' || level !== 'delete');

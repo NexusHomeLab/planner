@@ -297,5 +297,9 @@ export const migrations = [
 	ALTER TABLE entry ADD COLUMN key_name TEXT;
 	ALTER TABLE entry ADD COLUMN key_time INTEGER;
 	ALTER TABLE entry ADD COLUMN corrected INTEGER NOT NULL DEFAULT 0 CHECK (corrected IN (0, 1));
+	`,
+	/* 18: what a key may do with to-dos. The keys that are there get no access. */ `
+	ALTER TABLE api_key ADD COLUMN todos TEXT NOT NULL DEFAULT 'none'
+		CHECK (todos IN ('none', 'read', 'log', 'change'));
 	`
 ];

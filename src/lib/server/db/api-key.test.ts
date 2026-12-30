@@ -13,7 +13,13 @@ import { addUser, findLogin } from './user.ts';
 let db: DatabaseSync;
 let robin: number;
 let sam: number;
-const access: Access = { habits: 'log', budgets: 'read', mood: 'none', notes: 'none' };
+const access: Access = {
+	habits: 'log',
+	budgets: 'read',
+	mood: 'none',
+	notes: 'none',
+	todos: 'change'
+};
 const now = new Date('2026-07-06T23:30:00Z');
 
 beforeEach(() => {
@@ -63,6 +69,15 @@ test('only its owner can see or revoke a key, and then it stops working', () => 
 	expect(useKey(db, other, now)).toBeDefined();
 });
 
+/** A key as versions before to-dos stored it. */
+function addOldKey(db: DatabaseSync, { habits, budgets, mood, notes }: Access): string {
+	db.prepare(
+		`INSERT INTO api_key (user_id, name, key_hash, habits, budgets, mood, notes)
+		VALUES (1, 'Phone', ?, ?, ?, ?, ?)`
+	).run(hash('old key'), habits, budgets, mood, notes);
+	return 'old key';
+}
+
 test('keys from before the level for changes keep their access and still work', () => {
 	const folder = mkdtempSync(path.join(tmpdir(), 'planner-'));
 	onTestFinished(() => rmSync(folder, { recursive: true }));
@@ -89,7 +104,7 @@ test('keys from before the level for changes keep their access and still work', 
 	const listed = [...listKeys(updated, 1), ...listKeys(updated, 2)].sort((a, b) => a.id - b.id);
 	expect(listed).toEqual(
 		keys.map((access, i) => ({
-			...{ id: i * 3 + 5, name: `Key ${i}`, access },
+			...{ id: i * 3 + 5, name: `Key ${i}`, access: { ...access, todos: 'none' } },
 			lastUsedDay: i % 2 ? '2026-07-05' : null
 		}))
 	);
@@ -113,10 +128,10 @@ test('keys that can change trackers don’t get to delete them', () => {
 	{
 		using old = openDatabase(file, migrations.slice(0, 8));
 		addUser(old, 'robin', 'x', 'UTC');
-		key = createKey(old, 1, 'Phone', before);
+		key = addOldKey(old, before);
 	}
 	using updated = openDatabase(file);
-	expect(useKey(updated, key, now)?.access).toEqual(before);
+	expect(useKey(updated, key, now)?.access).toEqual({ ...before, todos: 'none' });
 	createKey(updated, 1, 'New', { ...before, habits: 'delete', budgets: 'delete' });
 });
 
@@ -129,13 +144,13 @@ test('keys from before moods and notes had every level keep their access', () =>
 	{
 		using old = openDatabase(file, migrations.slice(0, 9));
 		addUser(old, 'robin', 'x', 'UTC');
-		key = createKey(old, 1, 'Phone', before);
-		expect(() => createKey(old, 1, 'New', { ...before, mood: 'change' })).toThrow('CHECK');
+		key = addOldKey(old, before);
+		expect(() => addOldKey(old, { ...before, mood: 'change' })).toThrow('CHECK');
 	}
 	using updated = openDatabase(file);
-	expect(useKey(updated, key, now)?.access).toEqual(before);
+	expect(useKey(updated, key, now)?.access).toEqual({ ...before, todos: 'none' });
 	const every = { habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' } as const;
-	expect(useKey(updated, createKey(updated, 1, 'New', every), now)?.access).toEqual(every);
+	expect(useKey(updated, createKey(updated, 1, 'New', every), now)?.access).toMatchObject(every);
 	const unknown = { ...every, notes: 'everything' as 'log' };
 	expect(() => createKey(updated, 1, 'Wrong', unknown)).toThrow('CHECK');
 });

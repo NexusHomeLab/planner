@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { levels, parts, type Access, type Part } from '#lib/access.ts';
+	import { allows, levels, levelsFor, parts, type Access, type Part } from '#lib/access.ts';
 	import { formatDay } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
@@ -11,12 +11,13 @@
 		habits: 'level-hint tracker-hint',
 		budgets: 'level-hint tracker-hint',
 		mood: 'level-hint mood-hint',
-		notes: 'level-hint notes-hint'
+		notes: 'level-hint notes-hint',
+		todos: 'level-hint todos-hint'
 	};
 
 	/** Only what the key can use. */
 	const allowed = (access: Access) =>
-		(Object.keys(parts) as Part[]).filter((part) => access[part] !== 'none');
+		(Object.keys(parts) as Part[]).filter((part) => allows(access[part], 'read'));
 </script>
 
 <svelte:head>
@@ -53,8 +54,8 @@
 				<div>
 					<label for={part}>{parts[part]}</label>
 					<select id={part} name={part} aria-describedby={hints[part]}>
-						{#each Object.entries(levels) as [level, name] (level)}
-							<option value={level}>{name}</option>
+						{#each levelsFor(part) as level (level)}
+							<option value={level}>{levels[level]}</option>
 						{/each}
 					</select>
 				</div>
@@ -75,6 +76,9 @@
 				<b>Written notes.</b> Log: write or empty the line you add to a mood. Change: set your change
 				for the week. Delete: clear it.
 			</small>
+			<small id="todos-hint" class="wide">
+				<b>To-dos.</b> Log: add and finish them. Change: edit them, and move them to the backlog and back.
+			</small>
 			<button class="button">Create key</button>
 		</form>
 	</section>
@@ -90,7 +94,7 @@
 							{#each allowed(access) as part (part)}
 								<div>
 									<dt>{parts[part]}</dt>
-									<dd>{levels[access[part]]}</dd>
+									<dd>{levels[access[part] ?? 'none']}</dd>
 								</div>
 							{/each}
 						</dl>
