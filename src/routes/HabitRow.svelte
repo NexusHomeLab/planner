@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { formatAmount } from '#lib/format.ts';
+	import { keepFocus } from '#lib/keep-focus.ts';
 	import EditLink from './EditLink.svelte';
 	import LogRow from './LogRow.svelte';
 	import TotalField from './TotalField.svelte';
@@ -43,7 +44,7 @@
 					{keepDay}
 				/>
 			{:else}
-				<form method="POST" action="?/set{keepDay}" {@attach enhance()}>
+				<form method="POST" action="?/set{keepDay}" {@attach enhance(keepFocus())}>
 					<input type="hidden" name="day" value={day} />
 					<input type="hidden" name="tracker" value={habit.id} />
 					<input type="hidden" name="amount" value={habit.done ? '' : 1} />

@@ -100,7 +100,7 @@ test('another time zone changes what today is, and not the days that were logged
 		request.get(path, { headers: { authorization: `Bearer ${key}` } });
 
 	await logIn(page, username);
-	const water = page.getByRole('spinbutton', { name: /Water/ });
+	const water = page.getByLabel('Total for Water', { exact: true });
 	await expect(water).toHaveValue('5');
 	expect(await (await askApi('/api/day')).json()).toMatchObject({ day: logged });
 

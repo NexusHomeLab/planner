@@ -101,7 +101,7 @@ test('a habit with an amount takes any total, also above its target', async ({ p
 	const undo = page.getByRole('button', { name: 'Undo' });
 
 	// Nothing logged isn't zero.
-	await expect(page.getByText('At least 8 glasses')).toBeVisible();
+	await expect(page.locator('.habit').getByText('At least 8 glasses')).toBeVisible();
 	await expect(total).toHaveValue('');
 
 	// Save stands out only while there's something to save.
@@ -125,7 +125,7 @@ test('a habit with an amount takes any total, also above its target', async ({ p
 	await expect(page.getByText('0 of 8 glasses')).toBeVisible();
 	await total.fill('');
 	await save.click();
-	await expect(page.getByText('At least 8 glasses')).toBeVisible();
+	await expect(page.locator('.habit').getByText('At least 8 glasses')).toBeVisible();
 
 	// A part of a large target can be logged too.
 	await page.getByLabel('Total for Walk', { exact: true }).fill('7400');
@@ -195,7 +195,7 @@ test('logging yesterday doesn’t change today', async ({ page }) => {
 	await page.goto(`/?day=${yesterday}`);
 	const total = page.getByLabel('Total for Drink water', { exact: true });
 	await total.fill('1');
-	await total.press('Enter');
+	await page.getByRole('button', { name: 'Save total for Drink water' }).click();
 	await expect(page.getByText('1 of 1 glasses, done')).toBeVisible();
 	await page.getByRole('link', { name: 'Today', exact: true }).click();
 	await expect(page.getByText('At least 1 glasses')).toBeVisible();
