@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { addDays } from '#lib/day.ts';
 import { migrations } from './migrations.ts';
@@ -153,4 +154,52 @@ test('steps of goals under way get dates from the day of the update on', () => {
 		...[null, addDays(today, 11), due],
 		...Array<null>(9).fill(null)
 	]);
+});
+
+/** Something in every table of 0.1.0, except for moods and events, which 0.2.0 deletes. */
+const first = `${addUser};
+	INSERT INTO session VALUES ('token', 1, 1);
+	INSERT INTO api_key (user_id, name, key_hash) VALUES (1, 'Phone', 'hash');
+	INSERT INTO tracker (user_id, name, unit, rule, period, start_day, archived_day, missing_is_zero) VALUES
+		(1, 'Walk', 'km', 'at_least', 'day', '2026-07-06', NULL, 0),
+		(1, 'Snacks', '$', 'under', 'week', '2026-07-06', '2026-07-20', 1),
+		(1, 'Trip', '', 'reach', NULL, '2026-07-06', NULL, 0);
+	INSERT INTO tracker_target VALUES (1, '2026-07-06', 3), (1, '2026-07-13', 4.5), (2, '2026-07-06', 20);
+	INSERT INTO tracker_step (tracker_id, position, name, finished_day) VALUES (3, 1, 'Book', '2026-07-08'), (3, 2, 'Pack', NULL);
+	INSERT INTO entry VALUES (1, '2026-07-06', 0), (1, '2026-07-07', 3.25), (2, '2026-07-07', 12);
+	INSERT INTO weekly_change VALUES (1, '2026-07-06', 'Shoes by the door')`;
+const mood = `INSERT INTO label (user_id, kind, name, position) VALUES (1, 'feeling', 'Calm', 0), (1, 'tag', 'Outside', 0);
+	INSERT INTO mood VALUES (1, '2026-07-06', 7, 'Rain');
+	INSERT INTO mood_label SELECT user_id, '2026-07-06', id FROM label WHERE name IN ('Calm', 'Outside')`;
+const activity = `INSERT INTO activity VALUES (1, 1, 1, 'Phone', 'read_day', 'read', '{}')`;
+
+test.each([
+	['0.1.0', 2, [first]],
+	['0.2.0', 5, [first, mood]],
+	['0.7.0', 10, [first, mood, activity]]
+])('an update from %s keeps what was logged', (_release, version, sql) => {
+	const old = openDatabase(file, migrations.slice(0, version));
+	for (const statements of sql) old.exec(statements);
+	const everything = (db: DatabaseSync, table: string, columns: string[]) =>
+		db.prepare(`SELECT ${columns.join(', ')} FROM ${table} ORDER BY 1, 2, 3`).all();
+	const gone = version === 2 ? ['mood', 'mood_tag', 'event', 'tag'] : [];
+	const before = old
+		.prepare(`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+		.all()
+		.map(({ name }) => name as string)
+		.filter((table) => !gone.includes(table))
+		.map((table) => {
+			const columns = old.prepare(`SELECT * FROM ${table}`).columns();
+			const names = columns.map(({ name }) => name);
+			return { table, names, rows: everything(old, table, names) };
+		});
+	old.close();
+
+	const db = openDatabase(file);
+	for (const { table, names, rows } of before) {
+		expect(rows.length, table).toBeGreaterThan(0);
+		expect(everything(db, table, names), table).toEqual(rows);
+	}
+	expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+	db.close();
 });
