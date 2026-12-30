@@ -206,6 +206,9 @@ includes reading and logging. **Pillar doesn't ask the person first.** Send JSON
 change, send the old values again. The limits are the same as in Pillar. A field that doesn't apply is refused, for example
 `steps` for a habit.
 
+Someone can have **6 habits and 3 goals** at a time. Archived ones and budgets don't count. When there's no room, creating one
+or bringing one back is refused, and the error says what to do.
+
 ### `POST /api/trackers`
 
 Starts a tracker today, so `before` is `null`.
@@ -240,7 +243,8 @@ Starts a tracker today, so `before` is `null`.
 
 ### `POST /api/trackers/archive`
 
-`{ "tracker": 2, "archived": true }` hides a tracker from today and keeps its history. `"archived": false` brings it back.
+`{ "tracker": 2, "archived": true }` hides a tracker from today and keeps its history. `"archived": false` brings it back, if
+there's room.
 
 ### `POST /api/trackers/delete`
 

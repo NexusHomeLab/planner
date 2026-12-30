@@ -2,25 +2,28 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { describe } from '#lib/format.ts';
-	import type { Tracker } from '#lib/tracker.ts';
+	import { mostInUse, noRoom, type Rule, type Tracker } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const kinds = {
-		habit: { title: 'Habit', rule: 'Do at least an amount', example: 'Stretch' },
-		budget: { title: 'Budget', rule: 'Stay under an amount', example: 'Coffees' },
-		goal: { title: 'Goal', rule: 'Reach an amount', example: 'Practise guitar' }
+		habit: { rule: 'at_least', title: 'Habit', hint: 'Do at least an amount', example: 'Stretch' },
+		budget: { rule: 'under', title: 'Budget', hint: 'Stay under an amount', example: 'Coffees' },
+		goal: { rule: 'reach', title: 'Goal', hint: 'Reach an amount', example: 'Practise guitar' }
 	} as const;
 	type Kind = keyof typeof kinds;
 
 	const active = $derived(data.trackers.filter((tracker) => !tracker.archivedDay));
 	const archived = $derived(data.trackers.filter((tracker) => tracker.archivedDay));
+	const inUse = (rule: Rule) => active.filter((tracker) => tracker.rule === rule);
 	const groups = $derived([
-		{ title: 'Habits', trackers: active.filter((tracker) => tracker.rule === 'at_least') },
-		{ title: 'Budgets', trackers: active.filter((tracker) => tracker.rule === 'under') },
-		{ title: 'Goals', trackers: active.filter((tracker) => tracker.rule === 'reach') }
+		{ title: 'Habits', trackers: inUse('at_least'), most: mostInUse.at_least },
+		{ title: 'Budgets', trackers: inUse('under') },
+		{ title: 'Goals', trackers: inUse('reach'), most: mostInUse.reach }
 	]);
+	/** Takes the place of the form when there's no room for another one. */
+	const full = $derived(noRoom(kinds[data.kind].rule, inUse(kinds[data.kind].rule).length));
 </script>
 
 <svelte:head>
@@ -47,92 +50,95 @@
 	<section>
 		<h2>Track something new</h2>
 		<nav aria-label="Kind">
-			{#each Object.entries(kinds) as [kind, { title, rule }] (kind)}
+			{#each Object.entries(kinds) as [kind, { title, hint }] (kind)}
 				<a
 					href={resolve(`/trackers?kind=${kind as Kind}`)}
 					aria-current={kind === data.kind ? 'true' : undefined}
 					data-sveltekit-noscroll
 				>
 					<b>{title}</b>
-					<small>{rule}</small>
+					<small>{hint}</small>
 				</a>
 			{/each}
 		</nav>
 		{#if form?.message}
 			<p class="notice" role="alert">{form.message}</p>
 		{/if}
-		{#key data.kind}
-			<form method="POST" action="?kind={data.kind}" class="fields" {@attach enhance()}>
-				<input type="hidden" name="kind" value={data.kind} />
-				<div class="wide">
-					<label for="name">Name</label>
-					<input
-						id="name"
-						name="name"
-						maxlength="30"
-						placeholder={kinds[data.kind].example}
-						required
-					/>
-				</div>
-				<div>
-					<label for="amount">{data.kind === 'budget' ? 'Stay under' : 'Amount'}</label>
-					<input
-						id="amount"
-						name="amount"
-						type="number"
-						inputmode="decimal"
-						min="0.01"
-						step="any"
-						required={data.kind !== 'goal'}
-					/>
-				</div>
-				<div>
-					<label for="unit">Unit</label>
-					<input id="unit" name="unit" maxlength="14" placeholder="Any word" list="units" />
-					<datalist id="units">
-						{#each ['$', 'min', 'cal', 'pages', 'glasses'] as unit (unit)}
-							<option value={unit}></option>
-						{/each}
-					</datalist>
-				</div>
-				{#if data.kind === 'goal'}
-					<div>
-						<label for="dueDay">By (optional)</label>
-						<input id="dueDay" name="dueDay" type="date" min={data.today} />
-					</div>
+		{#if full}<p class="notice">{full}</p>{:else}{#key data.kind}
+				<form method="POST" action="?kind={data.kind}" class="fields" {@attach enhance()}>
+					<input type="hidden" name="kind" value={data.kind} />
 					<div class="wide">
-						<label for="steps">Or named steps, one per line</label>
-						<textarea id="steps" name="steps" rows="3" aria-describedby="hint"></textarea>
-						<small id="hint">
-							With steps, the goal is to finish them all. Leave the amount empty.
-						</small>
+						<label for="name">Name</label>
+						<input
+							id="name"
+							name="name"
+							maxlength="30"
+							placeholder={kinds[data.kind].example}
+							required
+						/>
 					</div>
-				{:else}
 					<div>
-						<label for="period">Every</label>
-						<select id="period" name="period">
-							<option>day</option>
-							<option>week</option>
-							{#if data.kind === 'budget'}<option>month</option>{/if}
-						</select>
+						<label for="amount">{data.kind === 'budget' ? 'Stay under' : 'Amount'}</label>
+						<input
+							id="amount"
+							name="amount"
+							type="number"
+							inputmode="decimal"
+							min="0.01"
+							step="any"
+							required={data.kind !== 'goal'}
+						/>
 					</div>
-				{/if}
-				{#if data.kind === 'habit'}
-					<small class="wide">For every week, the amount is the number of days, up to 7.</small>
-				{:else if data.kind === 'budget'}
-					<label class="check wide">
-						<input type="checkbox" name="missingIsZero" /> Count days without an entry as zero
-					</label>
-				{/if}
-				<button class="button">Start</button>
-			</form>
-		{/key}
+					<div>
+						<label for="unit">Unit</label>
+						<input id="unit" name="unit" maxlength="14" placeholder="Any word" list="units" />
+						<datalist id="units">
+							{#each ['$', 'min', 'cal', 'pages', 'glasses'] as unit (unit)}
+								<option value={unit}></option>
+							{/each}
+						</datalist>
+					</div>
+					{#if data.kind === 'goal'}
+						<div>
+							<label for="dueDay">By (optional)</label>
+							<input id="dueDay" name="dueDay" type="date" min={data.today} />
+						</div>
+						<div class="wide">
+							<label for="steps">Or named steps, one per line</label>
+							<textarea id="steps" name="steps" rows="3" aria-describedby="hint"></textarea>
+							<small id="hint">
+								With steps, the goal is to finish them all. Leave the amount empty.
+							</small>
+						</div>
+					{:else}
+						<div>
+							<label for="period">Every</label>
+							<select id="period" name="period">
+								<option>day</option>
+								<option>week</option>
+								{#if data.kind === 'budget'}<option>month</option>{/if}
+							</select>
+						</div>
+					{/if}
+					{#if data.kind === 'habit'}
+						<small class="wide">For every week, the amount is the number of days, up to 7.</small>
+					{:else if data.kind === 'budget'}
+						<label class="check wide">
+							<input type="checkbox" name="missingIsZero" /> Count days without an entry as zero
+						</label>
+					{/if}
+					<button class="button">Start</button>
+				</form>
+			{/key}{/if}
 	</section>
 
-	{#each groups as { title, trackers } (title)}
+	{#each groups as { title, trackers, most } (title)}
 		{#if trackers.length}
 			<section>
-				<h2>{title}</h2>
+				<div class="head">
+					<h2>{title}</h2>
+					{#if most}<b>{trackers.length} of {most} in use</b>{/if}
+				</div>
 				{@render list(trackers)}
 			</section>
 		{/if}

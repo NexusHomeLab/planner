@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { targetOn, type Tracker } from '#lib/tracker.ts';
+import { noRoom, targetOn, type Rule, type Tracker } from '#lib/tracker.ts';
+import { FormError } from '../tracker-form.ts';
 import { transaction } from './transaction.ts';
 
 const needsStep = 'A goal without an amount needs at least one step.';
@@ -24,6 +25,7 @@ export interface TrackerChanges {
 	newSteps: string[];
 }
 
+/** Throws a `FormError` if there's no room for another habit or goal. */
 export function createTracker(
 	db: DatabaseSync,
 	userId: number,
@@ -32,6 +34,7 @@ export function createTracker(
 ): number {
 	if ('steps' in tracker && tracker.steps.length === 0) throw new Error(needsStep);
 	return transaction(db, () => {
+		needRoom(db, userId, tracker.rule);
 		const { lastInsertRowid } = db
 			.prepare(
 				`INSERT INTO tracker (user_id, name, unit, rule, period, start_day, due_day, missing_is_zero)
@@ -108,7 +111,7 @@ export function updateTracker(
 
 /**
  * `day` is null to bring it back. Archiving twice keeps the first day. Returns false if the person has no such
- * tracker.
+ * tracker, and throws a `FormError` if there's no room to bring it back.
  */
 export function archiveTracker(
 	db: DatabaseSync,
@@ -116,13 +119,28 @@ export function archiveTracker(
 	id: number,
 	day: string | null
 ): boolean {
-	const { changes } = db
-		.prepare(
+	return transaction(db, () => {
+		const tracker = getTracker(db, userId, id);
+		if (!tracker) return false;
+		if (day === null && tracker.archivedDay) needRoom(db, userId, tracker.rule);
+		db.prepare(
 			`UPDATE tracker SET archived_day = iif(?1 IS NULL, NULL, coalesce(archived_day, ?1))
-			WHERE id = ?2 AND user_id = ?3`
+			WHERE id = ?2`
+		).run(day, id);
+		return true;
+	});
+}
+
+/** Someone who already has more keeps them, but can't add another. */
+function needRoom(db: DatabaseSync, userId: number, rule: Rule): void {
+	const { n } = db
+		.prepare(
+			`SELECT count(*) AS n FROM tracker
+			WHERE user_id = ? AND rule = ? AND archived_day IS NULL`
 		)
-		.run(day, id, userId);
-	return changes === 1;
+		.get(userId, rule)!;
+	const full = noRoom(rule, n as number);
+	if (full) throw new FormError(full);
 }
 
 /** How many days have something logged for it. */

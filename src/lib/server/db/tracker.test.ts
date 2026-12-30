@@ -212,3 +212,44 @@ test('another person’s tracker looks the same as a missing one', () => {
 	expect(listTrackers(db, sam)).toEqual([]);
 	expect(getTracker(db, robin, id)).toEqual(before);
 });
+
+test('there’s room for 6 habits and 3 goals, besides budgets and archived ones', () => {
+	const add = (tracker: NewTracker, user = robin) => createTracker(db, user, tracker, '2026-07-06');
+	const budget: NewTracker = { ...water, rule: 'under' };
+	const [first] = Array.from({ length: 6 }, () => add(water));
+	const [goal] = Array.from({ length: 3 }, () => add(run));
+	expect(() => add(water)).toThrow('6 habits at a time. Archive or delete one');
+	expect(() => add(run)).toThrow('3 goals at a time');
+	expect(listTrackers(db, robin)).toHaveLength(9);
+	for (let i = 0; i < 7; i++) add(budget);
+	add(water, sam);
+
+	archiveTracker(db, robin, first, '2026-07-20');
+	const next = add(water);
+	expect(() => archiveTracker(db, robin, first, null)).toThrow('6 habits at a time');
+	expect(getTracker(db, robin, first)!.archivedDay).toBe('2026-07-20');
+	// It's already there, so it needs no room.
+	expect(archiveTracker(db, robin, next, null)).toBe(true);
+	deleteTracker(db, robin, next);
+	expect(archiveTracker(db, robin, first, null)).toBe(true);
+	deleteTracker(db, robin, goal);
+	add(run);
+});
+
+test('someone with more habits than there’s room for keeps them all', () => {
+	const add = () => createTracker(db, robin, water, '2026-07-06');
+	const ids = Array.from({ length: 6 }, add);
+	db.exec("UPDATE tracker SET archived_day = '2026-07-07'");
+	ids.push(add(), add());
+	db.exec('UPDATE tracker SET archived_day = NULL');
+
+	expect(updateTracker(db, robin, ids[7], { ...changes, name: 'Tea' }, '2026-07-08')).toBe(true);
+	expect(add).toThrow('6 habits at a time');
+	// Seven are left, and then six.
+	for (const id of ids.slice(0, 2)) {
+		archiveTracker(db, robin, id, '2026-07-08');
+		expect(add).toThrow('6 habits at a time');
+	}
+	archiveTracker(db, robin, ids[2], '2026-07-08');
+	add();
+});

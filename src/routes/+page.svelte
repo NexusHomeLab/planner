@@ -9,7 +9,7 @@
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
 	import TotalRow from './TotalRow.svelte';
-	import { mostPillars } from '#lib/temple.ts';
+	import { mostInUse } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -106,7 +106,7 @@
 	<!-- Another day is another temple, so nothing moves when going there. -->
 	{#key data.day}
 		<Temple
-			pillars={pillars.slice(0, mostPillars)}
+			pillars={pillars.slice(0, mostInUse.at_least)}
 			finished={pillars.length > 0 && doneCount === pillars.length}
 		>
 			{#snippet empty()}

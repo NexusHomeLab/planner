@@ -160,7 +160,7 @@ const tools: Tool[] = [
 	{
 		name: 'create_tracker',
 		description:
-			'Starts a habit (do at least target), a budget (stay under it) or a goal (reach it, or finish all steps) today. Look at list_trackers first, so nothing is there twice.',
+			'Starts a habit (do at least target), a budget (stay under it) or a goal (reach it, or finish all steps) today. Look at list_trackers first, so nothing is there twice. Someone can have 6 habits and 3 goals at a time, without the archived ones.',
 		input: input(
 			{
 				kind: { type: 'string', enum: ['habit', 'budget', 'goal'] },
@@ -225,7 +225,8 @@ const tools: Tool[] = [
 	},
 	{
 		name: 'archive_tracker',
-		description: 'Archives a tracker, which hides it and keeps its history, or brings it back.',
+		description:
+			'Archives a tracker, which hides it and keeps its history, or brings it back if there is room.',
 		input: input({ tracker, archived: { type: 'boolean' } }, ['tracker', 'archived']),
 		offered: ({ habits, budgets }) => allows(habits, 'change') || allows(budgets, 'change'),
 		changes: true,

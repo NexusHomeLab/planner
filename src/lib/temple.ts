@@ -1,8 +1,5 @@
 /** The drawing of the temple on Today, worked out from the agreed mockup. Lengths are in the units of its `viewBox`. */
 
-/** More habits than this don't fit in one row on a phone. */
-export const mostPillars = 6;
-
 /** How many of the pillar's stones are laid. Rounded down, but anything logged shows at least one. */
 export function stonesLaid(share: number, stones: number): number {
 	if (share <= 0) return 0;

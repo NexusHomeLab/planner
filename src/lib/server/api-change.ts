@@ -43,7 +43,7 @@ export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: S
 		form.set('steps', steps.map((name) => textOf('steps', name)).join('\n'));
 	}
 	const tracker = explained(() => parseNewTracker(form));
-	const id = createTracker(db, key.user.id, tracker, today);
+	const id = explained(() => createTracker(db, key.user.id, tracker, today));
 	return {
 		tracker: id,
 		before: null,
@@ -75,7 +75,7 @@ export function setArchived(db: DatabaseSync, key: KeyUse, today: string, sent: 
 	const { archived } = sent;
 	if (typeof archived !== 'boolean') error(400, '“archived” is true or false.');
 	const tracker = findTracker(db, key, sent.tracker);
-	archiveTracker(db, key.user.id, tracker.id, archived ? today : null);
+	explained(() => archiveTracker(db, key.user.id, tracker.id, archived ? today : null));
 	return changed(db, key, today, tracker);
 }
 
