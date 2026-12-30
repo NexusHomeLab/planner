@@ -7,14 +7,6 @@
 	let { data, form }: PageProps = $props();
 
 	const tracker = $derived(data.tracker);
-	const finished = $derived(tracker.steps.filter((step) => step.finishedDay).length);
-	/** What's gone after deleting it. */
-	const lost = $derived([
-		...(data.daysLogged
-			? [`${data.daysLogged} logged ${data.daysLogged === 1 ? 'day' : 'days'}`]
-			: []),
-		...(finished ? [`${finished} finished ${finished === 1 ? 'step' : 'steps'}`] : [])
-	]);
 	const weeklyHabit = $derived(tracker.rule === 'at_least' && tracker.period === 'week');
 </script>
 
@@ -24,7 +16,10 @@
 
 <main class="page narrow">
 	<h1>{tracker.name}</h1>
-	<p>{describe(tracker, data.today)}, since {formatDay(tracker.startDay)}.</p>
+	<p>
+		{describe(tracker, data.today)}, since {formatDay(tracker.startDay)}.
+		{tracker.archivedDay ? `Archived on ${formatDay(tracker.archivedDay)}.` : ''}
+	</p>
 
 	{#if form?.message}
 		<p class="notice" role="alert">{form.message}</p>
@@ -96,51 +91,11 @@
 		{/if}
 		<button class="button">Save</button>
 	</form>
-
-	<section>
-		{#if tracker.archivedDay}
-			<p>Archived on {formatDay(tracker.archivedDay)}. Its history is kept.</p>
-			<form method="POST" action="?/restore" {@attach enhance()}>
-				<button class="quiet">Bring it back</button>
-			</form>
-		{:else}
-			<p>Archiving hides it and keeps its history. You can bring it back.</p>
-			<form method="POST" action="?/archive" {@attach enhance()}>
-				<button class="quiet">Archive {tracker.name}</button>
-			</form>
-		{/if}
-		<details>
-			<summary>Delete for good</summary>
-			<p>
-				This deletes {tracker.name}{lost.length ? ` with ${lost.join(' and ')}` : ''}. It can’t be
-				undone.
-			</p>
-			<form method="POST" action="?/delete" {@attach enhance()}>
-				<button class="button">Delete {tracker.name}</button>
-			</form>
-		</details>
-	</section>
 </main>
 
 <style>
 	p {
 		margin: 0;
-	}
-
-	details {
-		margin-top: 8px;
-	}
-
-	summary {
-		min-height: 44px;
-		align-content: center;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	details p {
-		margin-bottom: 12px;
-		overflow-wrap: anywhere;
 	}
 
 	fieldset {

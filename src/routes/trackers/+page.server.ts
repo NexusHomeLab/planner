@@ -1,26 +1,67 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { createTracker, listTrackers } from '#lib/server/db/tracker.ts';
+import {
+	archiveTracker,
+	countEntries,
+	createTracker,
+	deleteTracker,
+	getTracker,
+	listTrackers
+} from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
-import { FormError, isKind, parseNewTracker } from '#lib/server/tracker-form.ts';
+import { FormError, isKind, parseNewTracker, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const { id, today } = signedIn(locals);
 	const kind = url.searchParams.get('kind');
-	return { trackers: listTrackers(db(), id), today, kind: isKind(kind) ? kind : 'habit' };
+	return {
+		trackers: listTrackers(db(), id),
+		today,
+		kind: isKind(kind) ? kind : 'habit',
+		asked: whatGoes(id, Number(url.searchParams.get('delete')))
+	};
 };
 
-export const actions: Actions = {
-	default: async ({ request, locals }) => {
-		const { id, today } = signedIn(locals);
-		const form = await request.formData();
-		try {
-			createTracker(db(), id, parseNewTracker(form), today);
-		} catch (error) {
-			if (error instanceof FormError) return fail(400, { message: error.message });
-			throw error;
-		}
-		redirect(303, '/trackers');
+/** The tracker that would be deleted, with what was logged for it. Null if the person has no such tracker. */
+function whatGoes(userId: number, trackerId: number) {
+	const tracker = getTracker(db(), userId, trackerId);
+	if (!tracker) return null;
+	return {
+		id: trackerId,
+		archived: tracker.archivedDay !== null,
+		days: countEntries(db(), userId, trackerId),
+		steps: tracker.steps.filter((step) => step.finishedDay).length
+	};
+}
+
+/** Changes something and opens the page again, or says what the person can put right. */
+async function save(
+	{ request, locals }: RequestEvent,
+	change: (form: FormData, person: ReturnType<typeof signedIn>) => boolean
+) {
+	const person = signedIn(locals);
+	const form = await request.formData();
+	try {
+		// Someone else's tracker gives the same answer as one that doesn't exist.
+		if (!change(form, person)) error(404, 'There is no such tracker.');
+	} catch (problem) {
+		if (problem instanceof FormError) return fail(400, { message: problem.message });
+		throw problem;
 	}
+	redirect(303, '/trackers');
+}
+
+const idIn = (form: FormData) => Number(text(form, 'tracker'));
+
+export const actions: Actions = {
+	create: (event) =>
+		save(event, (form, { id, today }) => {
+			createTracker(db(), id, parseNewTracker(form), today);
+			return true;
+		}),
+	archive: (event) =>
+		save(event, (form, { id, today }) => archiveTracker(db(), id, idIn(form), today)),
+	restore: (event) => save(event, (form, { id }) => archiveTracker(db(), id, idIn(form), null)),
+	delete: (event) => save(event, (form, { id }) => deleteTracker(db(), id, idIn(form)))
 };

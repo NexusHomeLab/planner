@@ -64,7 +64,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 			`/progress?by=${by}`,
 			`/progress?by=${by}&day=${day}`
 		]),
-	'GET /trackers': () => ['/trackers', '/trackers?kind=goal'],
+	'GET /trackers': (ids) => ['/trackers', '/trackers?kind=goal', `/trackers?delete=${ids.budget}`],
 	'GET /trackers/[id]': (ids) => [
 		`/trackers/${ids.budget}`,
 		`/trackers/${ids.archived}`,
@@ -157,8 +157,11 @@ const actions: Record<string, Attempt[]> = {
 	'POST /settings?/setTimeZone': [
 		() => ['/settings?/setTimeZone', { timeZone: 'Pacific/Kiritimati' }]
 	],
-	'POST /trackers': [
-		() => ['/trackers', { kind: 'habit', name: 'Changed', period: 'day', amount: 1 }]
+	'POST /trackers?/archive': [({ budget }) => ['/trackers?/archive', { tracker: budget }]],
+	'POST /trackers?/restore': [({ archived }) => ['/trackers?/restore', { tracker: archived }]],
+	'POST /trackers?/delete': [({ budget }) => ['/trackers?/delete', { tracker: budget }]],
+	'POST /trackers?/create': [
+		() => ['/trackers?/create', { kind: 'habit', name: 'Changed', period: 'day', amount: 1 }]
 	],
 	'POST /trackers/[id]?/save': [
 		({ budget }) => [`/trackers/${budget}?/save`, { name: 'Changed', amount: 7, everyDay: 'on' }],
@@ -167,10 +170,7 @@ const actions: Record<string, Attempt[]> = {
 			`/trackers/${goal}?/save`,
 			{ name: 'Visible goal', [`step-${openStep}`]: 'Changed' }
 		]
-	],
-	'POST /trackers/[id]?/archive': [({ budget }) => [`/trackers/${budget}?/archive`, {}]],
-	'POST /trackers/[id]?/restore': [({ archived }) => [`/trackers/${archived}?/restore`, {}]],
-	'POST /trackers/[id]?/delete': [({ budget }) => [`/trackers/${budget}?/delete`, {}]]
+	]
 };
 
 /** These only change the browser that asks. */
