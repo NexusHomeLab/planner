@@ -133,6 +133,7 @@
 		top: calc(100% + 6px);
 		right: 0;
 		z-index: 2;
+		width: max-content;
 		padding: 4px 12px;
 		border: 1px solid var(--porphyry-line);
 		border-radius: var(--radius);
