@@ -38,7 +38,7 @@
 
 	.control {
 		flex: none;
-		width: 200px;
+		width: 210px;
 	}
 
 	@container (max-width: 419px) {

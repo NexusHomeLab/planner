@@ -149,7 +149,7 @@
 	}}
 />
 
-<h3 id="{uid}-title">{title}</h3>
+<h4 id="{uid}-title">{title}</h4>
 <details bind:this={details} bind:open class={{ ready }} ontoggle={opened} onfocusout={leave}>
 	<summary
 		bind:this={summary}
@@ -280,7 +280,7 @@
 </details>
 
 <style>
-	h3 {
+	h4 {
 		margin: 0 0 8px;
 		font: 600 16px/1.5 var(--body);
 	}

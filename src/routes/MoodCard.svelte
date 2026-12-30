@@ -67,7 +67,7 @@
 
 <section class="card mood">
 	<div class="title">
-		<h2>Mood</h2>
+		<h3>Mood</h3>
 		<small>
 			{Object.keys(data.monthMoods).length} of {daysSoFar}
 			{daysSoFar === 1 ? 'day' : 'days'} logged
@@ -178,8 +178,9 @@
 		text-align: right;
 	}
 
-	h2 {
+	h3 {
 		flex: 1;
+		font-size: 23px;
 		text-align: left;
 	}
 
@@ -226,7 +227,7 @@
 		gap: 6px;
 	}
 
-	@container (min-width: 430px) {
+	@container (min-width: 400px) {
 		.scale {
 			grid-template-columns: repeat(10, minmax(0, 1fr));
 			gap: 2px;

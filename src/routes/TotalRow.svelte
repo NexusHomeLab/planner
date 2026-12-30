@@ -11,6 +11,7 @@
 		row: {
 			id: number;
 			name: string;
+			unit: string;
 			value: number;
 			target: number;
 			pace: number | null;
@@ -50,9 +51,8 @@
 	{#if day}
 		<LogRow>
 			<div>
-				<h3>{row.name}</h3>
-				<b>{headline}</b>
-				<small>{detail}</small>
+				<b>{row.name}</b>
+				<small class={{ over }}><span>{headline}</span>, {detail}</small>
 			</div>
 			<EditLink id={row.id} name={row.name} />
 			{#snippet control()}
@@ -60,6 +60,7 @@
 					<TotalField
 						id={row.id}
 						name={row.name}
+						unit={row.unit}
 						amount={row.amount ?? null}
 						{day}
 						{keepDay}
@@ -101,13 +102,9 @@
 	.row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 10px;
-		padding: 16px 0;
-		border-top: 1px solid var(--line);
-	}
-
-	:global(.head) + .row {
-		border: 0;
+		gap: 6px;
+		padding: 14px 0;
+		border-bottom: 1px solid var(--line);
 	}
 
 	.line {
@@ -117,19 +114,19 @@
 		justify-content: space-between;
 	}
 
-	h3 {
+	h3,
+	b {
 		min-width: 0;
-		font-size: 19px;
+		font: 600 17px/1.45 var(--body);
 		overflow-wrap: anywhere;
 	}
 
-	b {
+	.line b {
 		flex: none;
-		font: 400 18px var(--head);
 	}
 
-	.line b {
-		font-size: 20px;
+	.over {
+		color: var(--over);
 	}
 
 	small {

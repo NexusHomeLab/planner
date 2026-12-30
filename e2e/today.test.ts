@@ -104,8 +104,12 @@ test('a habit with an amount takes any total, also above its target', async ({ p
 	await expect(page.getByText('At least 8 glasses')).toBeVisible();
 	await expect(total).toHaveValue('');
 
+	// Save stands out only while there's something to save.
+	await expect(save).toHaveClass(/pill/);
 	await total.fill('9.5');
+	await expect(save).toHaveClass(/button/);
 	await save.click();
+	await expect(save).toHaveClass(/pill/);
 	await expect(page.getByText('9.5 of 8 glasses, done')).toBeVisible();
 	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
 	await expect(total).toHaveValue('9.5');
@@ -346,7 +350,10 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 	await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(0);
 	const box = async (name: string) => (await page.getByRole('button', { name }).boundingBox())!;
 	const field = async (name: string) => {
-		const input = (await page.getByLabel(`Total for ${name}`, { exact: true }).boundingBox())!;
+		const input = (await page
+			.locator('.field')
+			.filter({ has: page.getByLabel(`Total for ${name}`, { exact: true }) })
+			.boundingBox())!;
 		const save = await box(`Save total for ${name}`);
 		return { x: input.x, width: save.x + save.width - input.x, height: input.height };
 	};
@@ -359,12 +366,12 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 	expect(step.width).toBe(drink.width);
 	for (const { height } of [drink, done, step]) expect(height).toBeGreaterThanOrEqual(44);
 	if (page.viewportSize()!.width === 375) {
-		// 20 px beside the card, and 24 px and a line in it, on both sides.
-		expect([drink.x, drink.width]).toEqual([45, 285]);
+		// 20 px beside the page, on both sides.
+		expect([drink.x, drink.width]).toEqual([20, 335]);
 	}
 });
 
-test('the columns fill up separately, and the keyboard goes card by card', async ({ page }) => {
+test('the columns fill up separately, and the keyboard goes part by part', async ({ page }) => {
 	const username = addPerson();
 	const habit = { ...common, rule: 'at_least', period: 'day', amount: 1 } as const;
 	addTrackers(username, [
@@ -373,38 +380,36 @@ test('the columns fill up separately, and the keyboard goes card by card', async
 		{ ...common, name: 'Savings', rule: 'reach', period: null, amount: 100 }
 	]);
 	await logIn(page, username);
-	const names = ['Today’s focus', 'Mood', 'Budgets', 'Goals'];
+	const names = ['Habits', 'Budgets', 'Goals', 'Mood'];
 	const boxes = await Promise.all(
 		names.map(async (name) => {
 			const heading = page.getByRole('heading', { name, exact: true });
 			return (await page.locator('section').filter({ has: heading }).boundingBox())!;
 		})
 	);
-	const [habits, mood, budgets, goals] = boxes;
-	const under = (lower: typeof habits, upper: typeof habits) =>
-		expect(lower.y).toBeCloseTo(upper.y + upper.height + 20, 0);
+	const [habits, budgets, goals, mood] = boxes;
+	const under = (lower: typeof habits, upper: typeof habits, gap = 40) =>
+		expect(lower.y).toBeCloseTo(upper.y + upper.height + gap, 0);
 	const phone = page.viewportSize()!.width === 375;
+	under(budgets, habits);
+	under(goals, budgets);
 	if (phone) {
-		under(budgets, habits);
-		under(mood, budgets);
-		under(goals, mood);
+		under(mood, goals, 44);
 	} else {
 		expect(mood.y).toBe(habits.y);
 		expect(mood.width).toBeLessThan(habits.width);
-		under(budgets, habits);
-		under(goals, mood);
 	}
 
 	await page.getByRole('button', { name: 'Mark done: Habit 9' }).focus();
 	const passed: string[] = [];
-	for (let i = 0; i < 40 && passed.at(-1) !== 'Goals'; i++) {
+	for (let i = 0; i < 40 && passed.at(-1) !== 'Mood'; i++) {
 		await page.keyboard.press('Tab');
 		const card = await page.evaluate(
-			() => document.activeElement?.closest('section')?.querySelector('h2')?.textContent
+			() => document.activeElement?.closest('section')?.querySelector('h3')?.textContent
 		);
 		if (card && card !== passed.at(-1)) passed.push(card);
 	}
-	expect(passed).toEqual(['Budgets', 'Mood', 'Goals']);
+	expect(passed).toEqual(['Budgets', 'Goals', 'Mood']);
 
 	const columns = await page
 		.locator('.scale')

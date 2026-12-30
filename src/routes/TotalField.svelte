@@ -5,6 +5,7 @@
 	interface Props {
 		id: number;
 		name: string;
+		unit: string;
 		/** Null when nothing was logged, which isn't the same as 0. */
 		amount: number | null;
 		day: string;
@@ -13,9 +14,13 @@
 		/** Says that the field is for one day, when the numbers next to it are for longer. */
 		oneDay?: boolean;
 	}
-	let { id, name, amount, day, keepDay, oneDay = false }: Props = $props();
+	let { id, name, unit, amount, day, keepDay, oneDay = false }: Props = $props();
 
 	const hint = $props.id();
+	// Bound, because a plain value would erase what's typed once anything else here changes.
+	let typed = $derived(amount);
+	/** Until there's something to save, the button is quiet. */
+	const changed = $derived(typed !== amount);
 </script>
 
 <!-- Not reset after saving: the field goes on showing the day's total. -->
@@ -30,36 +35,38 @@
 >
 	<input type="hidden" name="day" value={day} />
 	<input type="hidden" name="tracker" value={id} />
-	<input
-		name="amount"
-		type="number"
-		inputmode="decimal"
-		min="0"
-		step="any"
-		placeholder="Total"
-		aria-label="Total for {name}"
-		aria-describedby={oneDay ? hint : undefined}
-		value={amount ?? ''}
-	/>
-	<button class="pill" aria-label="Save total for {name}">Save</button>
+	<label class="field">
+		{#if unit === '$'}<span aria-hidden="true">$</span>{/if}
+		<input
+			name="amount"
+			type="number"
+			inputmode="decimal"
+			min="0"
+			step="any"
+			placeholder={unit ? '' : 'Total'}
+			aria-label="Total for {name}"
+			aria-describedby={oneDay ? hint : undefined}
+			bind:value={typed}
+		/>
+		{#if unit && unit !== '$'}<span aria-hidden="true">{unit}</span>{/if}
+	</label>
+	<button class={changed ? 'button' : 'pill'} aria-label="Save total for {name}">Save</button>
 </form>
 {#if oneDay}<small id={hint}>For this day only</small>{/if}
 
 <style>
 	form {
-		display: flex;
-		gap: 6px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 72px;
+		gap: 8px;
 	}
 
-	input[type='number'] {
-		flex: 1;
-		min-width: 0;
-		min-height: 44px;
-		border-radius: 22px;
+	button {
+		padding: 0;
 	}
 
 	small {
 		display: block;
-		padding: 2px 0 0 14px;
+		padding-top: 2px;
 	}
 </style>

@@ -136,6 +136,45 @@ input::placeholder {
 	opacity: 1;
 }
 
+/* A field with its unit inside. */
+.field {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	min-height: 44px;
+	margin: 0;
+	padding: 0 11px;
+	border: 1px solid var(--edge);
+	border-radius: var(--radius);
+	background: var(--field);
+	font-weight: 400;
+}
+
+.field:focus-within {
+	border-color: var(--accent);
+	outline: 2px solid var(--accent);
+}
+
+.field input {
+	flex: 1 1 0;
+	width: 0;
+	min-width: 44px;
+	min-height: 42px;
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: none;
+	font-weight: 600;
+}
+
+.field span {
+	overflow: hidden;
+	color: var(--mute);
+	font-size: 14px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 small {
 	color: var(--mute);
 	font-size: 14px;
