@@ -2,10 +2,12 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatAmount, formatNear } from '#lib/format.ts';
+	import PictureLink from '#lib/PictureLink.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import EditLink from '../EditLink.svelte';
 	import Top from '../Top.svelte';
 	import type { PageProps } from './$types';
+	import Picture from './Picture.svelte';
 	import StepRow from './StepRow.svelte';
 	import TotalSoFar from './TotalSoFar.svelte';
 
@@ -40,7 +42,26 @@
 	fromWeek={data.fromWeek}
 	summary="{data.goals.length || 'None'} under way"
 >
-	<div class="space"></div>
+	{#if data.goals.length}
+		<ul>
+			{#each data.goals as goal (goal.id)}
+				<li>
+					<Picture {goal} wide />
+					<Picture {goal} wide={false} />
+					<PictureLink
+						name={goal.name}
+						text={amounts(goal)}
+						done={goal.reached >= goal.target}
+						target="goal-{goal.id}"
+					/>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="empty">
+			<a href={resolve('/trackers?kind=goal')} class="add">Add your first goal</a>
+		</p>
+	{/if}
 </Top>
 
 <main class="page">
@@ -57,11 +78,6 @@
 				<TotalSoFar {goal} day={data.today} />
 			{/each}
 		</section>
-	{:else}
-		<p>
-			No goals under way.
-			<a href={resolve('/trackers?kind=goal')}>Add your first goal</a>
-		</p>
 	{/each}
 </main>
 
@@ -78,8 +94,26 @@
 </Toast>
 
 <style>
-	.space {
-		height: 24px;
+	ul {
+		display: flex;
+		max-width: 1000px;
+		margin: auto;
+		padding: 18px 28px 14px;
+		justify-content: center;
+		list-style: none;
+	}
+
+	li {
+		display: grid;
+		flex: 0 1 314px;
+		min-width: 0;
+		gap: 8px;
+	}
+
+	.empty {
+		padding: 30px 0;
+		color: inherit;
+		text-align: center;
 	}
 
 	main {
@@ -105,7 +139,22 @@
 		color: var(--mute);
 	}
 
-	p a {
-		color: var(--ink);
+	.add {
+		display: inline-grid;
+		min-height: 44px;
+		align-items: center;
+		color: inherit;
+		font-weight: 600;
+		text-underline-offset: 4px;
+	}
+
+	@media (max-width: 760px) {
+		ul {
+			padding-inline: 8px;
+		}
+
+		li {
+			flex-basis: 150px;
+		}
 	}
 </style>
