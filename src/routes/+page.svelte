@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { formatAmount, formatWeekday, goalStatus } from '#lib/format.ts';
+	import { formatAmount, formatWeekday } from '#lib/format.ts';
 	import Temple from '#lib/Temple.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import Backlog from './Backlog.svelte';
@@ -155,18 +155,7 @@
 					{/each}
 				</section>
 			{/if}
-			{#if data.goals.length}
-				<section>
-					<div class="head">
-						<h3>Goals</h3>
-						<small>The mark is an even pace</small>
-					</div>
-					{#each data.goals as goal (`${data.day} ${goal.id}`)}
-						<TotalRow row={goal} day={data.day} {keepDay} oneDay {...goalStatus(goal, isToday)} />
-					{/each}
-				</section>
-			{/if}
-			{#if !data.habits.length && !data.budgets.length && !data.goals.length}
+			{#if !data.habits.length && !data.budgets.length}
 				<p>
 					Nothing to log {isToday ? 'yet' : 'on this day'}.
 					<a href={resolve('/trackers')}>Set up your trackers</a>

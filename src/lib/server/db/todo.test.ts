@@ -1,16 +1,20 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
+import { changeStep } from './entry.ts';
 import { openDatabase } from './open.ts';
 import {
 	createTodo,
 	deleteTodo,
 	finishTodo,
 	getTodo,
+	listPostponed,
 	listTodos,
 	moveTodo,
+	postponeStep,
 	reopenTodo,
 	updateTodo
 } from './todo.ts';
+import { createTracker, getTracker } from './tracker.ts';
 import { addUser } from './user.ts';
 
 const robin = 1;
@@ -79,4 +83,25 @@ test('another person can’t see or change it', () => {
 	expect(getTodo(db, robin, form)).toEqual(before);
 	finishTodo(db, robin, form, monday);
 	expect(reopenTodo(db, sam, form)).toBe(false);
+});
+
+test('a step of a goal is off the list for one day', () => {
+	const goal = createTracker(
+		db,
+		robin,
+		{
+			...{ name: 'Trip', unit: '', rule: 'reach', period: null, dueDay: null },
+			...{ missingIsZero: false, steps: ['Book the train', 'Pack'] }
+		},
+		monday
+	);
+	const [{ id: step }, { id: packing }] = getTracker(db, robin, goal)!.steps;
+	expect(postponeStep(db, sam, step, monday)).toBe(false);
+	expect(postponeStep(db, robin, step, monday)).toBe(true);
+	expect(listPostponed(db, robin, monday)).toEqual(new Set([step]));
+	expect(listPostponed(db, sam, monday)).toEqual(new Set());
+	expect(listPostponed(db, robin, tuesday)).toEqual(new Set());
+
+	changeStep(db, robin, packing, null, monday);
+	expect(postponeStep(db, robin, packing, monday)).toBe(false);
 });
