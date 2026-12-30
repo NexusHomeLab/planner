@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { ScoreSet } from '#lib/scores.ts';
 import { transaction } from './transaction.ts';
 
 export interface User {
@@ -46,6 +47,18 @@ export function findLogin(
 /** Only changes what counts as today. Days that were logged keep their date. */
 export function setTimeZone(db: DatabaseSync, userId: number, timeZone: string): void {
 	db.prepare('UPDATE user SET time_zone = ? WHERE id = ?').run(timeZone, userId);
+}
+
+/** The colours someone chose for the scores. They're for past days too, because only the score itself is stored. */
+export function getScoreSet(db: DatabaseSync, userId: number): ScoreSet {
+	const { score } = db.prepare('SELECT score_set AS score FROM user WHERE id = ?').get(userId) as {
+		score: ScoreSet;
+	};
+	return score;
+}
+
+export function setScoreSet(db: DatabaseSync, userId: number, set: ScoreSet): void {
+	db.prepare('UPDATE user SET score_set = ? WHERE id = ?').run(set, userId);
 }
 
 /** Also logs the person out everywhere, in case someone else knew the old password. */

@@ -2,6 +2,8 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatTime } from '#lib/format.ts';
+	import { keepFocus } from '#lib/keep-focus.ts';
+	import { scoreSets } from '#lib/scores.ts';
 	import { themes } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
 
@@ -42,6 +44,25 @@
 	</section>
 
 	<section>
+		<h2 id="scores">Colours of the scores</h2>
+		<p>For your moods from 1 to 10, on every device. Past days change too.</p>
+		<form method="POST" action="?/setScoreSet" class="sets" {@attach enhance(keepFocus())}>
+			{#each Object.entries(scoreSets) as [set, name] (set)}
+				<button name="set" value={set} aria-pressed={data.scoreSet === set} class="set">
+					<span class="swatches" data-scores={set} aria-hidden="true">
+						{#each { length: 10 }, i (i)}
+							<i style:background="var(--score-{i + 1})" style:color="var(--on-score-{i + 1})">
+								{i + 1}
+							</i>
+						{/each}
+					</span>
+					{name}
+				</button>
+			{/each}
+		</form>
+	</section>
+
+	<section>
 		<h2><label for="time-zone">Time zone</label></h2>
 		<p>It’s {formatTime(data.now, data.timeZone)} in {data.timeZone.replaceAll('_', ' ')}.</p>
 		<form
@@ -68,7 +89,7 @@
 			</select>
 			<button class="button">Save</button>
 		</form>
-		<p role="status">{form?.saved ? 'Saved.' : ''}</p>
+		<p role="status">{form && 'saved' in form ? 'Saved.' : ''}</p>
 		{#if form?.message}
 			<p class="notice" role="alert">{form.message}</p>
 		{/if}
@@ -96,6 +117,40 @@
 	.segments {
 		width: fit-content;
 		margin-top: 14px;
+	}
+
+	.sets {
+		display: grid;
+		gap: 8px;
+		max-width: 480px;
+		margin-top: 14px;
+	}
+
+	.set {
+		display: grid;
+		gap: 8px;
+		padding: 12px;
+		border: 1px solid var(--edge);
+		border-radius: var(--radius);
+		font-weight: 600;
+		text-align: left;
+	}
+
+	.set[aria-pressed='true'] {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.swatches {
+		display: grid;
+		grid-template-columns: repeat(10, minmax(0, 1fr));
+		gap: 2px;
+	}
+
+	.swatches i {
+		font-style: normal;
+		line-height: 32px;
+		text-align: center;
 	}
 
 	.zone {

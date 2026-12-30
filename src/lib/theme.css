@@ -49,8 +49,11 @@
 	--step-1: light-dark(#fbfaf8, #d9d0cb);
 	--step-2: light-dark(#dcd6d5, #a2979a);
 	--step-3: light-dark(#bcb3b3, #5f5257);
+}
 
-	/* The scores from 1 to 10, from porphyry to aged bronze, and the text on them. The same in both modes. */
+/* The scores from 1 to 10, and the text on them. The same in light and dark. Each person chooses a set in Settings. */
+:root,
+[data-scores='bronze'] {
 	--score-1: #4a1a2b;
 	--score-2: #6b2a38;
 	--score-3: #874147;
@@ -71,6 +74,54 @@
 	--on-score-8: #1f191c;
 	--on-score-9: #1f191c;
 	--on-score-10: #1f191c;
+}
+
+/* Each score is lighter than the one before, and blue and yellow look different with any common colour blindness. */
+[data-scores='blue'] {
+	--score-1: #00224e;
+	--score-2: #123570;
+	--score-3: #3b496c;
+	--score-4: #575d6d;
+	--score-5: #707173;
+	--score-6: #8a8678;
+	--score-7: #a59c74;
+	--score-8: #c3b369;
+	--score-9: #e1cc55;
+	--score-10: #fee838;
+	--on-score-1: #fff;
+	--on-score-2: #fff;
+	--on-score-3: #fff;
+	--on-score-4: #fff;
+	--on-score-5: #fff;
+	--on-score-6: #1f191c;
+	--on-score-7: #1f191c;
+	--on-score-8: #1f191c;
+	--on-score-9: #1f191c;
+	--on-score-10: #1f191c;
+}
+
+/* One colour, from light to dark. */
+[data-scores='porphyry'] {
+	--score-1: #f1e6e2;
+	--score-2: #e3cdc9;
+	--score-3: #d3b2b0;
+	--score-4: #c29797;
+	--score-5: #b07d80;
+	--score-6: #9c646b;
+	--score-7: #874d57;
+	--score-8: #713845;
+	--score-9: #5b2636;
+	--score-10: #451828;
+	--on-score-1: #1f191c;
+	--on-score-2: #1f191c;
+	--on-score-3: #1f191c;
+	--on-score-4: #1f191c;
+	--on-score-5: #1f191c;
+	--on-score-6: #fff;
+	--on-score-7: #fff;
+	--on-score-8: #fff;
+	--on-score-9: #fff;
+	--on-score-10: #fff;
 }
 
 /* Someone's own choice, from Settings. */

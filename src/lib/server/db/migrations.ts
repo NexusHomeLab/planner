@@ -339,5 +339,8 @@ export const migrations = [
 	) STRICT;
 	CREATE INDEX log_entry_user ON log_entry (user_id, day);
 	CREATE INDEX log_entry_todo ON log_entry (todo_id);
+	`,
+	/* 21: the colours of someone's scores. The app knows the names. */ `
+	ALTER TABLE user ADD COLUMN score_set TEXT NOT NULL DEFAULT 'bronze';
 	`
 ];
