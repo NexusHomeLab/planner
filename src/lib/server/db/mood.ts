@@ -127,13 +127,13 @@ export function changeLabels(
 			ON CONFLICT (user_id, kind, name) DO UPDATE SET hidden = 0, name = excluded.name, position = excluded.position`
 		);
 		// SQLite only ignores upper and lower case in A to Z.
-		const all = db.prepare('SELECT id, name FROM label WHERE user_id = ? AND kind = ?');
+		const all = db.prepare('SELECT id, name, hidden FROM label WHERE user_id = ? AND kind = ?');
 		for (const name of added) {
-			const old =
-				!other.get(userId, kind, name) &&
-				all
-					.all(userId, kind)
-					.find((label) => (label.name as string).toLowerCase() === name.toLowerCase());
+			const old = all
+				.all(userId, kind)
+				.find((label) => (label.name as string).toLowerCase() === name.toLowerCase());
+			// One that's still on the list keeps its name and place.
+			if (old && !old.hidden) continue;
 			if (old) rename.run(name, old.id, userId);
 			add.run(userId, kind, name);
 		}

@@ -130,6 +130,13 @@ test('adding a name in other letters brings the old one back and makes no double
 	expect(july()[monday].tags).toEqual(['été']);
 });
 
+test('adding a name that’s still on the list changes nothing', () => {
+	changeLabels(db, robin, 'tag', { names: new Map(), added: ['Été', 'Garden'] });
+	const before = names();
+	changeLabels(db, robin, 'tag', { names: new Map(), added: ['été', 'work', 'Outside'] });
+	expect(names()).toEqual(before);
+});
+
 test('a day offers the list and what it already has', () => {
 	setMood(db, robin, monday, { value: 3, feelings: ['Sad'], tags: ['Work'], note: '' });
 	setMood(db, sam, monday, { value: 3, feelings: [], tags: ['Family'], note: '' });
