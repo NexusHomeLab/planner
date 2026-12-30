@@ -24,6 +24,10 @@
 		<p>Signed in as <b>{data.username}</b></p>
 	</div>
 
+	<form method="POST" action="/logout">
+		<button class="pill">Log out {data.username}</button>
+	</form>
+
 	<section class="card">
 		<h2 id="colours">Colours</h2>
 		<p>Only for this device. Auto follows the device’s own setting.</p>
@@ -92,7 +96,6 @@
 	.segments {
 		width: fit-content;
 		margin-top: 14px;
-		background: var(--soft);
 	}
 
 	.zone {

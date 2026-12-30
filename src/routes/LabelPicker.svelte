@@ -334,15 +334,20 @@
 		top: 0;
 	}
 
-	/* At the end of the page, room to scroll the panel above a message and the menu of a phone. */
+	/* At the end of the page, room to scroll the whole panel into view. */
+	.panel::after {
+		position: absolute;
+		top: 100%;
+		width: 1px;
+		height: 12px;
+		content: '';
+		pointer-events: none;
+	}
+
+	/* On a phone, also above a message and the bar. */
 	@media (max-width: 820px) {
 		.panel::after {
-			position: absolute;
-			top: 100%;
-			width: 1px;
 			height: 160px;
-			content: '';
-			pointer-events: none;
 		}
 	}
 

@@ -13,7 +13,10 @@ test('the page loads without outside requests or sideways scrolling', async ({ p
 	await page.evaluate(() => document.fonts.ready);
 
 	expect(outside).toEqual([]);
-	expect(await page.evaluate(() => document.fonts.check('16px Caprasimo'))).toBe(true);
+	for (const font of ['Marcellus', 'Commissioner Variable']) {
+		const loaded = (font: string) => document.fonts.check(`16px '${font}'`, 'a');
+		expect(await page.evaluate(loaded, font), font).toBe(true);
+	}
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);

@@ -10,32 +10,44 @@ import { addEntries, addMoods, addPerson, addTrackers, databasePath, logIn } fro
 /** It's always at least one date later in the first than in the second. */
 const [early, late] = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 
-test('the icons have a name, a tooltip and enough room', async ({ page }) => {
+test('the gear has a name, a tooltip and enough room', async ({ page }) => {
 	const username = addPerson();
 	await logIn(page, username);
 	const header = page.getByRole('banner');
-	const icons = [
-		header.getByRole('link', { name: 'Settings', exact: true }),
-		header.getByRole('button', { name: `Log out ${username}`, exact: true })
-	];
-	await expect(header.getByRole('button')).toHaveCount(1);
-	for (const icon of icons) {
-		const { width, height } = (await icon.boundingBox())!;
-		expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
-		const tooltip = icon.locator('span');
-		await expect(tooltip).toHaveCSS('opacity', '0');
-		await page.keyboard.press('Tab');
-		await icon.focus();
-		await expect(tooltip).toHaveCSS('opacity', '1');
-		const box = (await tooltip.boundingBox())!;
-		expect(box.x).toBeGreaterThanOrEqual(0);
-		expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-		await icon.blur();
-	}
-	await icons[0].press('Enter');
+	const gear = header.getByRole('link', { name: 'Settings', exact: true });
+	await expect(header.getByRole('button')).toHaveCount(0);
+	const { width, height } = (await gear.boundingBox())!;
+	expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+	const tooltip = gear.locator('span');
+	await expect(tooltip).toHaveCSS('opacity', '0');
+	await page.keyboard.press('Tab');
+	await gear.focus();
+	await expect(tooltip).toHaveCSS('opacity', '1');
+	const box = (await tooltip.boundingBox())!;
+	expect(box.x).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+	await gear.press('Enter');
 	await expect(page).toHaveURL('/settings');
-	await expect(icons[0]).toHaveAttribute('aria-current', 'page');
+	await expect(gear).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByText(`Signed in as ${username}`)).toBeVisible();
+	await expect(page.getByRole('button', { name: `Log out ${username}` })).toBeVisible();
+});
+
+test('the bar at the bottom of a phone makes way while someone types', async ({ page }) => {
+	test.skip(page.viewportSize()!.width !== 375, 'Wide screens have no bar.');
+	await logIn(page, addPerson());
+	const bar = page.getByRole('navigation', { name: 'Pages' });
+	const { y, height } = (await bar.boundingBox())!;
+	expect(y + height).toBe(page.viewportSize()!.height);
+	const note = page.getByLabel('How was your day?');
+	await note.focus();
+	await expect(bar).toBeHidden();
+	await note.blur();
+	await expect(bar).toBeVisible();
+	// The last thing on the page can be scrolled clear of it.
+	await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+	const save = (await page.getByRole('button', { name: 'Save mood' }).boundingBox())!;
+	expect(save.y + save.height).toBeLessThan(y);
 });
 
 test.describe('without JavaScript', () => {

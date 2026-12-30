@@ -3,6 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatAmount, formatWeekday, goalStatus } from '#lib/format.ts';
+	import Steps from '#lib/Steps.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
@@ -48,15 +49,26 @@
 	}}
 />
 
-<div class="sky">
-	<div>
-		<div class="date">
+<div class="porphyry top">
+	<div class="inside">
+		<div>
+			<h1>{formatWeekday(data.day)}</h1>
+			{#if data.habits.length}
+				<p>{doneCount} of {data.habits.length} habits done.</p>
+			{/if}
+		</div>
+		<div class="days">
 			{#if data.dayBefore}
 				<a href={resolve(`/?day=${data.dayBefore}`)} class="arrow" aria-label="Previous day">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 				</a>
 			{/if}
-			<h1>{formatWeekday(data.day)}</h1>
+			<a href={resolve(`/progress?day=${data.day}#month`)} class="pick">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4" />
+				</svg>
+				Pick a day
+			</a>
 			{#if data.dayAfter}
 				<a
 					href={data.dayAfter === data.today ? resolve('/') : resolve(`/?day=${data.dayAfter}`)}
@@ -67,12 +79,9 @@
 				</a>
 			{/if}
 		</div>
-		{#if data.habits.length}
-			<p>{doneCount} of {data.habits.length} habits done.</p>
-		{/if}
-		<a href={resolve(`/progress?day=${data.day}#month`)} class="pill">Pick a day</a>
 	</div>
 </div>
+<Steps />
 
 <main class="page">
 	<!-- Each column fills up by itself. On a phone they're one, in this order. -->
@@ -169,36 +178,66 @@
 </Toast>
 
 <style>
-	.sky {
-		padding: 30px 20px;
-		background: linear-gradient(var(--sky-top), var(--sky-middle) 55%, var(--sky-bottom));
+	.top {
+		background: linear-gradient(var(--porphyry-top), var(--porphyry-bottom));
 	}
 
-	.sky > div {
-		display: grid;
-		gap: 12px;
-		justify-items: start;
+	.inside {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 24px;
+		align-items: end;
+		justify-content: space-between;
 		max-width: 1120px;
 		margin: auto;
+		padding: 18px 28px 28px;
 	}
 
 	h1 {
-		font-size: clamp(28px, 5vw, 52px);
+		font-size: clamp(34px, 4.2vw, 50px);
 	}
 
-	.sky p {
-		margin: 0;
-		font-size: 18px;
+	.top p {
+		margin: 8px 0 0;
+		font-size: 17px;
 	}
 
-	.date {
+	.days {
 		display: flex;
-		gap: 12px;
 		align-items: center;
 	}
 
-	.date .arrow {
-		flex: none;
+	.pick {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 12px;
+		border-radius: var(--radius);
+		color: inherit;
+		font-weight: 550;
+		text-decoration: none;
+	}
+
+	.pick:hover {
+		background: var(--soft);
+	}
+
+	.pick svg {
+		width: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.9;
+	}
+
+	@media (max-width: 820px) {
+		.inside {
+			padding: 4px 20px 18px;
+		}
+
+		.days {
+			margin-left: -10px;
+		}
 	}
 
 	.first {
@@ -209,7 +248,7 @@
 		justify-content: space-between;
 		margin: 4px 0 8px;
 		padding: 16px;
-		border-radius: 18px;
+		border-radius: var(--radius);
 		background: var(--soft);
 		overflow-wrap: anywhere;
 	}

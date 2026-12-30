@@ -359,8 +359,8 @@ test('fields and buttons line up in every row, and fill a narrow one', async ({ 
 	expect(step.width).toBe(drink.width);
 	for (const { height } of [drink, done, step]) expect(height).toBeGreaterThanOrEqual(44);
 	if (page.viewportSize()!.width === 375) {
-		// 20 px beside the card and 24 px in it, on both sides.
-		expect([drink.x, drink.width]).toEqual([44, 287]);
+		// 20 px beside the card, and 24 px and a line in it, on both sides.
+		expect([drink.x, drink.width]).toEqual([45, 285]);
 	}
 });
 
