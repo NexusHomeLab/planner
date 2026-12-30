@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDay } from '#lib/format.ts';
+	import { starPath } from '#lib/sky.ts';
 	import type { Area } from '#lib/stars.ts';
 	import EditLink from '../EditLink.svelte';
 
@@ -9,6 +10,9 @@
 
 <section class="page" aria-labelledby="reached">
 	<h2 id="reached">Reached</h2>
+	<p>
+		Each star is a goal you reached. The stars of an area are joined in the order of their dates.
+	</p>
 	<div>
 		{#each areas as { name, stars } (name)}
 			<section>
@@ -17,9 +21,7 @@
 					{#each stars as { id, name, day } (id)}
 						<li>
 							<svg viewBox="-12 -12 24 24" aria-hidden="true">
-								<path
-									d="M0-11 1.6-1.6 7.8-7.8 1.6-1.6 11 0 1.6 1.6 7.8 7.8 1.6 1.6 0 11-1.6 1.6-7.8 7.8-1.6 1.6-11 0-1.6-1.6-7.8-7.8-1.6-1.6z"
-								/>
+								<path d={starPath(11)} />
 							</svg>
 							<span>
 								<b>{name}</b>
@@ -37,6 +39,11 @@
 <style>
 	.page {
 		padding-top: 0;
+	}
+
+	p {
+		margin: 0;
+		color: var(--mute);
 	}
 
 	div {

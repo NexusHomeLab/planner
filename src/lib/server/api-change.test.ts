@@ -48,7 +48,7 @@ test('a habit, a budget and a goal start today', () => {
 		before: null,
 		after: {
 			...{ ...habit, id: 1, startDay: today, dueDay: null, archivedDay: null },
-			...{ missingIsZero: false, steps: [], fellOn: null }
+			...{ missingIsZero: false, area: '', steps: [], fellOn: null }
 		}
 	});
 	const counted = { ...budget, missingIsZero: true };
@@ -63,6 +63,14 @@ test('a habit, a budget and a goal start today', () => {
 		...{ target: 2, dueDay: '2026-08-31', steps: [{ name: 'Book it' }, { name: 'Pack' }] }
 	});
 	expect(listTrackers(db, userId)).toHaveLength(5);
+});
+
+test('a goal keeps the area that was given on the page', () => {
+	create(goal);
+	db.exec(`UPDATE tracker SET area = 'Travel'`);
+	const { before, after } = edit({ tracker: 1, name: 'Long trip' });
+	expect(before).toMatchObject({ name: 'Trip', area: 'Travel' });
+	expect(after).toMatchObject({ name: 'Long trip', area: 'Travel' });
 });
 
 test.each<[string, Sent]>([

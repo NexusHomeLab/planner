@@ -26,10 +26,11 @@ const readable = (db: DatabaseSync, key: KeyUse, lastDay: string) =>
 
 /** A tracker as every answer has it. */
 export function answerFor(tracker: Tracker, today: string) {
-	const { id, name, unit, rule, period, startDay, dueDay, archivedDay } = tracker;
+	const { id, name, unit, rule, period, startDay, dueDay, archivedDay, area } = tracker;
 	return {
 		...{ id, kind: kinds[rule], name, unit, period, target: targetOn(tracker, today) },
 		...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
+		area,
 		steps: tracker.steps,
 		fellOn: fellDay(tracker, today)
 	};
