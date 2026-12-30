@@ -58,3 +58,18 @@ test('only a fallen goal can be rebuilt, by the person whose it is', () => {
 	expect(goal()).toEqual(before);
 	expect(listRebuilds(db, robin)).toEqual(new Map());
 });
+
+test('a step that was done too late doesn’t make a rebuilt goal fall again', () => {
+	changeStep(db, robin, goal().steps[1].id, null, today);
+	expect(fellDay(goal(), today)).toBe('2026-07-21');
+	rebuildGoal(db, robin, trip, '2026-08-01', today);
+	expect(goal().steps.map(({ dueDay }) => dueDay)).toEqual([
+		...['2026-07-09', '2026-07-22', '2026-08-01']
+	]);
+	const rebuilds = listRebuilds(db, robin).get(trip);
+	const days = ['2026-07-20', '2026-07-21', '2026-07-22', '2026-08-08'];
+	expect(days.map((day) => fellDay(goal(), day, rebuilds))).toEqual([
+		...[null, '2026-07-21', null, null]
+	]);
+	expect(() => rebuildGoal(db, robin, trip, '2026-08-01', today)).toThrow('already');
+});

@@ -47,6 +47,11 @@ export function rebuildGoal(
 		for (const [i, day] of spreadDays(today, dueDay, left.length).entries()) {
 			move.run(day, left[i].id);
 		}
+		// A step that was done too late would make it fall again at once.
+		for (const step of goal.steps) {
+			if (step.finishedDay && fellDay({ steps: [step] }, today))
+				move.run(step.finishedDay, step.id);
+		}
 		return true;
 	});
 }
