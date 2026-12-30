@@ -42,6 +42,7 @@ export function parseNewTracker(form: FormData): NewTracker {
 		rule: kinds[kind],
 		period,
 		dueDay: kind === 'goal' ? parseDueDay(form) : null,
+		area: kind === 'goal' ? parseArea(form) : '',
 		missingIsZero: kind === 'budget' && form.has('missingIsZero')
 	};
 	const steps = kind === 'goal' ? parseSteps(form) : [];
@@ -69,6 +70,8 @@ export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
 		name: parseName(form),
 		unit: hasSteps || isWeeklyHabit(tracker) ? '' : parseUnit(form),
 		dueDay: tracker.rule === 'reach' ? parseDueDay(form) : null,
+		// The API doesn't send it.
+		area: tracker.rule === 'reach' && form.has('area') ? parseArea(form) : tracker.area,
 		missingIsZero: tracker.rule === 'under' && form.has('missingIsZero'),
 		amount: hasSteps ? null : parseTarget(form, tracker),
 		everyDay: form.has('everyDay'),
@@ -108,6 +111,8 @@ function parseName(form: FormData): string {
 }
 
 const parseUnit = (form: FormData) => limit(text(form, 'unit'), 14, 'A unit');
+
+const parseArea = (form: FormData) => limit(text(form, 'area'), 30, 'An area');
 
 export function parseDueDay(form: FormData): string | null {
 	const value = text(form, 'dueDay');

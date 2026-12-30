@@ -23,18 +23,20 @@ test('reads a habit, a budget and a goal with steps', () => {
 		rule: 'at_least',
 		period: 'day',
 		dueDay: null,
+		area: '',
 		missingIsZero: false,
 		amount: 8
 	});
 	expect(
 		parseNewTracker(form({ ...habit, kind: 'budget', period: 'month', missingIsZero: 'on' }))
 	).toMatchObject({ rule: 'under', period: 'month', missingIsZero: true });
-	expect(parseNewTracker(form(goal))).toEqual({
+	expect(parseNewTracker(form({ ...goal, area: ' Health ' }))).toEqual({
 		name: 'Run a 10K',
 		unit: '',
 		rule: 'reach',
 		period: null,
 		dueDay: '2027-03-28',
+		area: 'Health',
 		missingIsZero: false,
 		steps: ['Run 2K', 'Run 4K']
 	});
@@ -58,6 +60,7 @@ test.each<[string, Record<string, string>]>([
 	['as a number', { ...habit, amount: 'Infinity' }],
 	['more than zero', { ...habit, amount: '0.001' }],
 	['how often', { ...habit, period: 'month' }],
+	['An area', { ...goal, area: 'x'.repeat(31) }],
 	['real day', { ...goal, dueDay: '2027-02-30' }],
 	['as a number', { ...goal, steps: ' ' }]
 ])('says "%s" for %j', (message, fields) => {
@@ -78,6 +81,7 @@ const run: Tracker = {
 	startDay: '2026-07-06',
 	dueDay: null,
 	archivedDay: null,
+	area: '',
 	missingIsZero: false,
 	targets: [],
 	steps: [
@@ -147,4 +151,10 @@ test('a total to undo to isn’t rounded, and nothing isn’t zero', () => {
 	expect(parseTotal('-50.1')).toBe(-50.1);
 	for (const value of ['x', 'Infinity', '-Infinity'])
 		expect(() => parseTotal(value)).toThrow('undone');
+});
+
+test('an area only changes when the form has it', () => {
+	const goal = { ...run, area: 'Health' };
+	expect(parseChanges(form({ name: 'Run' }), goal).area).toBe('Health');
+	expect(parseChanges(form({ name: 'Run', area: '' }), goal).area).toBe('');
 });

@@ -307,3 +307,18 @@ test('requests at the same time can’t take the same room', async ({ page }) =>
 	await expect(page.getByText('6 of 6 in use')).toBeVisible();
 	await expect(page.getByRole('listitem')).toHaveCount(6);
 });
+
+test('a goal can have an area, which the next one can choose', async ({ page }) => {
+	await logIn(page, addPerson());
+	await add(page, 'Goal', { Name: 'Swim 1 km', Amount: '1', 'Area (optional)': 'Health' });
+	await page.getByRole('link', { name: 'Goal Reach an amount' }).click();
+	await expect(page.locator('#areas option')).toHaveAttribute('value', 'Health');
+	await page.getByRole('link', { name: 'Swim 1 km', exact: true }).click();
+	const area = page.getByLabel('Area (optional)');
+	await expect(area).toHaveValue('Health');
+	await area.fill('Sport');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.waitForURL('/trackers');
+	await page.getByRole('link', { name: 'Swim 1 km', exact: true }).click();
+	await expect(area).toHaveValue('Sport');
+});

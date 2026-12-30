@@ -71,6 +71,7 @@ const tracker: Tracker = {
 	startDay: '2026-07-06',
 	dueDay: null,
 	archivedDay: null,
+	area: '',
 	missingIsZero: false,
 	targets: [{ fromDay: '2026-07-06', amount: 1 }],
 	steps: []

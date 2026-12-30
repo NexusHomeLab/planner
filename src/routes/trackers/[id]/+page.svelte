@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import AreaField from '#lib/AreaField.svelte';
 	import { describe, formatDay, formatNear } from '#lib/format.ts';
 	import { targetOn } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
@@ -63,6 +64,7 @@
 				<label for="dueDay">By (optional)</label>
 				<input id="dueDay" name="dueDay" type="date" value={tracker.dueDay} />
 			</div>
+			<AreaField areas={data.areas} value={tracker.area} />
 		{/if}
 		{#if tracker.rule === 'under'}
 			<label class="check wide">
