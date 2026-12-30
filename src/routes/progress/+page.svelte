@@ -6,6 +6,7 @@
 	import { formatPeriod, goalStatus } from '#lib/format.ts';
 	import BudgetAverages from './BudgetAverages.svelte';
 	import Change from './Change.svelte';
+	import Feelings from './Feelings.svelte';
 	import HabitAverages from './HabitAverages.svelte';
 	import MoodReview from './MoodReview.svelte';
 	import PartLabels from './PartLabels.svelte';
@@ -81,6 +82,7 @@
 	</div>
 
 	<MoodReview {data} />
+	{#if data.feelings.length}<Feelings {data} />{/if}
 
 	{#if data.habits.length}
 		<section>

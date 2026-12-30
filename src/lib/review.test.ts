@@ -7,6 +7,7 @@ import {
 	budgetAverage,
 	change,
 	daysCheckedIn,
+	feelingReview,
 	habitAverage,
 	habitNeeded,
 	habitsDone,
@@ -261,6 +262,40 @@ test('mood differences compare days a habit was in use, largest first', () => {
 	expect(moodDifferences([habit], logged, range)).toEqual([
 		{ name: 'Sample', difference: -3, daysWith: 7, daysWithout: 7 },
 		{ name: 'Work', difference: -2.5, daysWith: 14, daysWithout: 14 }
+	]);
+});
+
+test('a feeling is counted and compared once there are enough days on both sides', () => {
+	const range = span('2026-07-06', '2026-07-31', 'month');
+	const before = span('2026-06-01', '2026-06-30', 'month');
+	const calm = (days: number[], value: number, ...feelings: string[]) =>
+		days.map((date): [string, Mood] => [
+			`2026-07-${`${date}`.padStart(2, '0')}`,
+			{ value, feelings, tags: [], note: '' }
+		]);
+	const logged = new Map([
+		...calm([6, 7, 8, 9, 10], 7, 'Calm'),
+		...calm([11, 12, 13], 4),
+		...calm([14, 15], 4, 'Tired')
+	]);
+	// Done on 4 of the 5 calm days, and on 1 of the other 5.
+	const walk = tracked({ name: 'Walk', amount: 1 }, { 6: 1, 7: 1, 8: 1, 9: 1, 11: 1, 20: 1 });
+	// It started too late to have 5 calm days.
+	const late = tracked({ name: 'Late', amount: 1, startDay: '2026-07-07' }, { 7: 1 });
+	expect(feelingReview([late, walk], logged, range, before)).toEqual([
+		{
+			...{ name: 'Calm', days: 5, daysBefore: null },
+			mood: { with: 7, without: 4 },
+			habits: [{ name: 'Walk', with: 0.8, without: 0.2 }]
+		},
+		{ name: 'Tired', days: 2, daysBefore: null, mood: null, habits: [] }
+	]);
+
+	logged.delete('2026-07-15');
+	logged.set('2026-06-02', { value: 5, feelings: ['Calm'], tags: [], note: '' });
+	expect(feelingReview([walk], logged, range, before)).toEqual([
+		{ name: 'Calm', days: 5, daysBefore: 1, mood: null, habits: [] },
+		{ name: 'Tired', days: 1, daysBefore: 0, mood: null, habits: [] }
 	]);
 });
 

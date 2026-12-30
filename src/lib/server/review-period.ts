@@ -7,6 +7,7 @@ import {
 	budgetAverage,
 	change,
 	daysCheckedIn,
+	feelingReview,
 	habitAverage,
 	habitNeeded,
 	habitsDone,
@@ -92,6 +93,11 @@ export function reviewPeriod(
 		moodCounts: moodCounts(moods, span),
 		moodByWeekday: moodByWeekday(moods, span),
 		moodDifferences: moodDifferences(habits, moods, span).slice(0, 6),
+		feelings: feelingReview(habits, moods, span, before),
+		/** How many days have a mood, in this period and the one before. */
+		daysWithMood: [span, before].map((span) =>
+			moodCounts(moods, span).reduce((sum, count) => sum + count, 0)
+		),
 		neededDays: neededDays(span),
 		budgets: budgets
 			.filter(({ tracker }) => isActive(tracker, span.until))
