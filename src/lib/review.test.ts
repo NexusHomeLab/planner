@@ -3,7 +3,6 @@ import { addDays } from './day.ts';
 import type { Mood } from './mood.ts';
 import {
 	averageMood,
-	bricks,
 	budgetAverage,
 	change,
 	daysCheckedIn,
@@ -101,7 +100,6 @@ test('the example worked out by hand', () => {
 	expect(moodCounts(logged, both)).toEqual([0, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
 	// Mondays had 4 and 3, Tuesday had 2.
 	expect(moodByWeekday(logged, both)).toEqual([3.5, 2, null, null, null, null, null]);
-	expect(bricks(water, today).total).toBe(8);
 });
 
 test('days before the first mood don’t count as missed', () => {
@@ -206,24 +204,6 @@ test('rule 7: a budget is compared over its own days, weeks or months', () => {
 		limit: 300
 	});
 	expect(isWithin({ used: (100 / 7) * 7, limit: 100 })).toBe(true);
-});
-
-test('rule 9: 24 bricks finish a building and 12 more extend it', () => {
-	const after = (count: number) => {
-		const days = Array.from({ length: count }, (_, i) => [addDays('2026-07-06', i), 1] as const);
-		const habit = { ...tracked({ amount: 1 }, {}), entries: new Map(days) };
-		const { finished, laid, needed } = bricks(habit, '2026-12-31');
-		return [finished, laid, needed];
-	};
-	expect(after(0)).toEqual([0, 0, 24]);
-	expect(after(23)).toEqual([0, 23, 24]);
-	expect(after(24)).toEqual([1, 0, 12]);
-	expect(after(35)).toEqual([1, 11, 12]);
-	expect(after(36)).toEqual([1, 0, 24]);
-	expect(after(60)).toEqual([2, 0, 12]);
-	// A weekly habit gets a brick for each day it's done, also above its target.
-	expect(bricks(swim, today).total).toBe(5);
-	expect(bricks(water, '2026-07-08').total).toBe(2);
 });
 
 test.each([

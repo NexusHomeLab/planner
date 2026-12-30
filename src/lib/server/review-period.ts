@@ -1,9 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isStar, reachedDay } from '#lib/goal.ts';
-import { goalProgress, isActive, total } from '#lib/progress.ts';
+import { daysDone, goalProgress, isActive, total } from '#lib/progress.ts';
 import {
 	averageMood,
-	bricks,
 	budgetAverage,
 	change,
 	daysCheckedIn,
@@ -86,7 +85,7 @@ export function reviewPeriod(
 				name: habit.tracker.name,
 				...compared((span) => habitShare(habit, span)),
 				byPart: parts.map((part) => habitShare(habit, part)),
-				bricks: bricks(habit, span.until),
+				daysDone: daysDone(habit.tracker, habit.entries, habit.tracker.startDay, span.until),
 				/** Null for a habit that's only done or not. */
 				amounts: hasAmounts(habit.tracker) ? amountsOf(habit) : null
 			})),

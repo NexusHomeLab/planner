@@ -91,7 +91,7 @@
 				<small>One square per {partOf[data.view]}</small>
 			</div>
 			<ul>
-				{#each data.habits as { id, name, value, change, byPart, bricks } (id)}
+				{#each data.habits as { id, name, value, change, byPart, daysDone } (id)}
 					<li>
 						<h3>{name}</h3>
 						{#if value === null}
@@ -122,9 +122,8 @@
 							<PartLabels parts={data.parts} />
 						{/if}
 						<small>
-							{bricks.laid} of {bricks.needed} bricks{bricks.finished
-								? `, ${bricks.finished} ${bricks.finished === 1 ? 'building' : 'buildings'} finished`
-								: ''}
+							Done on {daysDone}
+							{daysDone === 1 ? 'day' : 'days'} since it started
 						</small>
 					</li>
 				{/each}

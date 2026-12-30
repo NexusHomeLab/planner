@@ -61,7 +61,7 @@ test('a week, a month and a year show what the rules work out', async ({ page })
 	await expect(card('Habits').getByRole('img')).toHaveAccessibleName(
 		'Mon 100%, Tue 100%, Wed 100%, Thu 100%, Fri 0%, Sat 0%, Sun 0%'
 	);
-	await expect(page.getByText('4 of 24 bricks')).toBeVisible();
+	await expect(page.getByText('Done on 4 days since it started')).toBeVisible();
 	await expect(card('Budgets')).toContainText('3 a day');
 	await expect(card('Budgets')).toContainText('limit 2, 6 in total');
 	await expect(card('Budgets').getByRole('img')).toHaveAccessibleName(
@@ -83,30 +83,26 @@ test('a week, a month and a year show what the rules work out', async ({ page })
 	await expect(page.getByRole('heading', { name: week })).toBeVisible();
 });
 
-test('a habit says since when it counts, and how many buildings are finished', async ({ page }) => {
+test('a habit says since when it counts, and on how many days it was done', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [{ ...habit, name: 'New' }], today);
 	addTrackers(username, [{ ...habit, name: 'Recent' }], addDays(lastMonday, 2));
 	const start = addDays(lastMonday, -100);
 	addTrackers(username, [{ ...habit, name: 'One' }], start);
-	addTrackers(username, [{ ...habit, name: 'Two' }], start);
-	const done = (count: number) =>
-		Array.from({ length: count }, (_, i): [string, number] => [addDays(start, i), 1]);
-	addEntries(username, 'One', done(26));
-	addEntries(username, 'Two', done(61));
+	const done = Array.from({ length: 26 }, (_, i): [string, number] => [addDays(start, i), 1]);
+	addEntries(username, 'One', done);
 
 	await logIn(page, username);
 	await page.goto('/progress');
 	const row = (name: string) =>
 		page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
-	await expect(row('New')).toContainText('0 of 24 bricks');
+	await expect(row('New')).toContainText('Done on 0 days since it started');
 	await page.goto(lastWeek);
 	await expect(row('New')).toHaveCount(0);
 	await expect(row('Recent').getByRole('img')).toHaveAccessibleName(
 		'Mon none, Tue none, Wed 0%, Thu 0%, Fri 0%, Sat 0%, Sun 0%'
 	);
-	await expect(row('One')).toContainText('2 of 12 bricks, 1 building finished');
-	await expect(row('Two')).toContainText('1 of 12 bricks, 2 buildings finished');
+	await expect(row('One')).toContainText('Done on 26 days since it started');
 });
 
 test('a budget without data says so, and goals are only shown', async ({ page }) => {
