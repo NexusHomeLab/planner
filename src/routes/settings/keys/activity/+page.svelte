@@ -22,7 +22,9 @@
 		list_todos: 'Read to-dos',
 		create_todo: 'Add to-do',
 		edit_todo: 'Edit to-do',
-		finish_todo: 'Finish to-do'
+		finish_todo: 'Finish to-do',
+		read_suggestions: 'Read suggestions',
+		suggest: 'Suggest'
 	} as const;
 
 	const fields: Record<string, string> = {

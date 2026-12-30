@@ -18,7 +18,9 @@ export type Action =
 	| 'list_todos'
 	| 'create_todo'
 	| 'edit_todo'
-	| 'finish_todo';
+	| 'finish_todo'
+	| 'read_suggestions'
+	| 'suggest';
 
 /** One value that was there before and after, as text. Null means there was none. */
 export interface Change {
