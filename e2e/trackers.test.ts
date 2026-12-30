@@ -242,6 +242,23 @@ test('deleting a goal says how many of its steps were finished', async ({ page }
 	await expect(page.getByRole('link', { name: 'Run', exact: true })).toHaveCount(0);
 });
 
+test('a tracker that isn’t one is never an error of the server', async ({ page }) => {
+	await logIn(page, addPerson());
+	const { origin } = new URL(page.url());
+	for (const value of ['', 'abc', '1.5', '-1', '1e99']) {
+		const asked = await page.goto(`/trackers?delete=${value}`);
+		expect(asked!.status()).toBe(200);
+		await expect(page.getByRole('button', { name: 'Delete for good' })).toHaveCount(0);
+		for (const action of ['archive', 'restore', 'delete']) {
+			const answer = await page.request.post(`/trackers?/${action}`, {
+				form: { tracker: value },
+				headers: { origin, accept: 'text/html' }
+			});
+			expect(answer.status()).toBe(404);
+		}
+	}
+});
+
 test('requests at the same time can’t take the same room', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, six.slice(1));
