@@ -7,6 +7,8 @@ export type Period = 'day' | 'week' | 'month';
 export interface Step {
 	id: number;
 	name: string;
+	/** The day it should be finished by. Null if the goal has no due day. */
+	dueDay: string | null;
 	/** The day it was finished, or null. */
 	finishedDay: string | null;
 }

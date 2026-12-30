@@ -29,6 +29,14 @@ function endsBetween(first: string, last: string): string[] {
 	return ends;
 }
 
+/** `count` days spread evenly from `first`, the last of them on `last`. */
+export function spreadDays(first: string, last: string, count: number): string[] {
+	const length = daysBetween(first, last);
+	return Array.from({ length: count }, (_, i) =>
+		addDays(first, Math.round((length * (i + 1)) / count))
+	);
+}
+
 /**
  * How a goal with an amount compares to a steady pace from its first day to its due day. `pace` is how much of that time
  * has passed, from 0 to 1.

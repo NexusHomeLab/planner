@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { addDays } from '#lib/day.ts';
 import { migrations } from './migrations.ts';
 import { openDatabase } from './open.ts';
 
@@ -109,4 +110,44 @@ test('entries are kept when their table is copied', () => {
 	db.exec('DELETE FROM tracker');
 	expect(db.prepare('SELECT * FROM entry').all()).toEqual([]);
 	db.close();
+});
+
+test('steps of goals under way get dates from the day of the update on', () => {
+	const old = openDatabase(file, migrations.slice(0, 13));
+	const today = new Date().toISOString().slice(0, 10);
+	const goal = (due: string | null, archived: string | null, finished: string | null = null) => {
+		const id = old
+			.prepare(
+				`INSERT INTO tracker (user_id, name, unit, rule, start_day, due_day, archived_day)
+				VALUES (1, 'Goal', '', 'reach', '2026-07-06', ?, ?)`
+			)
+			.run(due, archived).lastInsertRowid;
+		for (const [i, day] of [finished, null, null].entries()) {
+			old
+				.prepare(
+					`INSERT INTO tracker_step (tracker_id, position, name, finished_day) VALUES (?, ?, 'x', ?)`
+				)
+				.run(id, i + 1, day);
+		}
+	};
+	old.exec(addUser);
+	const due = addDays(today, 21);
+	goal(due, null);
+	goal(due, null, '2026-07-07');
+	goal(null, null);
+	goal(due, '2026-07-08');
+	goal('2026-07-20', null);
+	old.close();
+
+	const db = openDatabase(file);
+	const days = db
+		.prepare('SELECT due_day FROM tracker_step ORDER BY tracker_id, position')
+		.all()
+		.map((row) => row.due_day);
+	db.close();
+	expect(days).toEqual([
+		...[addDays(today, 8), addDays(today, 14), due],
+		...[null, addDays(today, 11), due],
+		...Array<null>(9).fill(null)
+	]);
 });

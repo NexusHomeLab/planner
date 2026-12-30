@@ -72,6 +72,12 @@ export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
 		missingIsZero: tracker.rule === 'under' && form.has('missingIsZero'),
 		amount: hasSteps ? null : parseTarget(form, tracker),
 		everyDay: form.has('everyDay'),
+		stepDays: new Map(
+			tracker.steps.flatMap(({ id, name }) => {
+				const value = text(form, `day-${id}`);
+				return value ? [[id, parseDate(value, `Enter the date of “${name}” as a real day.`)]] : [];
+			})
+		),
 		stepNames,
 		newSteps
 	};
@@ -105,9 +111,12 @@ const parseUnit = (form: FormData) => limit(text(form, 'unit'), 14, 'A unit');
 
 export function parseDueDay(form: FormData): string | null {
 	const value = text(form, 'dueDay');
-	if (!value) return null;
+	return value ? parseDate(value, 'Enter the date as a real day.') : null;
+}
+
+function parseDate(value: string, message: string): string {
 	const day = parseDay(value);
-	if (!day) throw new FormError('Enter the date as a real day.');
+	if (!day) throw new FormError(message);
 	return day;
 }
 

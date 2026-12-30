@@ -159,7 +159,9 @@ test('steps are renamed, added and removed, but a finished one stays', () => {
 	expect(listActivity(db, userId)[0].changes).toContainEqual({
 		...{ field: 'steps', before: 'Pack', after: 'Pack bags, Leave' }
 	});
-	expect(edit({ tracker, steps: [{ id: book.id, name: 'Book train' }] }).after.steps[0]).toEqual({
+	expect(
+		edit({ tracker, steps: [{ id: book.id, name: 'Book train' }] }).after.steps[0]
+	).toMatchObject({
 		...{ id: book.id, name: 'Book train', finishedDay: today }
 	});
 	expect(edit({ tracker, steps: [{ id: pack.id, name: '' }] }).after.steps).toHaveLength(2);

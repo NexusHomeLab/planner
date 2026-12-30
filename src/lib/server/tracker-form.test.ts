@@ -81,8 +81,8 @@ const run: Tracker = {
 	missingIsZero: false,
 	targets: [],
 	steps: [
-		{ id: 5, name: 'Run 2K', finishedDay: null },
-		{ id: 6, name: 'Run 4K', finishedDay: null }
+		{ id: 5, name: 'Run 2K', dueDay: null, finishedDay: null },
+		{ id: 6, name: 'Run 4K', dueDay: null, finishedDay: null }
 	]
 };
 
@@ -105,6 +105,13 @@ test('changes to steps only cover that goal’s own steps', () => {
 	expect(() => parseChanges(form({ name: 'Run', 'step-5': '', 'step-6': '' }), run)).toThrow(
 		'Keep at least one step'
 	);
+});
+
+test('a step can get another date, and an empty one changes nothing', () => {
+	const dates = (day: string) =>
+		parseChanges(form({ name: 'Run', 'step-5': 'Run 2K', 'day-5': day, 'day-6': '' }), run);
+	expect(dates('2026-07-20').stepDays).toEqual(new Map([[5, '2026-07-20']]));
+	expect(() => dates('2026-02-30')).toThrow('Enter the date of “Run 2K” as a real day.');
 });
 
 test('a finished step is enough, so the others can be removed', () => {
