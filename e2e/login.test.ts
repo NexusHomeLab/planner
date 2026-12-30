@@ -24,6 +24,7 @@ test('logging out ends the session on the server', async ({ page, context }) => 
 	const username = addPerson();
 	await logIn(page, username);
 	const cookies = await context.cookies();
+	await page.goto('/settings');
 	await page.getByRole('button', { name: `Log out ${username}` }).click();
 	await expect(page).toHaveURL('/login');
 	expect(await context.cookies()).toEqual([]);
@@ -85,6 +86,7 @@ test.describe('without JavaScript', () => {
 	test('logging in and out works', async ({ page }) => {
 		const username = addPerson();
 		await logIn(page, username);
+		await page.goto('/settings');
 		await page.getByRole('button', { name: `Log out ${username}` }).click();
 		await expect(page).toHaveURL('/login');
 	});

@@ -1,9 +1,10 @@
 <script lang="ts">
-	import '@fontsource/caprasimo/latin.css';
-	import '@fontsource-variable/albert-sans';
+	import '@fontsource/marcellus/latin.css';
+	import '@fontsource-variable/commissioner';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import '#lib/theme.css';
+	import Steps from '#lib/Steps.svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -14,6 +15,9 @@
 		{ path: '/progress', title: 'Progress' },
 		{ path: '/trackers', title: 'Trackers' }
 	] as const;
+
+	/** Pages that go on with the dark top themselves, and put the steps below it. */
+	const goesOn = $derived(!page.error && page.route.id === '/');
 </script>
 
 <svelte:head>
@@ -21,164 +25,169 @@
 </svelte:head>
 
 {#if data.username}
-	<header>
-		<a class="brand" href={resolve('/')}>Pillar</a>
-		<nav aria-label="Pages">
-			{#each pages as { path, title } (path)}
-				<a href={resolve(path)} aria-current={page.url.pathname === path ? 'page' : undefined}>
-					{title}
-				</a>
-			{/each}
-		</nav>
-		<!-- The names are always there for screen readers, and show as a tooltip. -->
-		<div class="icons">
+	<div class={['porphyry', { goesOn }]}>
+		<header>
+			<a class="brand" href={resolve('/')}>Pillar</a>
+			<nav aria-label="Pages">
+				{#each pages as { path, title } (path)}
+					<a href={resolve(path)} aria-current={page.url.pathname === path ? 'page' : undefined}>
+						{title}
+					</a>
+				{/each}
+			</nav>
+			<!-- The name is always there for screen readers, and shows as a tooltip. -->
 			<a
+				class="icon"
 				href={resolve('/settings')}
 				aria-current={page.url.pathname === '/settings' ? 'page' : undefined}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<circle cx="12" cy="12" r="3.2" />
+					<circle cx="12" cy="12" r="3" />
 					<path
-						d="M10.3 2.5h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3.4l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9-2.7-.5v-3.4l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8z"
-						transform="translate(1.2 1.2) scale(.9)"
+						d="M10.2 3h3.6l.6 2.7 1.7 1 2.6-.9 1.8 3.1-2 1.9v2.4l2 1.9-1.8 3.1-2.6-.9-1.7 1-.6 2.7h-3.6l-.6-2.7-1.7-1-2.6.9-1.8-3.1 2-1.9v-2.4l-2-1.9 1.8-3.1 2.6.9 1.7-1z"
 					/>
 				</svg>
 				<span>Settings</span>
 			</a>
-			<form method="POST" action="/logout">
-				<button>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
-					</svg>
-					<span>Log out {data.username}</span>
-				</button>
-			</form>
-		</div>
-	</header>
+		</header>
+	</div>
+	{#if !goesOn}<Steps />{/if}
 {/if}
 
 {@render children()}
 
 <style>
+	.porphyry {
+		background: linear-gradient(var(--porphyry-top), var(--porphyry-bottom));
+	}
+
+	.goesOn {
+		background: var(--porphyry-top);
+	}
+
 	header {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 8px 16px;
-		max-width: 1160px;
+		gap: 26px;
+		max-width: 1120px;
 		margin: auto;
-		padding: 12px 20px;
+		padding: 16px 28px;
 	}
 
 	.brand {
-		font: 400 22px var(--head);
+		margin-right: auto;
+		font: 400 27px var(--head);
 		color: inherit;
 		text-decoration: none;
 	}
 
 	nav {
 		display: flex;
-		gap: 4px;
-		margin-left: auto;
+		gap: 26px;
 	}
 
 	nav a {
 		display: grid;
 		min-height: 44px;
-		padding: 0 18px;
 		place-items: center;
-		border-radius: var(--radius);
+		border-block: 2px solid transparent;
 		color: inherit;
-		font-weight: 600;
+		font-weight: 550;
 		text-decoration: none;
 	}
 
 	nav a[aria-current] {
-		background: var(--ink);
-		color: var(--on-ink);
+		border-bottom-color: var(--bronze);
 	}
 
-	.icons {
-		display: flex;
-		gap: 4px;
-	}
-
-	.icons :is(a, button) {
+	.icon {
 		position: relative;
 		display: grid;
 		width: 44px;
 		height: 44px;
-		padding: 0;
+		margin-right: -11px;
 		place-items: center;
-		border-radius: 50%;
+		border-radius: var(--radius);
 		color: inherit;
 	}
 
-	.icons a[aria-current] {
-		background: var(--ink);
-		color: var(--on-ink);
+	.icon:hover {
+		background: var(--soft);
 	}
 
-	.icons svg {
-		width: 24px;
+	.icon[aria-current] {
+		color: var(--bronze);
+	}
+
+	.icon svg {
+		width: 22px;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 2;
+		stroke-width: 1.9;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
 
-	.icons span {
+	.icon span {
 		position: absolute;
 		top: calc(100% + 6px);
 		right: 0;
 		z-index: 2;
 		width: max-content;
-		max-width: 260px;
 		padding: 4px 12px;
-		border-radius: 10px;
-		background: var(--toast);
-		color: var(--on-toast);
+		border: 1px solid var(--porphyry-line);
+		border-radius: var(--radius);
+		background: var(--porphyry);
 		font-size: 14px;
-		overflow-wrap: anywhere;
 		opacity: 0;
 		pointer-events: none;
 	}
 
-	.icons :focus-visible span {
+	.icon:focus-visible span {
 		opacity: 1;
 	}
 
 	/* On a touch screen it would stay after a tap. */
 	@media (hover: hover) {
-		.icons :hover > span {
+		.icon:hover span {
 			opacity: 1;
 		}
 	}
 
 	@media (max-width: 820px) {
+		header {
+			padding-inline: 20px;
+		}
+
 		nav {
 			position: fixed;
 			inset: auto 0 0;
 			z-index: 2;
-			padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-			border-top: 1px solid var(--line);
-			background: var(--card);
+			gap: 12px;
+			justify-content: space-between;
+			padding: 6px 20px calc(6px + env(safe-area-inset-bottom));
+			border-top: 1px solid var(--porphyry-line);
+			background: var(--porphyry);
 		}
 
 		nav a {
-			flex: 1;
-			padding: 0;
+			min-width: 44px;
 		}
 
 		:global(.page) {
-			padding-bottom: 100px;
+			padding-bottom: calc(110px + env(safe-area-inset-bottom));
 		}
 
-		/* What gets the focus isn't left behind the menu. */
+		/* What gets the focus isn't left behind the bar. */
 		:global(html) {
 			scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+		}
+	}
+
+	/* With the keyboard of a phone open there's little room, and an iPhone would put the bar over the page. */
+	@media (max-width: 820px) and (pointer: coarse) {
+		:global(body:has(:is(input:not([type='checkbox'], [type='radio']), textarea):focus)) nav {
+			visibility: hidden;
 		}
 	}
 </style>

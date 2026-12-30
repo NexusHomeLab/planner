@@ -3,8 +3,8 @@ import { addPerson, logIn } from './person.ts';
 
 const background = (page: Page) =>
 	page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const light = 'rgb(253, 229, 214)';
-const dark = 'rgb(36, 22, 49)';
+const light = 'rgb(243, 243, 242)';
+const dark = 'rgb(23, 18, 20)';
 
 test('follows the device until someone chooses', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'dark' });

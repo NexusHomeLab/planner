@@ -15,9 +15,6 @@ function color(name: string, mode: 'light' | 'dark'): Rgb {
 	return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as Rgb;
 }
 
-const mix = (a: Rgb, b: Rgb, share: number) =>
-	a.map((value, i) => value * (1 - share) + b[i] * share) as Rgb;
-
 /** https://www.w3.org/TR/WCAG22/#dfn-relative-luminance */
 function luminance(rgb: Rgb): number {
 	const [r, g, b] = rgb.map((value) => {
@@ -37,31 +34,30 @@ test('contrast is worked out as in WCAG', () => {
 	expect(contrast([119, 119, 119], [255, 255, 255])).toBeCloseTo(4.48, 2);
 });
 
-test.each(['light', 'dark'] as const)('text is readable in %s mode', (mode) => {
-	const pairs = [
-		...[
-			...['bg', 'card', 'soft', 'field', 'quote'],
-			...Array.from({ length: 8 }, (_, i) => `tag-${i + 1}`)
-		].map((name) => ['ink', name] as const),
-		...['bg', 'card', 'soft', 'field'].map((name) => ['mute', name] as const),
-		['on-ink', 'ink'],
+test.each(['light', 'dark'] as const)('text and controls can be seen in %s mode', (mode) => {
+	const tags = Array.from({ length: 5 }, (_, i) => `tag-${i + 1}`);
+	const pages = ['bg', 'card', 'soft', 'field'];
+	const header = ['porphyry-top', 'porphyry', 'porphyry-bottom'];
+	const text = [
+		...[...pages, 'good-soft', ...tags].map((back) => ['ink', back]),
+		...pages.map((back) => ['mute', back]),
+		...['bg', 'card'].flatMap((back) => ['good', 'over', 'accent'].map((name) => [name, back])),
+		...header.flatMap((back) => ['marble', 'marble-mute', 'bronze'].map((name) => [name, back])),
 		['on-accent', 'accent'],
-		['on-toast', 'toast'],
+		['on-bronze', 'bronze'],
 		['glass-empty', 'glass-lead']
-	] as const;
-	for (const [text, back] of pairs) {
-		const ratio = contrast(color(text, mode), color(back, mode));
-		expect(ratio, `${text} on ${back}`).toBeGreaterThanOrEqual(4.5);
-	}
-
-	const ink = color('ink', mode);
-	for (const [from, to] of [
-		['sky-top', 'sky-middle'],
-		['sky-middle', 'sky-bottom']
+	];
+	const shapes = [
+		...['bg', 'card'].flatMap((back) => ['edge', 'bar'].map((name) => [name, back])),
+		['edge', 'field']
+	];
+	for (const [pairs, least] of [
+		[text, 4.5],
+		[shapes, 3]
 	] as const) {
-		for (let share = 0; share <= 1; share += 0.05) {
-			const sky = mix(color(from, mode), color(to, mode), share);
-			expect(contrast(ink, sky), `ink between ${from} and ${to}`).toBeGreaterThanOrEqual(4.5);
+		for (const [name, back] of pairs) {
+			const ratio = contrast(color(name, mode), color(back, mode));
+			expect(ratio, `${name} on ${back}`).toBeGreaterThanOrEqual(least);
 		}
 	}
 });
