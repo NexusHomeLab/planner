@@ -180,7 +180,7 @@ test('moods from 1 to 5 are dropped, and everything else stays', () => {
 		INSERT INTO tag VALUES (1, 0, 'Garden');
 		INSERT INTO tracker (user_id, name, unit, rule, period, start_day)
 			VALUES (1, 'Read', '', 'at_least', 'day', '2026-07-06');
-		INSERT INTO entry VALUES (1, '2026-07-06', 1);
+		INSERT INTO entry (tracker_id, day, amount) VALUES (1, '2026-07-06', 1);
 		INSERT INTO mood VALUES (1, '2026-07-06', 5, 'Old');
 		INSERT INTO mood_tag VALUES (1, '2026-07-06', 'Garden');
 	`);

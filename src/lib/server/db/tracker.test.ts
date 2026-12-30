@@ -198,7 +198,7 @@ test('deleting takes everything about it, and nothing else', () => {
 	const id = createTracker(db, robin, water, '2026-07-06');
 	const goal = createTracker(db, robin, run, '2026-07-06');
 	const other = createTracker(db, robin, { ...water, name: 'Kept' }, '2026-07-06');
-	db.exec(`INSERT INTO entry VALUES (${id}, '2026-07-07', 8), (${id}, '2026-07-08', 0),
+	db.exec(`INSERT INTO entry (tracker_id, day, amount) VALUES (${id}, '2026-07-07', 8), (${id}, '2026-07-08', 0),
 		(${other}, '2026-07-07', 8)`);
 	expect(countEntries(db, robin, id)).toBe(2);
 	expect(countEntries(db, sam, id)).toBe(0);

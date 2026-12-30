@@ -186,6 +186,13 @@ Send one of these:
 - `set` replaces the day's total. Sending it twice is safe, so it's the best choice for an app that sends totals. `null`
   leaves the day without an entry, to put back a `before` that was `null`.
 
+The page shows the name of the key and the time next to an amount it sent. **When the person corrects that amount, a later
+`set` doesn't replace it.** The answer then has the correction as `before` and `after`, and `"correctionKept": true`. An
+app can go on sending totals: once the person empties the field, the next one counts again. An `add` always counts.
+
+An assistant that the person asks for an amount sends `"asked": true` with it. It counts as the person's
+own amount, so it also replaces a correction.
+
 ### `POST /api/log/step`
 
 `{ "step": 2, "finished": true }` finishes a goal's step. The `id` is in `steps` in `/api/trackers`. `before` and `after`

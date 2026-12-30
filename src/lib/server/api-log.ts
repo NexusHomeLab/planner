@@ -23,24 +23,35 @@ import { FormError, parseAmount } from './tracker-form.ts';
 /** What an app sent. Nothing about it is certain. */
 export type Sent = Record<string, unknown>;
 
-/** Replaces a day's total with `set`, or adds `add` to it. */
+/**
+ * Replaces a day's total with `set`, or adds `add` to it. A `set` doesn't replace a correction, unless the person asked
+ * for it.
+ */
 export function logAmount(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
-	onlyFields(sent, ['tracker', 'day', 'set', 'add']);
+	onlyFields(sent, ['tracker', 'day', 'set', 'add', 'asked']);
 	const day = dayOf(sent, today);
 	const tracker = findTracker(db, key, day, ({ id }) => id === sent.tracker);
 	if (tracker.steps.length) error(400, 'This goal has steps. Finish one of those instead.');
 	if ((sent.set === undefined) === (sent.add === undefined)) {
 		error(400, 'Send either “set” or “add”.');
 	}
+	const { asked = false } = sent;
+	if (typeof asked !== 'boolean') error(400, '“asked” is true or false.');
 	// The only way back to a day without an entry, after logging by mistake.
 	const amount =
 		sent.set === null ? null : explained(() => parseAmount(asText(sent.set ?? sent.add)));
-	const { before, after } = changeEntry(db, key.user.id, tracker.id, day, (before) =>
-		sent.add === undefined || amount === null
-			? amount
-			: Math.round(((before ?? 0) + amount) * 100) / 100
+	const isTotal = sent.add === undefined;
+	const { before, after, kept } = changeEntry(
+		db,
+		key.user.id,
+		tracker.id,
+		day,
+		(before) =>
+			isTotal || amount === null ? amount : Math.round(((before ?? 0) + amount) * 100) / 100,
+		{ name: key.name, time: Date.now(), asked, isTotal }
 	)!;
-	return { tracker: tracker.id, name: tracker.name, unit: tracker.unit, day, before, after };
+	const { id, name, unit } = tracker;
+	return { tracker: id, name, unit, day, before, after, ...(kept && { correctionKept: true }) };
 }
 
 /** Marks a step of a goal as finished on a day, or as not finished. The answer has the days it was finished. */

@@ -10,7 +10,25 @@ export interface EntryChange {
 	day: string;
 	before: number | null;
 	after: number | null;
+	/** Whether `before` was the person's correction of what a key sent. */
+	corrected: boolean;
+	/** Whether a key's amount was left out because of that. */
+	kept?: true;
 }
+
+/** The access key that sends an amount. */
+export interface FromKey {
+	name: string;
+	/** In milliseconds since 1970. */
+	time: number;
+	/** Whether the person asked for this amount. */
+	asked: boolean;
+	/** Whether it's the whole day's total, and not something on top. */
+	isTotal: boolean;
+}
+
+/** Where an amount came from, unless the person has corrected it since. */
+export type Source = Pick<FromKey, 'name' | 'time'>;
 
 /** All the person's totals up to `lastDay`, by tracker and then by day. */
 export function listEntries(
@@ -32,24 +50,46 @@ export function listEntries(
 	return entries;
 }
 
+/** The day's amounts that a key sent and the person hasn't corrected, by tracker. */
+export function listSources(db: DatabaseSync, userId: number, day: string): Map<number, Source> {
+	const rows = db
+		.prepare(
+			`SELECT tracker_id AS id, key_name AS name, key_time AS time
+			FROM entry JOIN tracker ON tracker.id = tracker_id
+			WHERE tracker.user_id = ? AND day = ? AND key_name IS NOT NULL AND corrected = 0`
+		)
+		.all(userId, day) as unknown as ({ id: number } & Source)[];
+	return new Map(rows.map(({ id, name, time }) => [id, { name, time }]));
+}
+
 /**
  * Replaces a day's total with what `change` makes of it. Returns nothing if the person has no such
- * tracker, or it wasn't in use that day. A goal with steps has no amounts, so it isn't found either.
+ * tracker, or it wasn't in use that day. A goal with steps has no amounts, so it isn't found either. When the
+ * person changes an amount from a key, it's a correction, and the totals that a key sends by itself don't replace it.
  */
 export function changeEntry(
 	db: DatabaseSync,
 	userId: number,
 	trackerId: number,
 	day: string,
-	change: (before: number | null) => number | null
+	change: (before: number | null) => number | null,
+	key?: FromKey
 ): EntryChange | undefined {
 	return transaction(db, () => {
 		const tracker = getTracker(db, userId, trackerId);
 		if (!tracker || !isActive(tracker, day) || tracker.steps.length > 0) return undefined;
-		const before = read(db, trackerId, day);
+		const entry = read(db, trackerId, day);
+		const { before, corrected } = entry;
+		if (corrected && key?.isTotal && !key.asked) {
+			return { trackerId, day, before, after: before, corrected, kept: true };
+		}
 		const after = change(before);
-		write(db, tracker, day, after);
-		return { trackerId, day, before, after };
+		const byPerson = !key || key.asked;
+		// Saving the same amount again isn't a correction.
+		if (key || after !== before) {
+			write(db, tracker, day, after, corrected || (byPerson && entry.fromKey), key);
+		}
+		return { trackerId, day, before, after, corrected };
 	});
 }
 
@@ -87,8 +127,8 @@ export function undoEntry(db: DatabaseSync, userId: number, change: EntryChange)
 		const { trackerId, day, before, after } = change;
 		const tracker = getTracker(db, userId, trackerId);
 		if (!tracker || !isActive(tracker, day) || !isAllowed(tracker, before)) return false;
-		if (read(db, trackerId, day) !== after) return false;
-		write(db, tracker, day, before);
+		if (read(db, trackerId, day).before !== after) return false;
+		write(db, tracker, day, before, change.corrected);
 		return true;
 	});
 }
@@ -117,11 +157,15 @@ export function changeStep(
 	return changes === 1;
 }
 
-function read(db: DatabaseSync, trackerId: number, day: string): number | null {
+function read(db: DatabaseSync, trackerId: number, day: string) {
 	const row = db
-		.prepare('SELECT amount FROM entry WHERE tracker_id = ? AND day = ?')
+		.prepare('SELECT amount, corrected, key_name FROM entry WHERE tracker_id = ? AND day = ?')
 		.get(trackerId, day);
-	return (row?.amount as number | undefined) ?? null;
+	return {
+		before: (row?.amount as number | undefined) ?? null,
+		corrected: row?.corrected === 1,
+		fromKey: !!row?.key_name
+	};
 }
 
 /** The total of a goal can go down, so it can have less than nothing on a day. */
@@ -132,15 +176,20 @@ function write(
 	db: DatabaseSync,
 	{ id: trackerId, rule }: Pick<Tracker, 'id' | 'rule'>,
 	day: string,
-	amount: number | null
+	amount: number | null,
+	corrected: boolean,
+	key?: Source
 ): void {
 	if (amount === null) {
 		db.prepare('DELETE FROM entry WHERE tracker_id = ? AND day = ?').run(trackerId, day);
 	} else {
 		if (!isAllowed({ rule }, amount)) throw new Error(`${amount} can't be a total.`);
 		db.prepare(
-			`INSERT INTO entry (tracker_id, day, amount) VALUES (?, ?, ?)
-			ON CONFLICT DO UPDATE SET amount = excluded.amount`
-		).run(trackerId, day, amount);
+			`INSERT INTO entry (tracker_id, day, amount, corrected, key_name, key_time)
+			VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET amount = excluded.amount, corrected = excluded.corrected,
+				key_name = coalesce(excluded.key_name, key_name),
+				key_time = coalesce(excluded.key_time, key_time)`
+		).run(trackerId, day, amount, Number(corrected), key?.name ?? null, key?.time ?? null);
 	}
 }
