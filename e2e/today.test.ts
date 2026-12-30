@@ -138,6 +138,25 @@ test('a habit with an amount takes any total, also above its target', async ({ p
 	expect(overflow).toBe(0);
 });
 
+test('a field shows its unit, and says “Total” only without one', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [
+		{ ...water, amount: 8 },
+		{ ...common, name: 'Pages', rule: 'at_least', period: 'day', amount: 20 },
+		{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'day', amount: 5 }
+	]);
+	await logIn(page, username);
+	for (const [name, unit, hint] of [
+		['Drink water', 'glasses', ''],
+		['Pages', '', 'Total'],
+		['Snacks', '$', '']
+	]) {
+		const field = page.getByLabel(`Total for ${name}`, { exact: true });
+		await expect(field).toHaveAttribute('placeholder', hint);
+		await expect(page.locator('label').filter({ has: field })).toHaveText(unit);
+	}
+});
+
 test('a number that isn’t saved stays off other days', async ({ page }) => {
 	const username = addPerson();
 	addTrackers(username, [{ ...water, amount: 8 }]);
