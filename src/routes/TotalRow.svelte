@@ -15,6 +15,8 @@
 			pace: number | null;
 			/** What was logged on `day` alone. Null when nothing was. */
 			amount?: number | null;
+			/** Where that came from, if a key sent it. */
+			source?: string;
 		};
 		/** The day to log on. Without it, the row is only shown. */
 		day?: string;
@@ -49,6 +51,7 @@
 			<div>
 				<b>{row.name}</b>
 				<small class={{ over }}><span>{headline}</span>, {detail}</small>
+				{#if row.source}<small>{row.source}</small>{/if}
 			</div>
 			<EditLink id={row.id} name={row.name} />
 			{#snippet control()}
