@@ -106,6 +106,29 @@
 			<a href={resolve('/settings/keys/activity')} class="pill">What your keys did</a>
 		</div>
 	</section>
+
+	<section>
+		<h2>Your data</h2>
+		<p>Download everything of yours as JSON, or one part for a spreadsheet as CSV.</p>
+		<div class="links">
+			<a
+				href={resolve('/settings/export/[file]', { file: 'everything.json' })}
+				class="pill"
+				download
+			>
+				Everything (JSON)
+			</a>
+			{#each data.sheets as { sheet, title } (sheet)}
+				<a
+					href={resolve('/settings/export/[file]', { file: `${sheet}.csv` })}
+					class="pill"
+					download
+				>
+					{title}
+				</a>
+			{/each}
+		</div>
+	</section>
 </main>
 
 <style>

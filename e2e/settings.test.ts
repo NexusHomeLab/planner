@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import type { Access } from '../src/lib/access.ts';
 import { addDays, localDay } from '../src/lib/day.ts';
@@ -199,4 +200,36 @@ test('the colours of the scores are the person’s own, also for past days', asy
 		expect(await colour(device)).toBe(expected);
 		await context.close();
 	}
+});
+
+test('everything can be downloaded, and as tables', async ({ page }) => {
+	const username = addPerson();
+	const common = { unit: 'cups', dueDay: null, missingIsZero: false };
+	addTrackers(username, [
+		{ ...common, name: '=Tea, green', rule: 'at_least', period: 'day', amount: 2 }
+	]);
+	const day = new Date().toISOString().slice(0, 10);
+	addEntries(username, '=Tea, green', [[day, 1.5]]);
+	await logIn(page, username);
+	await page.goto('/settings');
+	const download = async (name: string) => {
+		const waiting = page.waitForEvent('download');
+		await page.getByRole('link', { name }).click();
+		const file = await waiting;
+		return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
+	};
+	const json = await download('Everything (JSON)');
+	expect(json.name).toBe(`pillar-everything-${day}.json`);
+	expect(JSON.parse(json.text)).toMatchObject({
+		exportedOn: day,
+		user: [{ username }],
+		tracker: [{ name: '=Tea, green' }],
+		entry: [{ day, amount: 1.5 }]
+	});
+	const csv = await download('Logged amounts');
+	expect(csv.name).toBe(`pillar-amounts-${day}.csv`);
+	expect(csv.text).toBe(
+		`\uFEFFday,tracker,amount,unit,sent_by\r\n${day},"'=Tea, green",1.5,cups,\r\n`
+	);
+	expect((await page.request.get('/settings/export/session.csv')).status()).toBe(404);
 });
