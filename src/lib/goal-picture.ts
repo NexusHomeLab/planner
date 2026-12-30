@@ -9,11 +9,19 @@ export const mostStones = 12;
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
+/** The sizes of an arch: two radii, how high the pillars are, and the plates above and below them. */
+const archSizes = (wide: boolean) =>
+	wide
+		? { outer: 84, inner: 52, rise: 64, plate: 5 }
+		: { outer: 43, inner: 26, rise: 40, plate: 3 };
+
+const box = (x: number, y: number, width: number, height: number) =>
+	`M${x} ${y}h${width}v${height}h${-width}z`;
+
 /** An arch on two pillars. Its stones are laid from both sides, so the last one is the keystone in the middle. */
 export function drawArch(steps: number, wide: boolean) {
 	const count = Math.min(steps, mostStones);
-	const [outer, inner, rise] = wide ? [84, 52, 64] : [43, 26, 40];
-	const plate = wide ? 5 : 3;
+	const { outer, inner, rise, plate } = archSizes(wide);
 	const thickness = outer - inner;
 
 	/** Angles go from the left end of the arch, 0, to the right end. */
@@ -29,16 +37,24 @@ export function drawArch(steps: number, wide: boolean) {
 				`L${point(into, b)}A${inner} ${inner} 0 0 0 ${point(into, a)}z`,
 			/** How much light it gets, from 0 to 1. It comes from the upper left. */
 			light: round(0.55 + 0.45 * Math.max(0, Math.cos((from + to) / 2 - 0.9))),
+			/** A crack from the outside to the inside, with a side branch. */
+			crack: crack((from + to) / 2, (to - from) * 0.16),
 			isKeystone
 		};
+	};
+	const crack = (middle: number, bend: number) => {
+		const at = (depth: number, angle: number) =>
+			point(inner + thickness * depth, middle + bend * angle);
+		return (
+			`M${at(1.03, -0.4)}L${at(0.72, 1)}L${at(0.5, -0.7)}L${at(0.27, 0.8)}L${at(-0.03, -0.2)}` +
+			`M${at(0.5, -0.7)}L${at(0.36, -2.3)}`
+		);
 	};
 
 	const keystone = count === 1 ? 0.62 : 0.5;
 	const side = (Math.PI - keystone) / 2;
 	const left = Math.ceil((count - 1) / 2);
 	const right = count - 1 - left;
-	const box = (x: number, y: number, width: number, height: number) =>
-		`M${x} ${y}h${width}v${height}h${-width}z`;
 	const pillars = [-outer, inner];
 	return {
 		/** In the order they're laid. */
@@ -58,10 +74,53 @@ export function drawArch(steps: number, wide: boolean) {
 	};
 }
 
+/** What's left when an arch has fallen: two broken pillars, and a few of its stones on the ground. */
+export function drawRuin(finished: number, wide: boolean) {
+	const { outer, inner, rise, plate } = archSizes(wide);
+	const width = outer - inner;
+	const [stoneWidth, stoneHeight] = [width * 0.92, width * 0.62];
+	/** Where the stones lie: sideways, on top of how many others, and how far they've turned. */
+	const spots = [
+		[-0.42, 0, -8],
+		[0.36, 0, 14],
+		[-0.02, 0, 4],
+		[-0.2, 1, -17],
+		[0.22, 1, 9],
+		[0.02, 2, -6],
+		[0.7, 0, -22]
+	];
+	const pillar = (x: number, top: number, broken: number[]) => {
+		const [dx1, dy1, dx2, dy2, dx3, dy3] = broken.map((part, i) =>
+			round(part * (i % 2 ? rise : width))
+		);
+		return `M${x} ${-plate}V${round(top * rise)}l${dx1} ${dy1} ${dx2} ${dy2} ${dx3} ${dy3}V${-plate}z`;
+	};
+	return {
+		pillars: [
+			pillar(-outer, -0.82, [0.3, -0.1, 0.25, 0.13, 0.45, -0.06]),
+			pillar(inner, -0.5, [0.35, 0.1, 0.3, -0.2, 0.35, 0.06])
+		],
+		feet: [-outer, inner].map((x) => box(x - plate, -plate, width + plate * 2, plate)).join(''),
+		stones: spots.slice(0, finished).map(([x, level, turn]) => ({
+			x: round(x * inner * 1.5),
+			y: round(-stoneHeight * (0.5 + level * 0.86)),
+			turn
+		})),
+		stone: `M${round(-stoneWidth / 2)} ${round(stoneHeight / 2)}L${round(-stoneWidth * 0.4)} ${round(-stoneHeight / 2)}H${round(stoneWidth * 0.42)}L${round(stoneWidth / 2)} ${round(stoneHeight / 2)}z`
+	};
+}
+
 type Point = [number, number];
 
-/** A winding road that leads up to a small temple, with a milestone for each part but the last. */
-export function drawRoad(share: number, pace: number | null, parts: number, wide: boolean) {
+/**
+ * A winding road that leads up to a small temple, with a milestone for each part but the last. It's broken from `share` up to
+ * `highest`, if there was more before.
+ */
+export function drawRoad(
+	{ share, highest, pace }: { share: number; highest: number; pace: number | null },
+	parts: number,
+	wide: boolean
+) {
 	const [width, height, thickness] = wide ? [230, 203, 11] : [104, 139, 7];
 	const at = ([x, y]: Point): Point => [x * width, -y * height];
 	const bends = [
@@ -113,7 +172,15 @@ export function drawRoad(share: number, pace: number | null, parts: number, wide
 		};
 	};
 
-	const paved = length * Math.min(1, Math.max(0, share));
+	const upTo = (part: number) => length * Math.min(1, Math.max(0, part));
+	const paved = upTo(share);
+	const lost = upTo(highest) - paved;
+	/** A piece that's left, and a hole. */
+	const [piece, hole] = wide ? [5, 6] : [3, 4];
+	const pieces =
+		lost < piece
+			? `${round(lost)} 0 `
+			: `${piece} ${hole} `.repeat(Math.max(1, Math.round(lost / (piece + hole))));
 	const block = wide ? 9 : 6;
 	const joints = Array.from({ length: Math.ceil(paved / block) - 1 }, (_, i) => {
 		const { x, y, across } = place((i + 1) * block);
@@ -131,6 +198,8 @@ export function drawRoad(share: number, pace: number | null, parts: number, wide
 		length: round(length),
 		paved: round(paved),
 		joints: joints.join(''),
+		/** For the dashes of the broken part, or null. */
+		broken: round(lost) > 0 ? `0 ${round(paved)} ${pieces}0 ${round(length * 2)}` : null,
 		/** From the back to the front, so a nearer one covers what's behind it. */
 		marks: Array.from({ length: parts - 1 }, (_, i) => {
 			const { x, y } = place((length * (i + 1)) / parts);

@@ -109,5 +109,17 @@ export function whyNot(
 	}
 }
 
+/** The most there ever was of a goal with an amount, up to `day`. */
+export function highestTotal(entries: ReadonlyMap<string, number>, startDay: string, day: string) {
+	const days = [...entries].filter(([logged]) => logged >= startDay && logged <= day);
+	let [sum, highest] = [0, 0];
+	for (const [, amount] of days.sort(([a], [b]) => (a < b ? -1 : 1))) {
+		sum = cents(sum + amount);
+		highest = Math.max(highest, sum);
+	}
+	return highest;
+}
+
 /** Without the tiny errors of dividing decimals. */
-const cents = (amount: number) => Math.round(amount * 100) / 100;
+/** Without what adding decimals leaves behind, such as 0.30000000000000004. */
+export const cents = (amount: number) => Math.round(amount * 100) / 100;
