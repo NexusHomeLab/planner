@@ -111,7 +111,7 @@
 		nav {
 			position: fixed;
 			inset: auto 0 0;
-			z-index: 1;
+			z-index: 2;
 			padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
 			border-top: 1px solid var(--line);
 			background: var(--card);
@@ -124,6 +124,11 @@
 
 		:global(.page) {
 			padding-bottom: 100px;
+		}
+
+		/* What gets the focus isn't left behind the menu. */
+		:global(html) {
+			scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
 		}
 	}
 </style>

@@ -18,3 +18,8 @@ export interface Label {
 	id: number;
 	name: string;
 }
+
+/** Something to choose for a day. One that's no longer on the person's list is still there on the days that have it. */
+export interface LabelChoice extends Label {
+	listed: boolean;
+}
