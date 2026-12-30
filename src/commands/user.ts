@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { openDatabase } from '#lib/server/db/open.ts';
 import { databasePath } from '#lib/server/db/path.ts';
 import { addUser, findLogin, setPassword } from '#lib/server/db/user.ts';
+import { passwordProblem, usernameProblem } from '#lib/server/new-account.ts';
 import { hashPassword } from '#lib/server/password.ts';
 
 const usage = `Usage:
@@ -19,9 +20,8 @@ try {
 	const found = findLogin(db, username);
 
 	if (action === 'add') {
-		if (!/^[\w.-]{1,30}$/.test(username)) {
-			throw new Error('A username is up to 30 letters, digits, dots, dashes and underscores.');
-		}
+		const problem = usernameProblem(username);
+		if (problem) throw new Error(problem);
 		if (found) throw new Error(`${username} already exists.`);
 		new Intl.DateTimeFormat('en', { timeZone }); // Throws if there's no such time zone.
 		addUser(db, username, await hashPassword(await askPassword()), timeZone);
@@ -50,7 +50,8 @@ async function askPassword(): Promise<string> {
 	};
 
 	const password = await ask('Password: ');
-	if (password.length < 10) throw new Error('A password needs at least 10 characters.');
+	const problem = passwordProblem(password);
+	if (problem) throw new Error(problem);
 	if (terminal && (await ask('Again: ')) !== password) {
 		throw new Error('The passwords are different.');
 	}

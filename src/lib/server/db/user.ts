@@ -23,14 +23,33 @@ export function addUser(
 	passwordHash: string,
 	timeZone: string
 ): void {
-	transaction(db, () => {
-		const { lastInsertRowid } = db
-			.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)')
-			.run(username, passwordHash, timeZone);
-		const add = db.prepare('INSERT INTO label (user_id, kind, name, position) VALUES (?, ?, ?, ?)');
-		for (const [kind, names] of Object.entries(firstLabels)) {
-			names.forEach((name, position) => add.run(lastInsertRowid, kind, name, position));
-		}
+	transaction(db, () => insertUser(db, username, passwordHash, timeZone));
+}
+
+function insertUser(
+	db: DatabaseSync,
+	username: string,
+	passwordHash: string,
+	timeZone: string
+): void {
+	const { lastInsertRowid } = db
+		.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)')
+		.run(username, passwordHash, timeZone);
+	const add = db.prepare('INSERT INTO label (user_id, kind, name, position) VALUES (?, ?, ?, ?)');
+	for (const [kind, names] of Object.entries(firstLabels)) {
+		names.forEach((name, position) => add.run(lastInsertRowid, kind, name, position));
+	}
+}
+
+export const hasUsers = (db: DatabaseSync): boolean =>
+	db.prepare('SELECT 1 FROM user LIMIT 1').get() !== undefined;
+
+/** Returns false if anyone has an account already, such as when two people send the form at once. */
+export function addFirstUser(db: DatabaseSync, ...person: [string, string, string]): boolean {
+	return transaction(db, () => {
+		if (hasUsers(db)) return false;
+		insertUser(db, ...person);
+		return true;
 	});
 }
 
