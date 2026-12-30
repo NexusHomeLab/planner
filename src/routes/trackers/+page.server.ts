@@ -1,4 +1,6 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { isStar } from '#lib/goal.ts';
+import { listReached } from '#lib/server/db/goal.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
 	archiveTracker,
@@ -6,7 +8,8 @@ import {
 	createTracker,
 	deleteTracker,
 	getTracker,
-	listTrackers
+	listTrackers,
+	restoreTracker
 } from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { FormError, isKind, parseNewTracker, text } from '#lib/server/tracker-form.ts';
@@ -17,6 +20,10 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const kind = url.searchParams.get('kind');
 	return {
 		trackers: listTrackers(db(), id),
+		/** The goals that are stars, which leave room for another one. */
+		stars: [...listReached(db(), id, today)]
+			.filter(([, day]) => isStar(day, today))
+			.map(([goal]) => goal),
 		today,
 		kind: isKind(kind) ? kind : 'habit',
 		asked: whatGoes(id, Number(url.searchParams.get('delete')))
@@ -62,6 +69,7 @@ export const actions: Actions = {
 		}),
 	archive: (event) =>
 		save(event, (form, { id, today }) => archiveTracker(db(), id, idIn(form), today)),
-	restore: (event) => save(event, (form, { id }) => archiveTracker(db(), id, idIn(form), null)),
+	restore: (event) =>
+		save(event, (form, { id, today }) => restoreTracker(db(), id, idIn(form), today)),
 	delete: (event) => save(event, (form, { id }) => deleteTracker(db(), id, idIn(form)))
 };

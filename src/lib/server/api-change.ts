@@ -12,6 +12,7 @@ import {
 	deleteTracker,
 	getTracker,
 	listTrackers,
+	restoreTracker,
 	updateTracker
 } from './db/tracker.ts';
 import { oneLine } from './mood-form.ts';
@@ -75,7 +76,8 @@ export function setArchived(db: DatabaseSync, key: KeyUse, today: string, sent: 
 	const { archived } = sent;
 	if (typeof archived !== 'boolean') error(400, '“archived” is true or false.');
 	const tracker = findTracker(db, key, sent.tracker);
-	explained(() => archiveTracker(db, key.user.id, tracker.id, archived ? today : null));
+	const change = archived ? archiveTracker : restoreTracker;
+	explained(() => change(db, key.user.id, tracker.id, today));
 	return changed(db, key, today, tracker);
 }
 

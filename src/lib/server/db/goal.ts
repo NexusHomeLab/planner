@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { fellDay, spreadDays, type Rebuild } from '#lib/goal.ts';
+import { fellDay, reachedDay, spreadDays, type Rebuild } from '#lib/goal.ts';
 import { FormError } from '../tracker-form.ts';
-import { getTracker } from './tracker.ts';
+import { listEntries } from './entry.ts';
+import { getTracker, listTrackers } from './tracker.ts';
 import { transaction } from './transaction.ts';
 
 /** Every time one of the person's goals was rebuilt, by goal. */
@@ -17,6 +18,18 @@ export function listRebuilds(db: DatabaseSync, userId: number): Map<number, Rebu
 		rebuilds.set(id, [...(rebuilds.get(id) ?? []), { day, fellDay }]);
 	}
 	return rebuilds;
+}
+
+/** The day each of the person's goals was reached, up to `today`. */
+export function listReached(db: DatabaseSync, userId: number, today: string): Map<number, string> {
+	const entries = listEntries(db, userId, today);
+	const reached = new Map<number, string>();
+	for (const goal of listTrackers(db, userId)) {
+		if (goal.rule !== 'reach') continue;
+		const day = reachedDay(goal, entries.get(goal.id) ?? new Map<string, number>(), today);
+		if (day) reached.set(goal.id, day);
+	}
+	return reached;
 }
 
 /**

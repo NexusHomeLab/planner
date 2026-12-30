@@ -1,6 +1,6 @@
 import { addDays, daysBetween, periodAround } from './day.ts';
 import { formatNear } from './format.ts';
-import type { Step, Tracker } from './tracker.ts';
+import { targetOn, type Step, type Tracker } from './tracker.ts';
 
 /** A part of a goal with an amount. */
 export interface Milestone {
@@ -109,16 +109,40 @@ export function whyNot(
 	}
 }
 
-/** The most there ever was of a goal with an amount, up to `day`. */
-export function highestTotal(entries: ReadonlyMap<string, number>, startDay: string, day: string) {
+/** The total of a goal with an amount after each day with an entry, up to `day`. */
+function runningTotals(entries: ReadonlyMap<string, number>, startDay: string, day: string) {
 	const days = [...entries].filter(([logged]) => logged >= startDay && logged <= day);
-	let [sum, highest] = [0, 0];
-	for (const [, amount] of days.sort(([a], [b]) => (a < b ? -1 : 1))) {
-		sum = cents(sum + amount);
-		highest = Math.max(highest, sum);
-	}
-	return highest;
+	let total = 0;
+	return days
+		.sort(([a], [b]) => (a < b ? -1 : 1))
+		.map(([logged, amount]) => ({ day: logged, total: (total = cents(total + amount)) }));
 }
+
+/** The most there ever was of a goal with an amount, up to `day`. */
+export const highestTotal = (entries: ReadonlyMap<string, number>, startDay: string, day: string) =>
+	Math.max(0, ...runningTotals(entries, startDay, day).map(({ total }) => total));
+
+/**
+ * The day a goal was reached, or null if it wasn't by `day`: when its last step was finished, or its total first got to the
+ * target. Taking money out afterwards doesn't undo it, but a higher target does.
+ */
+export function reachedDay(
+	goal: Pick<Tracker, 'steps' | 'targets' | 'startDay'>,
+	entries: ReadonlyMap<string, number>,
+	day: string
+): string | null {
+	if (goal.steps.length === 0) {
+		const totals = runningTotals(entries, goal.startDay, day);
+		return totals.find(({ total }) => total >= targetOn(goal, day))?.day ?? null;
+	}
+	const days = goal.steps.map(({ finishedDay }) => finishedDay);
+	if (days.some((finished) => finished === null || finished > day)) return null;
+	return days.reduce((last, finished) => (finished! > last! ? finished : last));
+}
+
+/** From the day after it was reached, a goal is only a star. Until then a mistake can be undone. */
+export const isStar = (reached: string | null | undefined, today: string) =>
+	!!reached && reached < today;
 
 /** Without the tiny errors of dividing decimals. */
 /** Without what adding decimals leaves behind, such as 0.30000000000000004. */
