@@ -41,7 +41,7 @@ export function formatDay(day: string): string {
 	);
 }
 
-/** A day such as 2027-03-31 as `31 March`, with the year if it's not within a year of `today`. */
+/** A day such as 2027-03-31 as `31 March`, with the year if it's more than 330 days from `today`. */
 export function formatNear(day: string, today: string): string {
 	const year = Math.abs(Date.parse(day) - Date.parse(today)) > 330 * 24 * 60 * 60 * 1000;
 	return year
