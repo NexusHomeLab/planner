@@ -107,6 +107,13 @@ test('changes to steps only cover that goal’s own steps', () => {
 	);
 });
 
+test('a step can get another date, and an empty one changes nothing', () => {
+	const dates = (day: string) =>
+		parseChanges(form({ name: 'Run', 'step-5': 'Run 2K', 'day-5': day, 'day-6': '' }), run);
+	expect(dates('2026-07-20').stepDays).toEqual(new Map([[5, '2026-07-20']]));
+	expect(() => dates('2026-02-30')).toThrow('Enter the date of “Run 2K” as a real day.');
+});
+
 test('a finished step is enough, so the others can be removed', () => {
 	const started = { ...run, steps: [{ ...run.steps[0], finishedDay: '2026-07-08' }, run.steps[1]] };
 	const changes = parseChanges(form({ name: 'Run', 'step-5': 'Run 2K', 'step-6': '' }), started);

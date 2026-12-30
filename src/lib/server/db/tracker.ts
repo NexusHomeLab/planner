@@ -127,7 +127,9 @@ export function updateTracker(
 		// Without steps or a target there would be nothing to reach. Throwing undoes the changes above.
 		const changed = getTracker(db, userId, id)!;
 		if (changed.steps.length === 0) throw new Error(needsStep);
-		if (!dueDay || !tracker.dueDay) setStepDays(db, changed, today);
+		// Also for a goal that was over before its steps had dates.
+		const hasDates = changed.steps.some((step) => !step.finishedDay && step.dueDay);
+		if (!dueDay || !hasDates) setStepDays(db, changed, today);
 		else if (dueDay >= today) moveStepDays(db, changed, changes.stepDays, today);
 		return true;
 	});

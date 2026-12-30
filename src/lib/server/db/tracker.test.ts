@@ -271,6 +271,16 @@ test('the dates of steps are spread evenly up to the due day', () => {
 	);
 });
 
+test('a goal that was over gets dates when its due day moves', () => {
+	const id = createTracker(db, robin, { ...run, dueDay: '2026-07-01' }, monday);
+	const save = (dueDay: string) =>
+		updateTracker(db, robin, id, { ...changes, name: 'Run', dueDay }, monday);
+	save('2026-07-01');
+	expect(days(id)).toEqual(Array(3).fill(null));
+	save('2026-07-16');
+	expect(days(id)).toEqual(['2026-07-09', '2026-07-13', '2026-07-16']);
+});
+
 test('dates can be moved up to the due day, and the last step always has that day', () => {
 	const id = createTracker(db, robin, { ...run, dueDay: '2026-07-16' }, monday);
 	const [first, second, last] = getTracker(db, robin, id)!.steps;
