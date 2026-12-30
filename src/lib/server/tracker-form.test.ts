@@ -136,5 +136,8 @@ test('changes with a mistake are refused', () => {
 test('a total to undo to isn’t rounded, and nothing isn’t zero', () => {
 	expect(parseTotal(String(0.1 + 0.2))).toBe(0.1 + 0.2);
 	expect([parseTotal(''), parseTotal('0')]).toEqual([null, 0]);
-	for (const value of ['-1', 'x', 'Infinity']) expect(() => parseTotal(value)).toThrow('undone');
+	// The total of a goal can go down.
+	expect(parseTotal('-50.1')).toBe(-50.1);
+	for (const value of ['x', 'Infinity', '-Infinity'])
+		expect(() => parseTotal(value)).toThrow('undone');
 });

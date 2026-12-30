@@ -63,8 +63,8 @@ steps. `missingIsZero` is for budgets that count a day without an entry as zero.
 
 ## `GET /api/day`
 
-One day, today unless you add `?day=2026-07-08`. `amount` is what was logged that day. A budget's `used` is for its own
-day, week or month, up to that day.
+One day, today unless you add `?day=2026-07-08`. `amount` is what was logged that day. For a goal it's below zero when the
+total went down. A budget's `used` is for its own day, week or month, up to that day.
 
 ```json
 {

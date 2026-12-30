@@ -94,3 +94,18 @@ test.each(['2026-02-30', '2026-2-3', '2026-01-01T10:00:00Z', 'now', ''])(
 		db.close();
 	}
 );
+
+test('entries are kept when their table is copied', () => {
+	const old = openDatabase(file, migrations.slice(0, 10));
+	old.exec(`${addUser};
+		INSERT INTO tracker (user_id, name, unit, rule, start_day) VALUES (1, 'Bike', '$', 'reach', '2026-07-06');
+		INSERT INTO entry VALUES (1, '2026-07-06', 0), (1, '2026-07-07', 12.34)`);
+	const before = old.prepare('SELECT * FROM entry').all();
+	old.close();
+
+	const db = openDatabase(file);
+	expect(db.prepare('SELECT * FROM entry').all()).toEqual(before);
+	db.exec('DELETE FROM tracker');
+	expect(db.prepare('SELECT * FROM entry').all()).toEqual([]);
+	db.close();
+});

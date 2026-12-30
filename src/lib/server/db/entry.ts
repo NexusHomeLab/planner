@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { isActive } from '#lib/progress.ts';
+import { goalProgress, isActive } from '#lib/progress.ts';
+import type { Tracker } from '#lib/tracker.ts';
 import { getTracker } from './tracker.ts';
 import { transaction } from './transaction.ts';
 
@@ -47,8 +48,33 @@ export function changeEntry(
 		if (!tracker || !isActive(tracker, day) || tracker.steps.length > 0) return undefined;
 		const before = read(db, trackerId, day);
 		const after = change(before);
-		write(db, trackerId, day, after);
+		write(db, tracker, day, after);
 		return { trackerId, day, before, after };
+	});
+}
+
+/**
+ * Makes `total` everything towards the goal up to `day`, by storing the difference on that day. Returns nothing as in
+ * `changeEntry`, or if it isn't a goal.
+ */
+export function setGoalTotal(
+	db: DatabaseSync,
+	userId: number,
+	trackerId: number,
+	day: string,
+	total: number
+): EntryChange | undefined {
+	return transaction(db, () => {
+		const goal = getTracker(db, userId, trackerId);
+		if (goal?.rule !== 'reach') return undefined;
+		const entries = listEntries(db, userId, day).get(trackerId) ?? new Map<string, number>();
+		const { reached } = goalProgress(goal, entries, day);
+		return changeEntry(db, userId, trackerId, day, (before) => {
+			if (total === reached) return before;
+			const after = Math.round(((before ?? 0) + total - reached) * 100) / 100;
+			// Back to what it was before today, so nothing happened today.
+			return after === 0 ? null : after;
+		});
 	});
 }
 
@@ -60,9 +86,9 @@ export function undoEntry(db: DatabaseSync, userId: number, change: EntryChange)
 	return transaction(db, () => {
 		const { trackerId, day, before, after } = change;
 		const tracker = getTracker(db, userId, trackerId);
-		if (!tracker || !isActive(tracker, day)) return false;
+		if (!tracker || !isActive(tracker, day) || !isAllowed(tracker, before)) return false;
 		if (read(db, trackerId, day) !== after) return false;
-		write(db, trackerId, day, before);
+		write(db, tracker, day, before);
 		return true;
 	});
 }
@@ -98,11 +124,20 @@ function read(db: DatabaseSync, trackerId: number, day: string): number | null {
 	return (row?.amount as number | undefined) ?? null;
 }
 
-function write(db: DatabaseSync, trackerId: number, day: string, amount: number | null): void {
+/** The total of a goal can go down, so it can have less than nothing on a day. */
+const isAllowed = ({ rule }: Pick<Tracker, 'rule'>, amount: number | null) =>
+	amount === null || (Number.isFinite(amount) && (amount >= 0 || rule === 'reach'));
+
+function write(
+	db: DatabaseSync,
+	{ id: trackerId, rule }: Pick<Tracker, 'id' | 'rule'>,
+	day: string,
+	amount: number | null
+): void {
 	if (amount === null) {
 		db.prepare('DELETE FROM entry WHERE tracker_id = ? AND day = ?').run(trackerId, day);
 	} else {
-		if (!Number.isFinite(amount) || amount < 0) throw new Error(`${amount} can't be a total.`);
+		if (!isAllowed({ rule }, amount)) throw new Error(`${amount} can't be a total.`);
 		db.prepare(
 			`INSERT INTO entry (tracker_id, day, amount) VALUES (?, ?, ?)
 			ON CONFLICT DO UPDATE SET amount = excluded.amount`

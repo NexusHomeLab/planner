@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
-import { changeEntry, changeStep, listEntries, undoEntry } from './entry.ts';
+import { changeEntry, changeStep, listEntries, setGoalTotal, undoEntry } from './entry.ts';
 import { openDatabase } from './open.ts';
 import { archiveTracker, createTracker, getTracker } from './tracker.ts';
 import { addUser } from './user.ts';
@@ -116,4 +116,42 @@ test('steps can’t change once their goal is archived', () => {
 	expect(changeStep(db, robin, id, tuesday, null)).toBe(false);
 	expect(changeStep(db, robin, id, null, tuesday)).toBe(false);
 	expect(getTracker(db, robin, run)!.steps[0].finishedDay).toBe(tuesday);
+});
+
+test('a new total of a goal stores the difference for that day', () => {
+	const bike = createTracker(
+		db,
+		robin,
+		{
+			...{ name: 'Bike', unit: '$', rule: 'reach', period: null, dueDay: null },
+			...{ missingIsZero: false, amount: 900 }
+		},
+		monday
+	);
+	const save = (total: number, day = tuesday, user = robin) =>
+		setGoalTotal(db, user, bike, day, total);
+	expect(save(300.1, monday)).toMatchObject({ before: null, after: 300.1 });
+	expect(save(450.3)).toMatchObject({ before: null, after: 150.2 });
+	expect(save(500.3)).toMatchObject({ before: 150.2, after: 200.2 });
+	// Something was taken out.
+	const lower = save(250)!;
+	expect(lower).toMatchObject({ before: 200.2, after: -50.1 });
+	expect(undoEntry(db, robin, lower)).toBe(true);
+	expect(entries().get(bike)!.get(tuesday)).toBe(200.2);
+	expect(save(500.3)).toMatchObject({ before: 200.2, after: 200.2 });
+	expect(save(300.1)).toMatchObject({ after: null });
+	expect(save(300.1)).toMatchObject({ before: null, after: null });
+
+	expect(save(1, tuesday, sam)).toBeUndefined();
+	for (const other of [water, run]) {
+		expect(setGoalTotal(db, robin, other, tuesday, 1)).toBeUndefined();
+		expect(setGoalTotal(db, robin, other, tuesday, 0)).toBeUndefined();
+	}
+});
+
+test('only a goal can have less than nothing on a day', () => {
+	expect(() => changeEntry(db, robin, water, monday, () => -1)).toThrow("-1 can't be a total.");
+	const change = changeEntry(db, robin, water, monday, () => 1)!;
+	expect(undoEntry(db, robin, { ...change, before: -1 })).toBe(false);
+	expect(entries().get(water)!.get(monday)).toBe(1);
 });
