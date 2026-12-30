@@ -76,7 +76,7 @@ test('one tap logs a habit without an amount, and undo restores it exactly', asy
 	await expect(
 		page.getByRole('button', { name: 'Done: Stretch', exact: true, pressed: true })
 	).toBeVisible();
-	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
+	await expect(page.getByText('1 of 2 habits are done')).toBeVisible();
 	await page.getByRole('button', { name: 'Done: Stretch', exact: true }).click();
 	await expect(status).toContainText('Stretch: cleared');
 	await page.getByRole('button', { name: 'Undo' }).click();
@@ -111,7 +111,7 @@ test('a habit with an amount takes any total, also above its target', async ({ p
 	await save.click();
 	await expect(save).toHaveClass(/pill/);
 	await expect(page.getByText('9.5 of 8 glasses, done')).toBeVisible();
-	await expect(page.getByText('1 of 2 habits done.')).toBeVisible();
+	await expect(page.getByText('1 of 2 habits are done')).toBeVisible();
 	await expect(total).toHaveValue('9.5');
 
 	await total.fill('10.5');
