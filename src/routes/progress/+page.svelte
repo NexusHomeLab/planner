@@ -65,7 +65,7 @@
 
 	<div class="summary">
 		{#each summary as { name, value, change, full, text, size } (name)}
-			<section class="card">
+			<section>
 				<h2>{name}</h2>
 				{#if value === null}
 					<p>Not enough yet</p>
@@ -83,7 +83,7 @@
 	<MoodReview {data} />
 
 	{#if data.habits.length}
-		<section class="card">
+		<section>
 			<div class="head">
 				<h2>Habits</h2>
 				<small>One square per {partOf[data.view]}</small>
@@ -135,7 +135,7 @@
 	{#if data.budgets.length}<BudgetAverages {data} />{/if}
 
 	{#if data.goals.length}
-		<section class="card">
+		<section>
 			<div class="head">
 				<h2>Goals</h2>
 				<small>The mark is an even pace</small>
@@ -165,11 +165,8 @@
 	.summary {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 20px;
-	}
-
-	.summary .card {
-		padding: 18px 20px;
+		gap: 20px 36px;
+		margin-top: 12px;
 	}
 
 	.summary h2,
@@ -194,16 +191,15 @@
 	ul {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-		gap: 16px;
-		margin: 16px 0 0;
+		gap: 0 36px;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	li {
-		padding: 14px 16px;
-		border-radius: 16px;
-		background: var(--soft);
+		padding: 14px 0;
+		border-bottom: 1px solid var(--line);
 	}
 
 	.parts {
@@ -215,8 +211,7 @@
 	.parts i {
 		flex: 1;
 		height: 22px;
-		border-radius: 4px;
-		background: color-mix(in srgb, var(--accent) var(--share), var(--line));
+		background: color-mix(in srgb, var(--bar) var(--share), var(--line));
 	}
 
 	/* The habit didn't exist yet, which isn't the same as not done. */
@@ -233,11 +228,7 @@
 	@media (max-width: 820px) {
 		.summary {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 12px;
-		}
-
-		.summary .card {
-			padding: 14px 16px;
+			gap: 24px;
 		}
 
 		strong {

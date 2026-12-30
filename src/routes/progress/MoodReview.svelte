@@ -29,7 +29,7 @@
 	};
 </script>
 
-<section class="card" id="month">
+<section id="month">
 	<div>
 		<div class="top">
 			<h2>{formatMonth(data.day)}</h2>

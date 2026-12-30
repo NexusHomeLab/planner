@@ -18,7 +18,7 @@
 	<title>Settings · Pillar</title>
 </svelte:head>
 
-<main class="page">
+<main class="page narrow">
 	<div>
 		<h1>Settings</h1>
 		<p>Signed in as <b>{data.username}</b></p>
@@ -28,7 +28,7 @@
 		<button class="pill">Log out {data.username}</button>
 	</form>
 
-	<section class="card">
+	<section>
 		<h2 id="colours">Colours</h2>
 		<p>Only for this device. Auto follows the device’s own setting.</p>
 		<!-- Not enhanced: the page has to load again to get the other colours. -->
@@ -41,7 +41,7 @@
 		</form>
 	</section>
 
-	<section class="card">
+	<section>
 		<h2><label for="time-zone">Time zone</label></h2>
 		<p>It’s {formatTime(data.now, data.timeZone)} in {data.timeZone.replaceAll('_', ' ')}.</p>
 		<form
@@ -77,7 +77,7 @@
 		</p>
 	</section>
 
-	<section class="card">
+	<section>
 		<h2>Access keys</h2>
 		<p>A key lets another app or an assistant use your data without your password.</p>
 		<div class="links">

@@ -189,6 +189,15 @@ small {
 	padding: 40px 28px 90px;
 }
 
+.page > section {
+	margin-top: 20px;
+}
+
+/* A page with only text, rows and fields. */
+.narrow > * {
+	max-width: 740px;
+}
+
 .page h1 {
 	font-size: clamp(34px, 4.2vw, 50px);
 }

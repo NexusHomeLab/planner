@@ -23,7 +23,7 @@
 	<title>Access keys · Pillar</title>
 </svelte:head>
 
-<main class="page">
+<main class="page narrow">
 	<h1>Access keys</h1>
 	<p>A key lets another app or an assistant use your data without your password.</p>
 	<div class="links">
@@ -42,7 +42,7 @@
 		</section>
 	{/if}
 
-	<section class="card">
+	<section>
 		<h2>New key</h2>
 		<form method="POST" action="?/create" class="fields" {@attach enhance()}>
 			<div class="wide">
@@ -80,7 +80,7 @@
 	</section>
 
 	{#if data.keys.length}
-		<section class="card">
+		<section>
 			<h2>Your keys</h2>
 			<ul>
 				{#each data.keys as { id, name, access, lastUsedDay } (id)}
@@ -128,8 +128,9 @@
 	code {
 		display: block;
 		padding: 12px 14px;
-		border-radius: 12px;
-		background: var(--soft);
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--field);
 		font-size: 16px;
 		overflow-wrap: anywhere;
 		user-select: all;
@@ -143,12 +144,8 @@
 
 	li {
 		padding: 16px 0 8px;
-		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
 		overflow-wrap: anywhere;
-	}
-
-	li:first-child {
-		border: 0;
 	}
 
 	h3 {
