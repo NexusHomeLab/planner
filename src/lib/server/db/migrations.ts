@@ -249,5 +249,18 @@ export const migrations = [
 	INSERT INTO new_entry (tracker_id, day, amount) SELECT tracker_id, day, amount FROM entry;
 	DROP TABLE entry;
 	ALTER TABLE new_entry RENAME TO entry;
+	`,
+	/* 12: to-dos. */ `
+	CREATE TABLE todo (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		due_day TEXT CHECK (due_day IS date(due_day)),
+		minutes INTEGER CHECK (minutes > 0), -- an estimate
+		added_day TEXT NOT NULL CHECK (added_day IS date(added_day)),
+		finished_day TEXT CHECK (finished_day IS date(finished_day)),
+		in_backlog INTEGER NOT NULL DEFAULT 0 CHECK (in_backlog IN (0, 1))
+	) STRICT;
+	CREATE INDEX todo_user ON todo (user_id);
 	`
 ];
