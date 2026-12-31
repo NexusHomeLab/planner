@@ -476,6 +476,8 @@ Shortcuts app, make a new shortcut with these actions:
 
 The key is inside the shortcut, so make a key only for this, and don't share the shortcut.
 
+[`iphone.md`](iphone.md) has shortcuts for steps and sleep from Apple Health.
+
 ## Errors
 
 These come with a `message`. Two are plain text: 405, and 403 when the `Content-Type` is missing.
