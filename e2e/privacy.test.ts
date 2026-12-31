@@ -415,7 +415,7 @@ test('logging in, logging out and colours leave other people alone', async ({
 test('every route and action is in a list above', async () => {
 	const found: string[] = [];
 	for (const file of globSync('src/routes/**/{+page.svelte,+page.server.ts,+server.ts}')) {
-		const route = dirname(file).replace(/^src\/routes/, '') || '/';
+		const route = dirname(file).replace(/^src\/routes|\/\(\w+\)/g, '') || '/';
 		if (file.endsWith('+page.svelte')) {
 			found.push(`GET ${route}`);
 			continue;

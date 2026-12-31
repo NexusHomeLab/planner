@@ -11,18 +11,19 @@
 	let { children, data }: LayoutProps = $props();
 
 	const pages = [
-		{ path: '/', title: 'Today' },
+		{ path: '/(today)', title: 'Today' },
 		{ path: '/log', title: 'Log' },
 		{ path: '/progress', title: 'Progress' },
 		{ path: '/trackers', title: 'Trackers' }
 	] as const;
 
-	const partsOfToday = ['/', '/week', '/goals', '/habits/[id]'];
+	const partsOfToday = ['/(today)', '/week', '/goals', '/(today)/habits/[id]'];
 	/** Pages that go on with the dark top themselves, and put the steps below it. */
 	const goesOn = $derived(!page.error && partsOfToday.includes(page.route.id ?? ''));
 
 	const isCurrent = (path: string) =>
-		page.url.pathname === path || (path === '/' && partsOfToday.includes(page.route.id ?? ''));
+		page.url.pathname === path ||
+		(path === '/(today)' && partsOfToday.includes(page.route.id ?? ''));
 </script>
 
 <svelte:head>
@@ -32,7 +33,7 @@
 {#if data.username}
 	<div class={['porphyry', { goesOn }]}>
 		<header>
-			<a class="brand" href={resolve('/')}>Pillar</a>
+			<a class="brand" href={resolve('/(today)')}>Pillar</a>
 			<nav aria-label="Pages">
 				{#each pages as { path, title } (path)}
 					<a href={resolve(path)} aria-current={isCurrent(path) ? 'page' : undefined}>

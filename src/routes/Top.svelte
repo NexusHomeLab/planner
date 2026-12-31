@@ -35,7 +35,8 @@
 	}: Props = $props();
 
 	/** Today isn't in the address, or it would still be there tomorrow. */
-	const dayLink = (day: string) => (day === today ? resolve('/') : resolve(`/?day=${day}`));
+	const dayLink = (day: string) =>
+		day === today ? resolve('/(today)') : resolve(`/(today)?day=${day}`);
 	const weekLink = (day: string) =>
 		day === today ? resolve('/week') : resolve(`/week?day=${day}`);
 	const link = $derived(view === 'day' ? dayLink : weekLink);

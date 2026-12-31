@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatNear } from '#lib/format.ts';
+	import Panel from '#lib/Panel.svelte';
 	import Toast from '#lib/Toast.svelte';
-	import HabitLog from '../../HabitLog.svelte';
-	import HabitsTop from '../../HabitsTop.svelte';
-	import UndoEntry from '../../UndoEntry.svelte';
+	import HabitLog from '../../../HabitLog.svelte';
+	import UndoEntry from '../../../UndoEntry.svelte';
 	import Grid from './Grid.svelte';
 	import type { PageProps } from './$types';
 
@@ -23,25 +23,23 @@
 	<title>{habit.name} · Pillar</title>
 </svelte:head>
 
-<HabitsTop {data} open={habit.id} />
-
-<main class="page" id="habit" tabindex="-1">
+<!-- Above Today, which is in the layout. -->
+<Panel
+	name={habit.name}
+	href={isToday ? resolve('/(today)') : resolve(`/(today)?day=${data.day}`)}
+	from={() => document.querySelector<HTMLElement>('.temple a[aria-current]')}
+>
 	<div class="title">
 		<div>
 			<h2>{habit.name}</h2>
 			<small>{habit.says}</small>
 		</div>
-		<div class="log">
-			<!-- The habit and the day are in the key, so a number typed for one doesn't move to another. -->
-			{#key `${data.day} ${habit.id}`}
-				<div class={['control', { short: !habit.hasAmount }]}>
-					<HabitLog {habit} day={data.day} {keepDay} />
-				</div>
-			{/key}
-			<a href={isToday ? resolve('/') : resolve(`/?day=${data.day}`)} class="pill">
-				Back to {isToday ? 'today' : 'that day'}
-			</a>
-		</div>
+		<!-- The habit and the day are in the key, so a number typed for one doesn't move to another. -->
+		{#key `${data.day} ${habit.id}`}
+			<div class={['control', { short: !habit.hasAmount }]}>
+				<HabitLog {habit} day={data.day} {keepDay} />
+			</div>
+		{/key}
 	</div>
 
 	<dl>
@@ -87,21 +85,14 @@
 	</dl>
 
 	{#key habit.id}<Grid {data} />{/key}
-</main>
 
-<Toast message={form?.message}>
-	{#if form && 'undo' in form && form.undo}<UndoEntry change={form.undo} {keepDay} />{/if}
-</Toast>
+	<!-- In here, because nothing outside can be used while this is open. -->
+	<Toast message={form?.message}>
+		{#if form && 'undo' in form && form.undo}<UndoEntry change={form.undo} {keepDay} />{/if}
+	</Toast>
+</Panel>
 
 <style>
-	main {
-		scroll-margin-top: 8px;
-	}
-
-	main:focus {
-		outline: none;
-	}
-
 	.title {
 		display: flex;
 		flex-wrap: wrap;
@@ -119,12 +110,6 @@
 		font-size: clamp(30px, 3.6vw, 40px);
 	}
 
-	.log {
-		display: flex;
-		gap: 10px;
-		align-items: start;
-	}
-
 	.control {
 		width: 250px;
 	}
@@ -137,7 +122,7 @@
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 20px 36px;
-		margin: 8px 0 14px;
+		margin: 28px 0 32px;
 	}
 
 	dt {
@@ -158,16 +143,9 @@
 	}
 
 	@media (max-width: 760px) {
-		.log {
-			gap: 8px;
-			width: 100%;
-		}
-
 		.control,
 		.control.short {
-			flex: 1;
-			width: auto;
-			min-width: 0;
+			width: 100%;
 		}
 
 		/* Leaves room for a unit such as glasses. */
@@ -177,7 +155,7 @@
 
 		dl {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			margin: 2px 0 6px;
+			margin: 24px 0 26px;
 		}
 	}
 </style>

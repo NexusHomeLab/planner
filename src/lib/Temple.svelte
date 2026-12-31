@@ -20,7 +20,7 @@
 		/** Whether all habits are done, also the ones without a pillar. Then the roof is there. */
 		finished: boolean;
 		stones?: number;
-		/** The habit whose page is open. */
+		/** The habit that's open. */
 		open?: number;
 		/** Below the temple when it has no pillars. */
 		empty?: Snippet;

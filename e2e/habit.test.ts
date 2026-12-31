@@ -12,6 +12,8 @@ const swim = { ...common, name: 'Swim', period: 'week', amount: 1 } as const;
 
 const pillar = (page: Page, name: string) =>
 	page.locator('.temple').getByRole('link', { name: new RegExp(`^${name}`) });
+const panel = (page: Page) => page.getByRole('dialog');
+const field = (page: Page) => panel(page).getByLabel('Total for Water', { exact: true });
 const number = (page: Page, name: string) =>
 	page.locator('dl > div').filter({ has: page.getByText(name, { exact: true }) });
 const square = (page: Page, day: string) =>
@@ -32,30 +34,98 @@ function addWater() {
 test('a pillar opens its habit, with its streaks and a field for today', async ({ page }) => {
 	await logIn(page, addWater());
 	await pillar(page, 'Water').click();
-	await expect(page).toHaveURL(/\/habits\/\d+#habit$/);
-	await expect(page.getByRole('heading', { name: 'Water', exact: true })).toBeInViewport();
-	await expect(page.locator('.temple svg').first()).toBeAttached();
+	await expect(page).toHaveURL(/\/habits\/\d+$/);
+	await expect(page).toHaveTitle('Water · Pillar');
+	await expect(panel(page).getByRole('heading', { name: 'Water', exact: true })).toBeInViewport();
 	await expect(number(page, 'Current streak')).toContainText('3 days');
 	await expect(number(page, 'Best streak')).toContainText('6 days');
 	await expect(number(page, 'Done')).toContainText('9 days');
 	await expect(number(page, 'Share of days')).toContainText('2%');
 
-	await page.getByLabel('Total for Water', { exact: true }).fill('8');
-	await page.getByRole('button', { name: 'Save total for Water' }).click();
+	await field(page).fill('8');
+	await panel(page).getByRole('button', { name: 'Save total for Water' }).click();
 	await expect(number(page, 'Current streak')).toContainText('4 days');
 	await expect(pillar(page, 'Water')).toHaveAccessibleName('Water 8 of 8 4-day streak');
 	await expect(square(page, today)).toHaveAccessibleName(/: 8 glasses, done$/);
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(number(page, 'Current streak')).toContainText('3 days');
 
+	await panel(page).getByRole('link', { name: 'Close' }).click();
+	await expect(panel(page)).toHaveCount(0);
+	await expect(page).toHaveURL('/');
 	await pillar(page, 'Stretch').click();
 	await expect(number(page, 'Current streak')).toContainText('0 days');
-	await page.getByRole('button', { name: 'Mark done: Stretch' }).click();
+	await panel(page).getByRole('button', { name: 'Mark done: Stretch' }).click();
 	await expect(number(page, 'Current streak')).toContainText('1 day');
-	await page.getByRole('link', { name: 'Back to today' }).click();
-	await expect(page).toHaveURL('/');
 	await page.goBack();
-	await expect(page.getByRole('heading', { name: 'Stretch', exact: true })).toBeVisible();
+	await expect(panel(page)).toHaveCount(0);
+	await expect(page).toHaveURL('/');
+	await expect(page).toHaveTitle('Today · Pillar');
+	await expect(pillar(page, 'Stretch')).toHaveAccessibleName('Stretch Done 1-day streak');
+	await page.goForward();
+	await expect(panel(page).getByRole('heading', { name: 'Stretch', exact: true })).toBeVisible();
+});
+
+test('closing a habit leaves Today as it was', async ({ page }) => {
+	await logIn(page, addWater());
+	const link = page.locator('.habit').getByRole('link', { name: 'Water', exact: true });
+	const typed = page.getByLabel('Total for Water', { exact: true });
+	const close = panel(page).getByRole('link', { name: 'Close' });
+	await typed.fill('3');
+	await link.scrollIntoViewIfNeeded();
+	const before = await page.evaluate(() => scrollY);
+	const ways = [
+		() => close.press('Enter'),
+		() => page.keyboard.press('Escape'),
+		// Next to the panel.
+		() => page.mouse.click(5, 5)
+	];
+	for (const leave of ways) {
+		await link.press('Enter');
+		await expect(close).toBeFocused();
+		await leave();
+		await expect(panel(page)).toHaveCount(0);
+		await expect(page).toHaveURL('/');
+		await expect(link).toBeFocused();
+		expect(await page.evaluate(() => scrollY)).toBe(before);
+		await expect(typed).toHaveValue('3');
+	}
+});
+
+test('two quick taps on the cross go back once', async ({ page }) => {
+	await logIn(page, addWater());
+	await page.goto('/progress');
+	await page.goto('/');
+	await pillar(page, 'Water').click();
+	await panel(page).getByRole('link', { name: 'Close' }).dblclick();
+	await expect(panel(page)).toHaveCount(0);
+	await expect(page).toHaveURL('/');
+});
+
+test('the address of a habit opens it above its day', async ({ page }) => {
+	await logIn(page, addWater());
+	const address = (await pillar(page, 'Water').getAttribute('href'))!;
+	await page.goto('/progress');
+	await page.goto(`${address}?day=${ago(4)}`);
+	await expect(field(page)).toHaveValue('5');
+	await panel(page).getByRole('link', { name: 'Close' }).click();
+	await expect(page).toHaveURL(`/?day=${ago(4)}`);
+	await expect(panel(page)).toHaveCount(0);
+	await expect(pillar(page, 'Water')).toHaveAccessibleName('Water 5 of 8');
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+	test('a habit can be opened, logged and closed', async ({ page }) => {
+		await logIn(page, addWater());
+		await pillar(page, 'Water').click();
+		await field(page).fill('8');
+		await panel(page).getByRole('button', { name: 'Save total for Water' }).click();
+		await expect(number(page, 'Current streak')).toContainText('4 days');
+		await panel(page).getByRole('link', { name: 'Close' }).click();
+		await expect(panel(page)).toHaveCount(0);
+		await expect(pillar(page, 'Water')).toHaveAccessibleName('Water 8 of 8 4-day streak');
+	});
 });
 
 test('a tap on the drawing of a pillar opens its habit', async ({ page }) => {
@@ -64,7 +134,7 @@ test('a tap on the drawing of a pillar opens its habit', async ({ page }) => {
 	const { height } = (await drawing.boundingBox())!;
 	const { x, y, width } = (await pillar(page, 'Stretch').boundingBox())!;
 	await page.mouse.click(x + width / 2, y - height / 3);
-	await expect(page.getByRole('heading', { name: 'Stretch', exact: true })).toBeVisible();
+	await expect(panel(page).getByRole('heading', { name: 'Stretch', exact: true })).toBeVisible();
 });
 
 test('filling in a forgotten day repairs the streak', async ({ page }) => {
@@ -72,12 +142,10 @@ test('filling in a forgotten day repairs the streak', async ({ page }) => {
 	await page.goto(`/?day=${ago(4)}`);
 	await expect(pillar(page, 'Water')).toHaveAccessibleName('Water 5 of 8');
 	await pillar(page, 'Water').click();
-	// Today has the same field.
-	await expect(page).toHaveURL(/\/habits\/\d+\?day=[\d-]+#habit$/);
-	await page.getByLabel('Total for Water', { exact: true }).fill('8');
-	await page.getByRole('button', { name: 'Save total for Water' }).click();
+	await field(page).fill('8');
+	await panel(page).getByRole('button', { name: 'Save total for Water' }).click();
 	await expect(pillar(page, 'Water')).toHaveAccessibleName('Water 8 of 8 7-day streak');
-	await page.getByRole('link', { name: 'Back to that day' }).click();
+	await panel(page).getByRole('link', { name: 'Close' }).click();
 	await expect(page).toHaveURL(`/?day=${ago(4)}`);
 	await page.goto('/');
 	await expect(pillar(page, 'Water')).toHaveAccessibleName('Water Not logged 10-day streak');
@@ -120,7 +188,7 @@ test('the grid goes back to when the habit started', async ({ page, viewport }) 
 	await earlier.click();
 	await expect(square(page, addDays(monday, isPhone ? -22 * 7 : -53 * 7))).toBeVisible();
 	await later.click();
-	await expect(page).toHaveURL(/\/habits\/\d+#grid$/);
+	await expect(page).toHaveURL(/\/habits\/\d+$/);
 	while (await earlier.count()) {
 		const address = page.url();
 		await earlier.click();

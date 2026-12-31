@@ -3,7 +3,7 @@
 	import { formatAmount } from '#lib/format.ts';
 	import { keepFocus } from '#lib/keep-focus.ts';
 	import { moods } from '#lib/mood.ts';
-	import type { PageData } from './$types';
+	import type { LayoutData as PageData } from './(today)/$types';
 
 	/** What wasn't logged yesterday, and only that. */
 	let { yesterday }: { yesterday: NonNullable<PageData['yesterday']> } = $props();

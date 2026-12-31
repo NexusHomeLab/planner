@@ -6,7 +6,7 @@
 	import { mostInUse } from '#lib/tracker.ts';
 	import Top from './Top.svelte';
 
-	/** The day with a pillar for each habit. A pillar leads to the page of its habit. */
+	/** The day with a pillar for each habit. A pillar opens its habit. */
 	interface Props {
 		data: {
 			day: string;
@@ -25,7 +25,7 @@
 	const pillars = $derived(
 		data.habits.map((habit) => ({
 			...pillarOf(habit, isToday),
-			href: `${resolve('/habits/[id]', { id: `${habit.id}` })}${isToday ? '' : `?day=${data.day}`}#habit`
+			href: `${resolve('/(today)/habits/[id]', { id: `${habit.id}` })}${isToday ? '' : `?day=${data.day}`}`
 		}))
 	);
 	const doneCount = $derived(pillars.filter(({ done }) => done).length);

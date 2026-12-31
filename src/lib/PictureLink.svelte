@@ -6,10 +6,10 @@
 		done: boolean;
 		/** The id of what to go to on this page. */
 		target?: string;
-		/** Another page to go to. */
+		/** What to open instead. */
 		href?: string;
 		streak?: string;
-		/** Whether that page is open. */
+		/** Whether that's open. */
 		open?: boolean;
 	}
 	let { name, text, done, target = '', href, streak, open }: Props = $props();
@@ -24,8 +24,14 @@
 	}
 </script>
 
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `href` is resolved where it's made -->
-<a href={href ?? `#${target}`} aria-current={open ? 'true' : undefined} onclick={focus}>
+<!-- What opens is above this page, which stays as it is. -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -- `href` is resolved where it's made -->
+<a
+	href={href ?? `#${target}`}
+	aria-current={open ? 'true' : undefined}
+	data-sveltekit-reset="false"
+	onclick={focus}
+>
 	<b>{name}</b>
 	<span class={{ done }}>{text}</span>
 	{#if streak}<span class="streak">{streak}</span>{/if}

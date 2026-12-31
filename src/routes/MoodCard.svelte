@@ -4,7 +4,7 @@
 	import { moods, type LabelKind } from '#lib/mood.ts';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import LabelPicker from './LabelPicker.svelte';
-	import type { PageData } from './$types';
+	import type { LayoutData as PageData } from './(today)/$types';
 
 	interface Props {
 		data: PageData;

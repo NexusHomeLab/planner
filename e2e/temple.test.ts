@@ -77,9 +77,10 @@ test('the words below the pillars say how the day stands', async ({ page }) => {
 	await expect(page.getByText('1 of 4 habits are done')).toBeVisible();
 
 	await pillar('Read').press('Enter');
-	await expect(page.getByRole('heading', { name: 'Read', exact: true })).toBeInViewport();
-	await expect(page.getByLabel('Total for Read', { exact: true })).toBeInViewport();
-	await expect(pillar('Read')).toHaveAttribute('aria-current', 'true');
+	const panel = page.getByRole('dialog');
+	await expect(panel.getByLabel('Total for Read', { exact: true })).toBeInViewport();
+	await panel.getByRole('link', { name: 'Close' }).click();
+	await expect(panel).toHaveCount(0);
 
 	await page.getByRole('link', { name: 'Previous day' }).click();
 	await expect(pillar('Water')).toHaveAccessibleName('Water 8 of 8 1-day streak');
@@ -124,6 +125,8 @@ test.describe('without JavaScript', () => {
 		// Ten stones, the top and the roof.
 		await expect(drawing.locator('.stone:not(.off)')).toHaveCount(12);
 		await page.locator('.temple').getByRole('link', { name: 'Water' }).click();
-		await expect(page.getByLabel('Total for Water', { exact: true })).toBeInViewport();
+		await expect(
+			page.getByRole('dialog').getByLabel('Total for Water', { exact: true })
+		).toBeInViewport();
 	});
 });
