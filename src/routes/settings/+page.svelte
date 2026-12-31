@@ -20,15 +20,28 @@
 	<title>Settings · Pillar</title>
 </svelte:head>
 
-<main class="page narrow">
-	<div>
-		<h1>Settings</h1>
-		<p>Signed in as <b>{data.username}</b></p>
-	</div>
+{#snippet file(name: string, title: string, type: string)}
+	<li>
+		<a href={resolve('/settings/export/[file]', { file: name })} class="pill" download>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+			</svg>
+			{title}
+			<small>{type}</small>
+		</a>
+	</li>
+{/snippet}
 
-	<form method="POST" action="/logout">
-		<button class="pill">Log out {data.username}</button>
-	</form>
+<main class="page narrow">
+	<div class="person">
+		<div>
+			<h1>Settings</h1>
+			<p>Signed in as <b>{data.username}</b></p>
+		</div>
+		<form method="POST" action="/logout">
+			<button class="pill" aria-label="Log out {data.username}">Log out</button>
+		</form>
+	</div>
 
 	<section>
 		<h2 id="colours">Colours</h2>
@@ -109,32 +122,70 @@
 
 	<section>
 		<h2>Your data</h2>
-		<p>Download everything of yours as JSON, or one part for a spreadsheet as CSV.</p>
-		<div class="links">
-			<a
-				href={resolve('/settings/export/[file]', { file: 'everything.json' })}
-				class="pill"
-				download
-			>
-				Everything (JSON)
-			</a>
+		<p>Download all of it in one file, or one part to open in a spreadsheet.</p>
+		<ul>
+			{@render file('everything.json', 'Everything', 'JSON')}
 			{#each data.sheets as { sheet, title } (sheet)}
-				<a
-					href={resolve('/settings/export/[file]', { file: `${sheet}.csv` })}
-					class="pill"
-					download
-				>
-					{title}
-				</a>
+				{@render file(`${sheet}.csv`, title, 'CSV')}
 			{/each}
-		</div>
+		</ul>
+	</section>
+
+	<section>
+		<h2>Delete all your data</h2>
+		<p>
+			Starts over with an empty Pillar. The next page says what goes, and asks for your password.
+		</p>
 		<div class="links">
-			<a href={resolve('/settings/delete')} class="pill">Delete all your data</a>
+			<a href={resolve('/settings/delete')} class="button danger">Delete all your data</a>
 		</div>
 	</section>
 </main>
 
 <style>
+	.person {
+		display: flex;
+		gap: 16px;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	section {
+		padding-top: 28px;
+		border-top: 1px solid var(--line);
+	}
+
+	ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+		gap: 8px;
+		margin: 14px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li a {
+		grid-template-columns: 20px minmax(0, 1fr) auto;
+		gap: 10px;
+		width: 100%;
+		min-height: 52px;
+		background: var(--card);
+	}
+
+	/* All of it, so over the whole width. */
+	li:first-child {
+		grid-column: 1 / -1;
+	}
+
+	svg {
+		width: 20px;
+		fill: none;
+		stroke: var(--accent);
+		stroke-width: 1.9;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
 	p {
 		margin: 8px 0 0;
 		overflow-wrap: anywhere;

@@ -254,7 +254,7 @@ test('everything can be downloaded, and as tables', async ({ page }) => {
 		const file = await waiting;
 		return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
 	};
-	const json = await download('Everything (JSON)');
+	const json = await download('Everything JSON');
 	expect(json.name).toBe(`pillar-everything-${day}.json`);
 	expect(JSON.parse(json.text)).toMatchObject({
 		exportedOn: day,

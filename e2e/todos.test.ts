@@ -58,6 +58,8 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('it all works by keyboard, and the field is ready for the next one', async ({ page }) => {
 	await logIn(page, addPerson());
+	// SvelteKit adds this element once the page has started. Before that, Enter loads the page again.
+	await expect(page.locator('#svelte-announcer')).toHaveCount(1);
 	const field = page.getByRole('textbox', { name: 'New to-do' });
 	for (const name of ['Water the plants', 'Buy a card']) {
 		await field.focus();

@@ -47,7 +47,7 @@
 	--bronze-ring: #c39a5c;
 	/* Below what the mouse is on. */
 	--gold: light-dark(var(--bronze-ring), var(--bronze));
-	/* On the road of a goal. */
+	/* On the road of a goal, and on a button that deletes everything. */
 	--flag: #c2453a;
 	--step-1: light-dark(#fbfaf8, #d9d0cb);
 	--step-2: light-dark(#dcd6d5, #a2979a);
@@ -421,6 +421,13 @@ small {
 	background: var(--accent);
 	color: var(--on-accent);
 	font-weight: 600;
+}
+
+/* Deletes something for good. The same red in both modes. */
+.button.danger {
+	border-color: var(--flag);
+	background: var(--flag);
+	color: #fff;
 }
 
 .pill {
