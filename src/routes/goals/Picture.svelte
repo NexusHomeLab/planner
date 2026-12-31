@@ -3,7 +3,7 @@
 	import { stonesLaid } from '#lib/temple.ts';
 	import type { PageData } from './$types';
 
-	/** An arch for a goal with steps, and a road for one with an amount. */
+	/** An arch for a goal with only steps, and a road for one with an amount. */
 	let { goal, wide }: { goal: PageData['goals'][number]; wide: boolean } = $props();
 
 	const { width, height } = $derived(pictureSize(wide));
@@ -42,7 +42,7 @@
 				transform="translate({x} {y}) rotate({turn})"
 			/>
 		{/each}
-	{:else if goal.steps.length}
+	{:else if !goal.byAmount}
 		{const arch = $derived(drawArch(goal.steps.length, wide))}
 		{const laid = $derived(stonesLaid(share, arch.stones.length))}
 		<!-- With more steps than stones, each late one still cracks one. -->

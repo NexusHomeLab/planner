@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest';
 import type { Tracker } from '#lib/tracker.ts';
-import { parseAmount, parseChanges, parseNewTracker, parseTotal } from './tracker-form.ts';
+import {
+	FormError,
+	parseAmount,
+	parseChange,
+	parseChanges,
+	parseNewTracker,
+	parseTotal
+} from './tracker-form.ts';
 
 function form(fields: Record<string, string>): FormData {
 	const data = new FormData();
@@ -40,7 +47,30 @@ test('reads a habit, a budget and a goal with steps', () => {
 		missingIsZero: false,
 		steps: ['Run 2K', 'Run 4K']
 	});
+	expect(parseNewTracker(form({ ...goal, amount: '500', unit: '$' }))).toMatchObject({
+		amount: 500,
+		unit: '$',
+		steps: ['Run 2K', 'Run 4K']
+	});
 });
+
+test.each([
+	['4200', 4200],
+	['$4,200.50', 4200.5],
+	['+200', 700.1],
+	['+ $1,000', 1500.1],
+	['-50.1', 450],
+	['−600', -99.9]
+])('a check-in of %s makes 500.10 into %d', (typed, total) => {
+	expect(parseChange(typed)(500.1)).toBe(total);
+});
+
+test.each(['', '+', '12,5', '1e3', '--5', '200 lb', '9999999999'])(
+	'“%s” isn’t a check-in',
+	(typed) => {
+		expect(() => parseChange(typed)).toThrow(FormError);
+	}
+);
 
 test('a weekly habit counts days, so it has no unit', () => {
 	const weekly = { ...habit, period: 'week', amount: '3' };

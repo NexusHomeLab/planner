@@ -47,10 +47,10 @@ for (const javaScriptEnabled of [true, false]) {
 			await expect(day).toHaveValue(yesterday);
 			await expect(day).toHaveAttribute('min', start);
 			await expect(day).toHaveAttribute('max', yesterday);
-			await bike.getByLabel('Added that day, in $').fill('25.5');
+			await bike.getByLabel('Check-in', { exact: true }).fill('+25.5');
 			await bike.getByRole('button', { name: 'Save', exact: true }).click();
 			await expect(page.getByRole('status')).toContainText(
-				`Bike: $25.50 added on ${formatNear(yesterday, today)}`
+				`Bike: $125.50 on ${formatNear(yesterday, today)}`
 			);
 			await expect(bike).toContainText('$175.50 of $900.');
 			await page.getByRole('button', { name: 'Undo' }).click();
@@ -100,13 +100,13 @@ for (const javaScriptEnabled of [true, false]) {
 			await expect(bike).toContainText('$300, so $150 ahead');
 			await expect(bike).toContainText(/Next milestone\s*\$/);
 
-			const field = bike.getByRole('spinbutton', { name: 'Total so far for Bike' });
-			const save = bike.getByRole('button', { name: 'Save total for Bike' });
+			const field = bike.getByLabel('Check in today');
+			const save = bike.getByRole('button', { name: 'Save check-in for Bike' });
 			await field.fill('250.5');
 			await save.click();
 			await expect(page.getByRole('status')).toContainText('Bike: $250.50');
 			await expect(bike).toContainText('$300, so $49.50 behind');
-			await expect(field).toHaveValue('250.5');
+			await expect(field).toHaveValue('');
 			await expect(bike).toContainText(/Highest so far\s*\$450/);
 
 			await page.getByRole('button', { name: 'Undo' }).click();
@@ -121,6 +121,73 @@ for (const javaScriptEnabled of [true, false]) {
 		});
 	});
 }
+
+test('check-ins add up in a line and in a table', async ({ page }) => {
+	const username = addPerson();
+	const dueDay = addDays(today, 60);
+	addTrackers(
+		username,
+		[{ ...goal, name: 'Bike', unit: '$', amount: 900, dueDay, steps: ['Try one', 'Buy a lock'] }],
+		addDays(today, -30)
+	);
+	addEntries(username, 'Bike', [
+		[addDays(today, -20), 200],
+		[addDays(today, -3), 250]
+	]);
+	await logIn(page, username);
+	await page.goto('/goals');
+	const bike = page.getByRole('region', { name: 'Bike' });
+	const field = bike.getByLabel('Check in today');
+	const save = bike.getByRole('button', { name: 'Save check-in for Bike' });
+	const chart = bike.getByRole('img', { name: 'now, after' });
+	await expect(chart).toHaveAccessibleName(/^\$450 now, after 2 days with a change, towards \$900/);
+
+	await field.fill('-50');
+	await save.click();
+	await expect(chart).toHaveAccessibleName(/^\$400 now, after 3 days/);
+	await field.fill('+ $1,000');
+	await save.click();
+	await expect(chart).toHaveAccessibleName(/^\$1,400 now, after 3 days/);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(chart).toHaveAccessibleName(/^\$400 now/);
+	await bike.getByText('All days as a table').click();
+	await expect(bike.getByRole('row')).toHaveText([
+		/Day\s*Change\s*Total/,
+		/−\$50\s*\$400/,
+		/\+\$250\s*\$450/,
+		/\+\$200\s*\$200/
+	]);
+
+	// Nothing is saved, and what was typed stays.
+	await field.fill('-500');
+	await save.click();
+	await expect(page.getByRole('status')).toContainText('There’s $400');
+	await expect(field).toHaveValue('-500');
+
+	// The steps are a checklist, and don't change the total.
+	await bike.getByRole('checkbox', { name: 'Try one' }).click();
+	await expect(bike.getByRole('checkbox', { name: 'Try one' })).toBeChecked();
+	await expect(bike).toContainText('$400 of $900.');
+	const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+	expect(scrollWidth).toBe(clientWidth);
+});
+
+test('a goal with steps can get an amount later', async ({ page }) => {
+	const username = addPerson();
+	const steps = ['Open an account', 'Save the first month'];
+	addTrackers(username, [{ ...goal, name: 'Fund', steps }], addDays(today, -30));
+	await logIn(page, username);
+	await page.goto('/trackers');
+	await page.getByRole('link', { name: 'Fund', exact: true }).click();
+	await page.getByLabel('Amount (optional)').fill('10000');
+	await page.getByLabel('Unit').fill('$');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page).toHaveURL('/trackers');
+	await page.goto('/goals');
+	const fund = page.getByRole('region', { name: 'Fund' });
+	await expect(fund).toContainText('$0 of $10,000.');
+	await expect(fund.getByRole('checkbox')).toHaveCount(2);
+});
 
 test('a goal that started today has no earlier day', async ({ page }) => {
 	const username = addPerson();
@@ -273,7 +340,7 @@ test('a reached goal stays for the day, and then it’s only in the list', async
 	);
 
 	const bike = page.getByRole('region', { name: 'Bike' });
-	await bike.getByLabel('Total so far').fill('900');
+	await bike.getByLabel('Check in today').fill('900');
 	await bike.getByRole('button', { name: 'Save' }).click();
 	await expect(bike).toContainText('Reached today. It’s a star under Money now.');
 	await expect(page.getByText('None under way, 2 reached')).toBeVisible();

@@ -35,9 +35,12 @@ Treat the key like a password: keep it out of code, chats and shared shortcuts. 
 ## `GET /api/trackers`
 
 Everything the person tracks, archived ones included. The `id`s are for logging. A key for moods also gets `feelings` and
-`tags`, the names to choose from. `target` is today's. For a goal with `steps`, it's the number of
-steps. `missingIsZero` is for budgets that count a day without an entry as zero. A goal falls when a step isn't finished
-7 days after its `dueDay`, and `fellOn` is that day. `area` is the area of life the person named for a goal, or empty. It can only be
+`tags`, the names to choose from. `target` is today's. `missingIsZero` is for budgets that count a day without an entry
+as zero.
+
+Only goals have `reachedBy`. With `total`, `target` is an amount that everything logged adds up to. Such a goal can have
+`steps` too, but they're only a checklist without dates. With `steps`, `target` is the number of steps. That goal falls
+when a step isn't finished 7 days after its `dueDay`, and `fellOn` is that day. `area` is the area of life the person named for a goal, or empty. It can only be
 set in Pillar.
 
 ```json
@@ -48,6 +51,7 @@ set in Pillar.
 			"id": 3,
 			"kind": "goal",
 			"name": "Plan the trip",
+			"reachedBy": "steps",
 			"unit": "",
 			"period": null,
 			"target": 2,
@@ -110,6 +114,7 @@ habit. A day or week that isn't over never ends one. `best` is `null` if there w
 			"name": "Plan the trip",
 			"unit": "",
 			"amount": null,
+			"reachedBy": "steps",
 			"reached": 1,
 			"target": 2,
 			"daysLeft": 54,
@@ -244,15 +249,15 @@ Starts a tracker today, so `before` is `null`.
 { "kind": "budget", "name": "Eating out", "unit": "$", "period": "week", "target": 60 }
 ```
 
-| Field           | For                                                                                                |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| `kind`, `name`  | Always needed. `kind` is `habit`, `budget` or `goal`                                               |
-| `period`        | Needed for a habit (`day` or `week`) and a budget (`day`, `week` or `month`)                       |
-| `target`        | Needed, except for a goal with `steps`. For a habit every `week`, it's the number of days, up to 7 |
-| `unit`          | Optional. Not for a habit every `week` or a goal with `steps`                                      |
-| `dueDay`        | Optional, for a goal                                                                               |
-| `steps`         | For a goal, in place of `target`: a list of names such as `["Book the train", "Pack"]`             |
-| `missingIsZero` | Optional, for a budget: `true` counts a day without an entry as zero                               |
+| Field           | For                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `kind`, `name`  | Always needed. `kind` is `habit`, `budget` or `goal`                                                    |
+| `period`        | Needed for a habit (`day` or `week`) and a budget (`day`, `week` or `month`)                            |
+| `target`        | Needed, except for a goal with only `steps`. For a habit every `week`, it's the number of days, up to 7 |
+| `unit`          | Optional. Not for a habit every `week` or a goal with only `steps`                                      |
+| `dueDay`        | Optional, for a goal                                                                                    |
+| `steps`         | For a goal, with or in place of `target`: a list of names such as `["Book the train", "Pack"]`          |
+| `missingIsZero` | Optional, for a budget: `true` counts a day without an entry as zero                                    |
 
 ### `POST /api/trackers/edit`
 
@@ -269,6 +274,7 @@ Starts a tracker today, so `before` is `null`.
   can't be removed.
 - `steps` only has the ones to change. `{ "id": 2, "name": "Pack bags" }` gives a step a new name, and
   `{ "name": "Buy snacks" }` adds one. `{ "id": 2, "name": "" }` removes a step, unless it's finished.
+- A goal that only has steps can get a `target`. That's what counts from then on, and its steps lose their dates.
 - `kind` and `period` can't be changed. Archive the tracker and create another one.
 
 ### `POST /api/trackers/archive`

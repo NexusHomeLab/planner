@@ -1,5 +1,5 @@
 import { localDay } from './day.ts';
-import { targetOn, type Tracker } from './tracker.ts';
+import { countsSteps, targetOn, type Tracker } from './tracker.ts';
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const dollars = new Intl.NumberFormat('en-US', {
@@ -142,7 +142,7 @@ export function describe(tracker: Tracker, day: string): string {
 	const target = targetOn(tracker, day);
 	const amount = formatAmount(target, tracker.unit);
 	if (tracker.rule === 'reach') {
-		const goal = tracker.steps.length ? `${target} ${target === 1 ? 'step' : 'steps'}` : amount;
+		const goal = countsSteps(tracker) ? `${target} ${target === 1 ? 'step' : 'steps'}` : amount;
 		return tracker.dueDay ? `Reach ${goal} by ${formatDay(tracker.dueDay)}` : `Reach ${goal}`;
 	}
 	if (tracker.rule === 'under') return `Under ${amount} a ${tracker.period}`;

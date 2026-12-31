@@ -3,12 +3,13 @@
 	import { enhance } from '$app/forms';
 	import AreaField from '#lib/AreaField.svelte';
 	import { describe, formatDay, formatNear } from '#lib/format.ts';
-	import { targetOn } from '#lib/tracker.ts';
+	import { countsSteps, targetOn } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const tracker = $derived(data.tracker);
+	const onlySteps = $derived(countsSteps(tracker));
 	const weeklyHabit = $derived(tracker.rule === 'at_least' && tracker.period === 'week');
 </script>
 
@@ -32,26 +33,30 @@
 			<label for="name">Name</label>
 			<input id="name" name="name" maxlength="30" value={tracker.name} required />
 		</div>
-		{#if tracker.steps.length === 0}
+		<div>
+			<label for="amount">
+				{weeklyHabit ? 'Days a week' : onlySteps ? 'Amount (optional)' : 'Amount'}
+			</label>
+			<input
+				id="amount"
+				name="amount"
+				type="number"
+				inputmode="decimal"
+				min="0.01"
+				step="any"
+				value={onlySteps ? null : targetOn(tracker, data.today)}
+				required={!onlySteps}
+			/>
+		</div>
+		{#if !weeklyHabit}
 			<div>
-				<label for="amount">{weeklyHabit ? 'Days a week' : 'Amount'}</label>
-				<input
-					id="amount"
-					name="amount"
-					type="number"
-					inputmode="decimal"
-					min="0.01"
-					step="any"
-					value={targetOn(tracker, data.today)}
-					required
-				/>
+				<label for="unit">Unit</label>
+				<input id="unit" name="unit" maxlength="14" value={tracker.unit} />
 			</div>
-			{#if !weeklyHabit}
-				<div>
-					<label for="unit">Unit</label>
-					<input id="unit" name="unit" maxlength="14" value={tracker.unit} />
-				</div>
-			{/if}
+		{/if}
+		{#if onlySteps}
+			<small class="wide">With an amount, that’s what counts, and the steps are a checklist.</small>
+		{:else}
 			<label class="check wide">
 				<input type="checkbox" name="everyDay" aria-describedby="every-day" />
 				Use this amount for earlier days too
@@ -73,7 +78,7 @@
 				Count days without an entry as zero
 			</label>
 		{/if}
-		{#if tracker.steps.length > 0}
+		{#if tracker.steps.length}
 			<fieldset class="wide">
 				<legend>Steps</legend>
 				{#each tracker.steps as step, index (step.id)}
@@ -102,13 +107,15 @@
 					</div>
 				{/each}
 				<small>
-					Empty a step to remove it. Finished steps stay.{tracker.dueDay
+					Empty a step to remove it. Finished steps stay.{onlySteps && tracker.dueDay
 						? ' The last one is due on the day above.'
 						: ''}
 				</small>
 			</fieldset>
+		{/if}
+		{#if tracker.rule === 'reach'}
 			<div class="wide">
-				<label for="steps">More steps, one per line</label>
+				<label for="steps">{tracker.steps.length ? 'More steps' : 'Steps'}, one per line</label>
 				<textarea id="steps" name="steps" rows="2"></textarea>
 			</div>
 		{/if}

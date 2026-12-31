@@ -129,7 +129,7 @@ test('a new total of a goal stores the difference for that day', () => {
 		monday
 	);
 	const save = (total: number, day = tuesday, user = robin) =>
-		setGoalTotal(db, user, bike, day, total);
+		setGoalTotal(db, user, bike, day, () => total);
 	expect(save(300.1, monday)).toMatchObject({ before: null, after: 300.1 });
 	expect(save(450.3)).toMatchObject({ before: null, after: 150.2 });
 	expect(save(500.3)).toMatchObject({ before: 150.2, after: 200.2 });
@@ -144,8 +144,8 @@ test('a new total of a goal stores the difference for that day', () => {
 
 	expect(save(1, tuesday, sam)).toBeUndefined();
 	for (const other of [water, run]) {
-		expect(setGoalTotal(db, robin, other, tuesday, 1)).toBeUndefined();
-		expect(setGoalTotal(db, robin, other, tuesday, 0)).toBeUndefined();
+		expect(setGoalTotal(db, robin, other, tuesday, () => 1)).toBeUndefined();
+		expect(setGoalTotal(db, robin, other, tuesday, () => 0)).toBeUndefined();
 	}
 });
 

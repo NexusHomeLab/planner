@@ -16,7 +16,7 @@ export interface Step {
 /**
  * A habit ("at least"), a budget ("under") or a goal ("reach").
  * A weekly habit is done on a number of days: its target is that number, whatever the unit.
- * A goal has either a target or steps.
+ * A goal has a target, steps or both. With both, the target is what counts, and the steps are only a list without dates.
  */
 export interface Tracker {
 	id: number;
@@ -42,9 +42,12 @@ export interface Tracker {
 export const areasOf = (trackers: Tracker[]) =>
 	[...new Set(trackers.map(({ area }) => area).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-/** The target that applies on `day`. For a goal with steps it's the number of steps. */
+/** Whether a goal is reached by finishing its steps, and not by an amount. */
+export const countsSteps = ({ targets }: Pick<Tracker, 'targets'>) => targets.length === 0;
+
+/** The target that applies on `day`. For a goal with only steps it's the number of steps. */
 export function targetOn(tracker: Pick<Tracker, 'targets' | 'steps'>, day: string): number {
-	if (tracker.steps.length > 0) return tracker.steps.length;
+	if (countsSteps(tracker)) return tracker.steps.length;
 	const { targets } = tracker;
 	return (targets.findLast((target) => target.fromDay <= day) ?? targets[0]).amount;
 }

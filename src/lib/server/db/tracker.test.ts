@@ -155,7 +155,13 @@ test('steps can be renamed, added and removed, but a finished one can’t be rem
 		[second.id, ''],
 		[third.id, 'Run 5K']
 	]);
-	updateTracker(db, robin, id, { ...changes, stepNames, newSteps: ['Run 10K'] }, '2026-07-20');
+	updateTracker(
+		db,
+		robin,
+		id,
+		{ ...changes, amount: null, stepNames, newSteps: ['Run 10K'] },
+		'2026-07-20'
+	);
 
 	const tracker = getTracker(db, robin, id)!;
 	expect(tracker.steps.map((step) => [step.name, step.finishedDay])).toEqual([
@@ -166,20 +172,36 @@ test('steps can be renamed, added and removed, but a finished one can’t be rem
 	expect(targetOn(tracker, '2026-07-20')).toBe(3);
 });
 
-test('a goal with steps always keeps at least one, and never gets an amount', () => {
+test('a goal always keeps a step or an amount', () => {
 	const id = createTracker(db, robin, run, '2026-07-06');
 	const before = getTracker(db, robin, id)!;
 	const stepNames = new Map(before.steps.map((step) => [step.id, '']));
-	expect(() => updateTracker(db, robin, id, { ...changes, stepNames }, '2026-07-20')).toThrow(
-		'at least one step'
-	);
+	expect(() =>
+		updateTracker(db, robin, id, { ...changes, amount: null, stepNames }, '2026-07-20')
+	).toThrow('at least one step');
 	expect(getTracker(db, robin, id)).toEqual(before);
 	expect(() => createTracker(db, robin, { ...run, steps: [] }, '2026-07-06')).toThrow();
 
-	updateTracker(db, robin, id, { ...changes, amount: 5 }, '2026-07-20');
-	expect(getTracker(db, robin, id)?.targets).toEqual([]);
-	updateTracker(db, robin, id, { ...changes, stepNames, newSteps: ['Run 10K'] }, '2026-07-20');
+	const kept = { ...changes, amount: null, stepNames };
+	updateTracker(db, robin, id, { ...kept, newSteps: ['Run 10K'] }, '2026-07-20');
 	expect(getTracker(db, robin, id)?.steps.map((step) => step.name)).toEqual(['Run 10K']);
+});
+
+test('with an amount, that’s what counts from the start, and steps have no dates', () => {
+	const id = createTracker(db, robin, { ...run, dueDay: '2026-08-31' }, '2026-07-06');
+	const due = { ...changes, name: 'Run', dueDay: '2026-08-31', amount: 500 };
+	expect(() => updateTracker(db, robin, id, due, '2026-08-30')).toThrow('is late');
+	updateTracker(db, robin, id, due, '2026-07-10');
+	const goal = getTracker(db, robin, id)!;
+	expect(goal.targets).toEqual([{ fromDay: '2026-07-06', amount: 500 }]);
+	expect(goal.steps.map(({ dueDay }) => dueDay)).toEqual([null, null, null]);
+
+	// The steps aren't needed any more, and can be added again.
+	const stepNames = new Map(goal.steps.map((step) => [step.id, '']));
+	updateTracker(db, robin, id, { ...due, stepNames }, '2026-07-10');
+	expect(getTracker(db, robin, id)!.steps).toEqual([]);
+	updateTracker(db, robin, id, { ...due, newSteps: ['Shoes'] }, '2026-07-10');
+	expect(getTracker(db, robin, id)!.steps).toMatchObject([{ name: 'Shoes', dueDay: null }]);
 });
 
 test('archiving keeps the history, and can be undone', () => {
@@ -308,7 +330,7 @@ test('the dates of steps are spread evenly up to the due day', () => {
 test('a goal that was over gets dates when its due day moves', () => {
 	const id = createTracker(db, robin, { ...run, dueDay: '2026-07-01' }, monday);
 	const save = (dueDay: string) =>
-		updateTracker(db, robin, id, { ...changes, name: 'Run', dueDay }, monday);
+		updateTracker(db, robin, id, { ...changes, amount: null, name: 'Run', dueDay }, monday);
 	save('2026-07-01');
 	expect(days(id)).toEqual(Array(3).fill(null));
 	save('2026-07-16');
@@ -323,7 +345,7 @@ test('dates can be moved up to the due day, and the last step always has that da
 			db,
 			robin,
 			id,
-			{ ...changes, name: 'Run', dueDay, stepDays: new Map(changed), ...more },
+			{ ...changes, amount: null, name: 'Run', dueDay, stepDays: new Map(changed), ...more },
 			today
 		);
 	save('2026-07-16', [[first.id, '2026-07-07']]);

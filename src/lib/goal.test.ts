@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import {
 	fellDay,
-	highestTotal,
 	isLateStep,
 	milestones,
 	reachedDay,
+	runningTotals,
 	spreadDays,
 	steadyPace,
 	whyNot
@@ -91,16 +91,16 @@ test('nothing can be finished or taken back once a goal has fallen', () => {
 	expect(whyNot(done, done.steps[0], false, '2027-01-04')).toContain('can’t be taken back');
 });
 
-test('the highest total counts what was taken out again', () => {
+test('each check-in has the total after it, also when something was taken out', () => {
 	const entries = new Map([
 		['2026-12-01', 300],
 		['2026-12-10', 200.1],
 		['2026-12-20', -50.1],
 		['2026-12-30', 20]
 	]);
-	expect(highestTotal(entries, '2026-12-01', '2026-12-30')).toBe(500.1);
-	expect(highestTotal(entries, '2026-12-01', '2026-12-05')).toBe(300);
-	expect(highestTotal(new Map(), '2026-12-01', '2026-12-05')).toBe(0);
+	const totals = (last: string) => runningTotals(entries, '2026-12-01', last).map((on) => on.total);
+	expect(totals('2026-12-30')).toEqual([300, 500.1, 450, 470]);
+	expect(totals('2026-12-05')).toEqual([300]);
 });
 
 test('a goal is reached when its last step is done or its total gets to the target', () => {

@@ -76,3 +76,18 @@ test('a day can be typed, and the calendar follows', async ({ page }) => {
 	await expect(calendar(page).getByRole('heading', { name: 'May 2031' })).toBeVisible();
 	await expect(day(page, '2031-05-17')).toBeFocused();
 });
+
+test('a day that’s needed can’t be taken away, or be after today', async ({ page }) => {
+	test.skip(!isOurs());
+	await logIn(page, addPerson());
+	await page.goto('/log');
+	await open(page);
+	await expect(day(page, today)).toBeFocused();
+	await expect(calendar(page).getByRole('button', { name: 'No due day' })).toHaveCount(0);
+	await expect(calendar(page).getByRole('button', { name: 'Next month' })).toBeDisabled();
+	await page.keyboard.press('ArrowRight');
+	await expect(day(page, today)).toBeFocused();
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('Enter');
+	await expect(page.getByLabel('Pick a day')).toHaveValue(addDays(today, -1));
+});

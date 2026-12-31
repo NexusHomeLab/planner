@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { formatAmount } from '#lib/format.ts';
+import { cents } from '#lib/goal.ts';
 import { goalProgress, isActive } from '#lib/progress.ts';
-import type { Tracker } from '#lib/tracker.ts';
+import { countsSteps, type Tracker } from '#lib/tracker.ts';
+import { FormError } from '../tracker-form.ts';
 import { getTracker } from './tracker.ts';
 import { transaction } from './transaction.ts';
 
@@ -64,7 +67,7 @@ export function listSources(db: DatabaseSync, userId: number, day: string): Map<
 
 /**
  * Replaces a day's total with what `change` makes of it. Returns nothing if the person has no such
- * tracker, or it wasn't in use that day. A goal with steps has no amounts, so it isn't found either. When the
+ * tracker, or it wasn't in use that day. A goal with only steps has no amounts, so it isn't found either. When the
  * person changes an amount from a key, it's a correction, and the totals that a key sends by itself don't replace it.
  */
 export function changeEntry(
@@ -77,7 +80,7 @@ export function changeEntry(
 ): EntryChange | undefined {
 	return transaction(db, () => {
 		const tracker = getTracker(db, userId, trackerId);
-		if (!tracker || !isActive(tracker, day) || tracker.steps.length > 0) return undefined;
+		if (!tracker || !isActive(tracker, day) || countsSteps(tracker)) return undefined;
 		const entry = read(db, trackerId, day);
 		const { before, corrected } = entry;
 		if (corrected && key?.isTotal && !key.asked) {
@@ -94,24 +97,30 @@ export function changeEntry(
 }
 
 /**
- * Makes `total` everything towards the goal up to `day`, by storing the difference on that day. Returns nothing as in
- * `changeEntry`, or if it isn't a goal.
+ * Makes everything towards the goal up to `day` what `change` makes of it, by storing the difference on that day. Returns nothing as in
+ * `changeEntry`, or if it isn't a goal. Throws a
+ * `FormError` if there would be less than nothing.
  */
 export function setGoalTotal(
 	db: DatabaseSync,
 	userId: number,
 	trackerId: number,
 	day: string,
-	total: number
+	change: (reached: number) => number
 ): EntryChange | undefined {
 	return transaction(db, () => {
 		const goal = getTracker(db, userId, trackerId);
 		if (goal?.rule !== 'reach') return undefined;
 		const entries = listEntries(db, userId, day).get(trackerId) ?? new Map<string, number>();
-		const { reached } = goalProgress(goal, entries, day);
+		const reached = cents(goalProgress(goal, entries, day).reached);
+		const total = cents(change(reached));
+		if (total < 0)
+			throw new FormError(
+				`There’s ${formatAmount(reached, goal.unit)}, so that’s too much to take out.`
+			);
 		return changeEntry(db, userId, trackerId, day, (before) => {
 			if (total === reached) return before;
-			const after = Math.round(((before ?? 0) + total - reached) * 100) / 100;
+			const after = cents((before ?? 0) + total - reached);
 			// Back to what it was before today, so nothing happened today.
 			return after === 0 ? null : after;
 		});

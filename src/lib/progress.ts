@@ -1,5 +1,5 @@
 import { daysBetween, periodAround } from './day.ts';
-import { targetOn, type Step, type Tracker } from './tracker.ts';
+import { countsSteps, targetOn, type Step, type Tracker } from './tracker.ts';
 
 /** A tracker's totals by day. A day that isn't in it has no entry. */
 export type Entries = ReadonlyMap<string, number>;
@@ -64,7 +64,7 @@ export function goalProgress(goal: Tracker, entries: Entries, day: string): Goal
 	const daysLeft = dueDay ? daysBetween(day, dueDay) : null;
 	const gone = daysBetween(startDay, day);
 	return {
-		reached: steps.length
+		reached: countsSteps(goal)
 			? steps.filter((step) => step.finishedDay && step.finishedDay <= day).length
 			: total(entries, startDay, day),
 		target: targetOn(goal, day),

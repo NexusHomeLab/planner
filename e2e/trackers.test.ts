@@ -34,7 +34,7 @@ test('the mockup’s examples can be created', async ({ page }) => {
 	await add(page, 'Goal', {
 		Name: 'Run a 10K',
 		'By (optional)': '2099-03-28',
-		'Or named steps, one per line': 'Run 2K\nRun 4K'
+		'Steps, one per line (optional)': 'Run 2K\nRun 4K'
 	});
 	await add(page, 'Goal', { Name: 'Emergency fund', Amount: '2000', Unit: '$' });
 
@@ -105,7 +105,7 @@ test('an amount can be corrected for earlier days', async ({ page }) => {
 
 test('a goal’s name, due day and steps can be changed', async ({ page }) => {
 	await logIn(page, addPerson());
-	await add(page, 'Goal', { Name: 'Run', 'Or named steps, one per line': 'Run 2K\nRun 4K' });
+	await add(page, 'Goal', { Name: 'Run', 'Steps, one per line (optional)': 'Run 2K\nRun 4K' });
 	await page.getByRole('link', { name: 'Run', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Run' })).toBeVisible();
 	await page.getByLabel('Name', { exact: true }).fill('Run a 10K');

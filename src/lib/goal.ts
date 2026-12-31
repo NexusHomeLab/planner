@@ -1,6 +1,6 @@
 import { addDays, daysBetween, periodAround } from './day.ts';
 import { formatNear } from './format.ts';
-import { targetOn, type Step, type Tracker } from './tracker.ts';
+import { countsSteps, targetOn, type Step, type Tracker } from './tracker.ts';
 
 /** A part of a goal with an amount. */
 export interface Milestone {
@@ -109,18 +109,14 @@ export function whyNot(
 	}
 }
 
-/** The total of a goal with an amount after each day with an entry, up to `day`. */
-function runningTotals(entries: ReadonlyMap<string, number>, startDay: string, day: string) {
+/** What was logged for a goal with an amount on each day with an entry, and the total after it, up to `day`. */
+export function runningTotals(entries: ReadonlyMap<string, number>, startDay: string, day: string) {
 	const days = [...entries].filter(([logged]) => logged >= startDay && logged <= day);
 	let total = 0;
 	return days
 		.sort(([a], [b]) => (a < b ? -1 : 1))
-		.map(([logged, amount]) => ({ day: logged, total: (total = cents(total + amount)) }));
+		.map(([logged, amount]) => ({ day: logged, amount, total: (total = cents(total + amount)) }));
 }
-
-/** The most there ever was of a goal with an amount, up to `day`. */
-export const highestTotal = (entries: ReadonlyMap<string, number>, startDay: string, day: string) =>
-	Math.max(0, ...runningTotals(entries, startDay, day).map(({ total }) => total));
 
 /**
  * The day a goal was reached, or null if it wasn't by `day`: when its last step was finished, or its total first got to the
@@ -131,7 +127,7 @@ export function reachedDay(
 	entries: ReadonlyMap<string, number>,
 	day: string
 ): string | null {
-	if (goal.steps.length === 0) {
+	if (!countsSteps(goal)) {
 		const totals = runningTotals(entries, goal.startDay, day);
 		return totals.find(({ total }) => total >= targetOn(goal, day))?.day ?? null;
 	}
@@ -144,6 +140,5 @@ export function reachedDay(
 export const isStar = (reached: string | null | undefined, today: string) =>
 	!!reached && reached < today;
 
-/** Without the tiny errors of dividing decimals. */
 /** Without what adding decimals leaves behind, such as 0.30000000000000004. */
 export const cents = (amount: number) => Math.round(amount * 100) / 100;
