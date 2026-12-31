@@ -19,13 +19,14 @@ import { recorded } from './activity.ts';
 import type { Action } from './db/activity.ts';
 import { canDeleteMood, changeWeek, deleteMood, editLabels } from './api-mood.ts';
 import type { KeyUse } from './db/api-key.ts';
+import { addTodo, editTodo, readTodos, setFinished } from './api-todo.ts';
 
 /*
  * Pillar as tools for an assistant (MCP). Each tool calls the same function as the API, so the rules are the same.
  * Nothing is kept between requests. docs/mcp.md explains how to connect.
  */
 
-const instructions = `Pillar tracks one person's habits, budgets, goals and mood.
+const instructions = `Pillar tracks one person's habits, budgets, goals and mood, and keeps their to-dos.
 - null means nothing was logged. It isn't zero.
 - Get ids and names from list_trackers. Ask when it isn't clear which tracker or amount is meant.
 - Archive a tracker instead of deleting it, unless the person asked to delete that one. Deleting can't be undone.
@@ -38,6 +39,15 @@ const day = {
 	description: 'YYYY-MM-DD, from 2000 until today. Leave it out for today.'
 };
 const tracker = { type: 'integer', description: 'The id from list_trackers.' };
+const todo = { type: 'integer', description: 'The id from list_todos.' };
+const todoFields = {
+	name: { type: 'string', maxLength: 100 },
+	dueDay: { type: ['string', 'null'], description: 'YYYY-MM-DD, or null for none.' },
+	minutes: {
+		...{ type: ['integer', 'null'], minimum: 1, maximum: 1440 },
+		description: 'How long it takes, or null for no estimate.'
+	}
+};
 const names = { type: 'array', items: { type: 'string' } };
 /**
  * Tells the assistant what to send. What it sends isn't checked here: Pillar's own functions do that for the API anyway,
@@ -82,7 +92,8 @@ const tools: Tool[] = [
 		name: 'read_day',
 		description: 'Reads what was logged on a day, and how each tracker stands on it.',
 		input: input({ day }),
-		offered: () => true,
+		offered: ({ habits, budgets, mood, notes }) =>
+			[habits, budgets, mood, notes].some((level) => level !== 'none'),
 		run: (db, key, today, sent) => {
 			onlyFields(sent, ['day']);
 			return readDay(db, key, dayOf(sent, today));
@@ -300,6 +311,48 @@ const tools: Tool[] = [
 		offered: ({ notes }) => allows(notes, 'change'),
 		changes: true,
 		run: changeWeek
+	},
+	{
+		name: 'list_todos',
+		description:
+			"Lists what's on the to-do list and, with backlog true, what can wait. Also what was finished today. Steps of goals are in list_trackers.",
+		input: input({}),
+		offered: ({ todos }) => allows(todos, 'read'),
+		run: readTodos
+	},
+	{
+		name: 'create_todo',
+		description: "Adds a to-do to today's list, or to the backlog. Look at list_todos first.",
+		input: input(
+			{ ...todoFields, backlog: { type: 'boolean', description: 'true if it can wait.' } },
+			['name']
+		),
+		offered: ({ todos }) => allows(todos, 'log'),
+		changes: true,
+		run: addTodo
+	},
+	{
+		name: 'edit_todo',
+		description:
+			"Changes a to-do, or moves it to the backlog or back. What isn't sent stays as it is.",
+		input: input(
+			{
+				...{ todo, ...todoFields },
+				backlog: { type: 'boolean', description: "true moves it there, false to today's list." }
+			},
+			['todo']
+		),
+		offered: ({ todos }) => allows(todos, 'change'),
+		changes: true,
+		run: editTodo
+	},
+	{
+		name: 'finish_todo',
+		description: "Marks a to-do as finished today, or puts a finished one back on today's list.",
+		input: input({ todo, finished: { type: 'boolean' } }, ['todo', 'finished']),
+		offered: ({ todos }) => allows(todos, 'log'),
+		changes: true,
+		run: setFinished
 	}
 ];
 

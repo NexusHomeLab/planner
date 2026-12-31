@@ -166,7 +166,7 @@ function formOf({ name, unit, target, dueDay, missingIsZero = false }: Sent): Fo
 }
 
 /** On one line, as in the fields on the page. Something else than a text would look like an empty one. */
-function textOf(field: string, value: unknown = ''): string {
+export function textOf(field: string, value: unknown = ''): string {
 	if (typeof value !== 'string') error(400, `“${field}” needs text.`);
 	return oneLine(value);
 }

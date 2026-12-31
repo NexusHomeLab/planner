@@ -14,7 +14,11 @@ export type Action =
 	| 'delete_tracker'
 	| 'delete_mood'
 	| 'edit_labels'
-	| 'set_weekly_change';
+	| 'set_weekly_change'
+	| 'list_todos'
+	| 'create_todo'
+	| 'edit_todo'
+	| 'finish_todo';
 
 /** One value that was there before and after, as text. Null means there was none. */
 export interface Change {
@@ -28,7 +32,7 @@ export interface Activity {
 	keyName: string;
 	action: Action;
 	outcome: 'read' | 'change' | 'refused';
-	/** The tracker, step or period, as it was called then. */
+	/** The tracker, step, to-do or period, as it was called then. */
 	about?: string;
 	day?: string;
 	changes?: Change[];

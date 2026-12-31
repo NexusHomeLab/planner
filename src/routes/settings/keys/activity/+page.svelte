@@ -18,7 +18,11 @@
 		delete_tracker: 'Delete tracker',
 		delete_mood: 'Delete mood',
 		edit_labels: 'Edit feelings or tags',
-		set_weekly_change: 'Set the change for the week'
+		set_weekly_change: 'Set the change for the week',
+		list_todos: 'Read to-dos',
+		create_todo: 'Add to-do',
+		edit_todo: 'Edit to-do',
+		finish_todo: 'Finish to-do'
 	} as const;
 
 	const fields: Record<string, string> = {
@@ -36,6 +40,9 @@
 		steps: 'Steps',
 		missingIsZero: 'Counts missing days as zero',
 		archivedDay: 'Archived on',
+		finishedDay: 'Finished on',
+		minutes: 'Minutes',
+		backlog: 'In the backlog',
 		daysLogged: 'Logged days'
 	};
 
