@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { localDay } from '#lib/day.ts';
 import { sheets } from '#lib/server/db/export.ts';
 import { db } from '#lib/server/db/index.ts';
 import { setScoreSet, setTimeZone } from '#lib/server/db/user.ts';
@@ -31,7 +32,7 @@ export const actions: Actions = {
 		if (!timeZones(user.timeZone).includes(timeZone)) {
 			return fail(400, { message: 'Choose a time zone from the list.' });
 		}
-		setTimeZone(db(), user.id, timeZone);
+		setTimeZone(db(), user.id, timeZone, localDay(new Date(), timeZone));
 		// Without JavaScript the page is made in this same request.
 		locals.user = { id: user.id, username: user.username, timeZone };
 		return { saved: true };

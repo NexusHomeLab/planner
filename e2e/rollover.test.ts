@@ -23,7 +23,7 @@ async function start(page: Page) {
 	await expect(heading(page)).toHaveText(formatWeekday(day));
 	const passMidnight = () => {
 		using db = openDatabase(databasePath);
-		setTimeZone(db, findLogin(db, username)!.id, after);
+		setTimeZone(db, findLogin(db, username)!.id, after, addDays(day, 1));
 	};
 	return { day, nextDay: addDays(day, 1), passMidnight };
 }
