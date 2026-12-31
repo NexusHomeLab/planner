@@ -11,6 +11,7 @@
 	import TodoList from './TodoList.svelte';
 	import Top from './Top.svelte';
 	import TotalRow from './TotalRow.svelte';
+	import Yesterday from './Yesterday.svelte';
 	import { mostInUse } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
@@ -81,6 +82,9 @@
 	summary={pillars.length
 		? `${doneCount} of ${pillars.length} ${pillars.length === 1 ? 'habit is' : 'habits are'} done`
 		: undefined}
+	missing={data.yesterday
+		? data.yesterday.trackers.length + Number(data.yesterday.isMoodMissing)
+		: 0}
 >
 	<!-- Another day is another temple, so nothing moves when going there. -->
 	{#key data.day}
@@ -106,7 +110,7 @@
 			</div>
 		</div>
 	{/if}
-	<h2>{isToday ? 'Today’s numbers' : 'Numbers of the day'}</h2>
+	<h2 id="numbers" tabindex="-1">{isToday ? 'Today’s numbers' : 'Numbers of the day'}</h2>
 	<!-- Each column fills up by itself. On a phone they're one, in this order. -->
 	<div class="columns">
 		<div>
@@ -164,6 +168,7 @@
 		</div>
 		{#key data.day}<MoodCard {data} {keepDay} />{/key}
 	</div>
+	{#if data.yesterday}<Yesterday yesterday={data.yesterday} />{/if}
 </main>
 
 <Toast message={form?.message}>

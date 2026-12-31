@@ -2,13 +2,21 @@ import { error, fail } from '@sveltejs/kit';
 import { formatAmount } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
 import { fellDay, isLateStep } from '#lib/goal.ts';
-import { budgetProgress, daysDone, goalProgress, isActive, isDone } from '#lib/progress.ts';
+import {
+	budgetProgress,
+	daysDone,
+	goalProgress,
+	isActive,
+	isDone,
+	type Entries
+} from '#lib/progress.ts';
+import { isMissing } from '#lib/missing.ts';
 import type { LabelKind } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
-import { targetOn } from '#lib/tracker.ts';
+import { targetOn, type Tracker } from '#lib/tracker.ts';
 import { changeEntry, listEntries } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
-import { listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
+import { firstMoodDay, listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import {
 	createTodo,
 	finishTodo,
@@ -109,11 +117,39 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			today
 		),
 		backlog: todos.filter(({ inBacklog, finishedDay }) => inBacklog && !finishedDay),
+		yesterday: isToday ? missingYesterday(userId, active, today) : null,
 		choices,
 		monthEnd,
 		monthMoods: Object.fromEntries([...moods].map(([day, { value }]) => [day, value]))
 	};
 };
+
+/** What today's page asks for because it wasn't logged yesterday. */
+function missingYesterday(
+	userId: number,
+	tracked: { tracker: Tracker; days: Entries }[],
+	today: string
+) {
+	const day = addDays(today, -1);
+	const firstMood = firstMoodDay(db(), userId);
+	return {
+		day,
+		trackers: tracked
+			.filter(({ tracker, days }) => isMissing(tracker, days, today))
+			.map(({ tracker, days }) => {
+				const { id, name, unit, rule, period } = tracker;
+				const target = targetOn(tracker, day);
+				return {
+					...{ id, name, unit, rule, period, target },
+					/** Otherwise it's only done or not. */
+					hasAmount: rule === 'under' || (period !== 'week' && (target !== 1 || unit !== '')),
+					daysDone: daysDone(tracker, days, periodAround(day, 'week')[0], day)
+				};
+			}),
+		/** Only for someone who has used it before. */
+		isMoodMissing: !!firstMood && firstMood < day && !listMoods(db(), userId, day, day).size
+	};
+}
 
 /** Replaces the day's total, and tells the page what happened and how to undo it. Without an amount it removes the entry. */
 async function setTotal({ locals, request, url }: RequestEvent) {
@@ -191,6 +227,24 @@ export const actions: Actions = {
 				listChoices(db(), userId, kind, day).map(({ name }) => name);
 			const mood = parseMood(form, { feelings: names('feeling'), tags: names('tag') });
 			setMood(db(), userId, day, mood);
+			return { message: 'Mood saved.' };
+		} catch (error) {
+			return explain(error);
+		}
+	},
+	/** Only the score, for yesterday. Anything else that's there stays. */
+	setScore: async ({ locals, request, url }) => {
+		const { id: userId, today } = signedIn(locals);
+		const form = await request.formData();
+		const day = formDay(form, url, today);
+		try {
+			const { value } = parseMood(form, { feelings: [], tags: [] });
+			const rest = listMoods(db(), userId, day, day).get(day) ?? {
+				note: '',
+				feelings: [],
+				tags: []
+			};
+			setMood(db(), userId, day, { ...rest, value });
 			return { message: 'Mood saved.' };
 		} catch (error) {
 			return explain(error);

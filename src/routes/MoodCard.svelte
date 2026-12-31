@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { keepFocus } from '#lib/keep-focus.ts';
 	import { moods, type LabelKind } from '#lib/mood.ts';
 	import MoodMonth from '#lib/MoodMonth.svelte';
 	import LabelPicker from './LabelPicker.svelte';
@@ -81,11 +82,7 @@
 		method="POST"
 		action="?/setMood{keepDay}"
 		class="parts"
-		{@attach enhance(
-			() =>
-				({ update }) =>
-					update({ reset: false })
-		)}
+		{@attach enhance(keepFocus({ reset: false }))}
 	>
 		<input type="hidden" name="day" value={data.day} />
 		<div>

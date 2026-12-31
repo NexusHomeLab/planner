@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { keepFocus } from '#lib/keep-focus.ts';
 
 	/** The day's total, to replace or to clear. */
 	interface Props {
@@ -24,15 +25,7 @@
 </script>
 
 <!-- Not reset after saving: the field goes on showing the day's total. -->
-<form
-	method="POST"
-	action="?/set{keepDay}"
-	{@attach enhance(
-		() =>
-			({ update }) =>
-				update({ reset: false })
-	)}
->
+<form method="POST" action="?/set{keepDay}" {@attach enhance(keepFocus({ reset: false }))}>
 	<input type="hidden" name="day" value={day} />
 	<input type="hidden" name="tracker" value={id} />
 	<label class="field">

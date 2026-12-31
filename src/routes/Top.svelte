@@ -16,9 +16,22 @@
 		fromWeek?: boolean;
 		/** Below the title. */
 		summary?: string;
+		/** How many things weren't logged yesterday. */
+		missing?: number;
 		children: Snippet;
 	}
-	let { title, view, day, today, before, after, fromWeek, summary, children }: Props = $props();
+	let {
+		title,
+		view,
+		day,
+		today,
+		before,
+		after,
+		fromWeek,
+		summary,
+		missing = 0,
+		children
+	}: Props = $props();
 
 	/** Today isn't in the address, or it would still be there tomorrow. */
 	const dayLink = (day: string) => (day === today ? resolve('/') : resolve(`/?day=${day}`));
@@ -31,6 +44,7 @@
 		<div>
 			<h1>{title}</h1>
 			{#if summary}<p>{summary}</p>{/if}
+			{#if missing}<a href="#yesterday" class="missing">{missing} missing from yesterday</a>{/if}
 		</div>
 		<div class="ways">
 			<nav class="segments" aria-label="Habits or goals">
@@ -110,6 +124,14 @@
 	p {
 		margin: 8px 0 0;
 		font-size: 17px;
+	}
+
+	.missing {
+		display: inline-grid;
+		min-height: 44px;
+		align-items: center;
+		color: var(--bronze);
+		text-underline-offset: 4px;
 	}
 
 	.ways {

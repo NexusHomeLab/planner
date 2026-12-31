@@ -133,6 +133,7 @@ const actions: Record<string, Attempt[]> = {
 		({ budget }) => [`/?/undo&day=${day}`, { tracker: budget, before: 1, after: 4321 }]
 	],
 	'POST /?/setMood': [() => [`/?/setMood&day=${day}`, { mood: 9, note: 'Changed' }]],
+	'POST /?/setScore': [() => ['/?/setScore', { day, mood: 9 }]],
 	'POST /?/removeMood': [() => [`/?/removeMood&day=${day}`, {}]],
 	'POST /?/setLabels': [
 		({ tag }) => ['/?/setLabels', { kind: 'tag', [`label-${tag}`]: 'Changed' }],
