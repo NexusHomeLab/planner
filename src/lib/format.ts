@@ -75,7 +75,7 @@ export function formatSource(
 }
 
 /** `7:05` for someone in `timeZone`. */
-const formatClock = (time: number, timeZone: string) =>
+export const formatClock = (time: number, timeZone: string) =>
 	new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(time).replace(/^0/, '');
 
 /** `7:05 to 7:30`. */

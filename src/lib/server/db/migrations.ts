@@ -324,5 +324,20 @@ export const migrations = [
 	CREATE INDEX suggestion_todo ON suggestion (todo_id);
 	ALTER TABLE api_key ADD COLUMN suggestions TEXT NOT NULL DEFAULT 'none'
 		CHECK (suggestions IN ('none', 'read', 'log'));
+	`,
+	/* 20: the log. A to-do that's written there only points to the one in the list. */ `
+	CREATE TABLE log_entry (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		kind TEXT NOT NULL CHECK (kind IN ('note', 'event', 'todo')),
+		text TEXT, -- a to-do has a name instead
+		todo_id INTEGER REFERENCES todo ON DELETE CASCADE,
+		time INTEGER NOT NULL, -- when it was written, in milliseconds since 1970
+		CHECK ((kind = 'todo') = (todo_id IS NOT NULL)),
+		CHECK ((text IS NULL) = (todo_id IS NOT NULL))
+	) STRICT;
+	CREATE INDEX log_entry_user ON log_entry (user_id, day);
+	CREATE INDEX log_entry_todo ON log_entry (todo_id);
 	`
 ];

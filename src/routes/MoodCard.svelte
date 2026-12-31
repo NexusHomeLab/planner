@@ -66,7 +66,7 @@
 	</details>
 {/snippet}
 
-<section class="card mood">
+<section class="card mood" id="mood">
 	<div class="title">
 		<h3>Mood</h3>
 		<small>

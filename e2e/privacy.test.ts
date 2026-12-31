@@ -12,6 +12,7 @@ import { addActivity, listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey, listKeys, useKey } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
+import { addLogEntry, addLogTodo, listLog } from '../src/lib/server/db/log.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { archiveTracker, createTracker, listTrackers } from '../src/lib/server/db/tracker.ts';
 import {
@@ -46,6 +47,8 @@ interface Ids {
 	waiting: number;
 	suggestion: number;
 	reminder: number;
+	/** In the log. */
+	entry: number;
 	openStep: number;
 	finishedStep: number;
 	tag: number;
@@ -62,6 +65,7 @@ const missing: Ids = {
 	waiting: 999999999,
 	suggestion: 999999999,
 	reminder: 999999999,
+	entry: 999999999,
 	openStep: 999999999,
 	finishedStep: 999999999,
 	tag: 999999999,
@@ -93,6 +97,8 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	'GET /week': () => ['/week', `/week?day=${day}`],
 	'GET /goals': () => ['/goals', '/goals?from=week'],
 	'GET /todos/[id]': ({ todo }) => [`/todos/${todo}`],
+	'GET /log': () => ['/log', `/log?day=${day}`],
+	'GET /log/[id]': ({ entry }) => [`/log/${entry}`],
 	'GET /trackers': (ids) => ['/trackers', '/trackers?kind=goal', `/trackers?delete=${ids.budget}`],
 	'GET /trackers/[id]': (ids) => [
 		`/trackers/${ids.budget}`,
@@ -145,6 +151,12 @@ const actions: Record<string, Attempt[]> = {
 		({ reminder }) => ['/?/addSuggestion', { suggestion: reminder }]
 	],
 	'POST /?/declineSuggestion': [({ suggestion }) => ['/?/declineSuggestion', { suggestion }]],
+	'POST /log?/add': [
+		() => ['/log?/add', { kind: 'note', text: 'Changed', day }],
+		() => ['/log?/add', { kind: 'todo', text: 'Changed', day }]
+	],
+	'POST /log/[id]?/save': [({ entry }) => [`/log/${entry}?/save`, { text: 'Changed' }]],
+	'POST /log/[id]?/delete': [({ entry }) => [`/log/${entry}?/delete`, {}]],
 	'POST /todos/[id]?/save': [({ todo }) => [`/todos/${todo}?/save`, { name: 'Changed' }]],
 	'POST /todos/[id]?/delete': [({ todo }) => [`/todos/${todo}?/delete`, {}]],
 	'POST /?/postponeStep': [({ openStep }) => ['/?/postponeStep', { step: openStep }]],
@@ -422,7 +434,7 @@ async function post(
 
 /** Answers repeat the address that was asked for, so its id is left out to compare them. */
 const textOf = async (answer: APIResponse) =>
-	(await answer.text()).replaceAll(/\/(trackers|todos)\/\d+/g, '/$1/(id)');
+	(await answer.text()).replaceAll(/\/(trackers|todos|log)\/\d+/g, '/$1/(id)');
 
 /** Gives a person some of everything. Every name and text starts with `word`. */
 function fill(username: string, word: string): Ids {
@@ -473,6 +485,9 @@ function fill(username: string, word: string): Ids {
 	);
 	finishTodo(db, id, doneTodo, day);
 	moveTodo(db, id, waiting, true);
+	addLogEntry(db, id, day, { kind: 'note', text: `${word} entry` }, new Date());
+	addLogTodo(db, id, day, `${word} to-do from the log`, day, new Date());
+	const [entry] = listLog(db, id, day, day);
 	const idea = { name: `${word} idea`, reason: `${word} reason`, slot: null, todoId: null };
 	const now = new Date().toISOString().slice(0, 10);
 	const suggestion = createSuggestion(db, id, now, idea);
@@ -501,8 +516,8 @@ function fill(username: string, word: string): Ids {
 		notes: 'none'
 	});
 	const key = listKeys(db, id).at(-1)!;
-	const entry = { keyName: 'Test', action: 'log_amount', about: `${word} budget` } as const;
-	addActivity(db, id, { ...entry, outcome: 'change', changes: [] }, new Date());
+	const activity = { keyName: 'Test', action: 'log_amount', about: `${word} budget` } as const;
+	addActivity(db, id, { ...activity, outcome: 'change', changes: [] }, new Date());
 	return {
 		budget,
 		archived,
@@ -514,6 +529,7 @@ function fill(username: string, word: string): Ids {
 		waiting,
 		suggestion,
 		reminder,
+		entry: entry.id,
 		openStep: open.id,
 		finishedStep: finished.id,
 		tag: tag.id,
@@ -541,6 +557,7 @@ function everything(username: string) {
 		weeklyChange: getWeeklyChange(db, id, '9999-12-31'),
 		keys: listKeys(db, id),
 		todos: listTodos(db, id, day),
+		log: listLog(db, id, '0000-01-01', '9999-12-31'),
 		suggestions: listSuggestions(db, id, new Date().toISOString().slice(0, 10)),
 		postponed: listPostponed(db, id, new Date().toISOString().slice(0, 10))
 	};
