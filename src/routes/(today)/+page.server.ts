@@ -6,6 +6,7 @@ import { addSuggestion, declineSuggestion } from '#lib/server/db/suggestion.ts';
 import { createTodo, finishTodo, moveTodo, postponeStep, reopenTodo } from '#lib/server/db/todo.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
 import { explain, formDay, setTotal, step, undo } from '#lib/server/day-actions.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { parseTodo } from '#lib/server/todo-form.ts';
 import { text } from '#lib/server/tracker-form.ts';
@@ -27,11 +28,12 @@ async function answer(
 }
 
 export const actions: Actions = {
-	addTodo: async ({ locals, request }) => {
+	addTodo: async ({ locals, request, url }) => {
 		const { id: userId, today } = signedIn(locals);
 		try {
-			const todo = parseTodo(await request.formData());
-			createTodo(db(), userId, todo, today);
+			const form = await request.formData();
+			const todo = parseTodo(form);
+			onceFrom(userId, url, form, () => createTodo(db(), userId, todo, today));
 			return { message: `Added: ${todo.name}` };
 		} catch (error) {
 			return explain(error);

@@ -3,6 +3,7 @@
 	import DateField from '#lib/DateField.svelte';
 	import { addDays } from '#lib/day.ts';
 	import { keepFocus } from '#lib/keep-focus.ts';
+	import RequestId from '#lib/RequestId.svelte';
 	import ChangeField from './ChangeField.svelte';
 	import MeasuredField from './MeasuredField.svelte';
 	import type { PageData } from './$types';
@@ -60,6 +61,7 @@
 				{@attach enhance(keepFocus())}
 			>
 				<input type="hidden" name="tracker" value={goal.id} />
+				<RequestId />
 				{@render day('earlier')}
 				<div>
 					<label for="changed-{goal.id}">Check-in</label>

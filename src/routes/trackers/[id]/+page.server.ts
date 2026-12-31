@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { getTracker, listTrackers, updateTracker } from '#lib/server/db/tracker.ts';
 import { areasOf } from '#lib/tracker.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { FormError, parseChanges } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -20,11 +21,13 @@ export const load: PageServerLoad = ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-	save: async ({ request, locals, params }) => {
+	save: async ({ request, locals, params, url }) => {
 		const { userId, today, tracker } = find(locals, params);
 		const form = await request.formData();
 		try {
-			updateTracker(db(), userId, tracker.id, parseChanges(form, tracker), today);
+			onceFrom(userId, url, form, () =>
+				updateTracker(db(), userId, tracker.id, parseChanges(form, tracker), today)
+			);
 		} catch (problem) {
 			if (problem instanceof FormError) return fail(400, { message: problem.message });
 			throw problem;

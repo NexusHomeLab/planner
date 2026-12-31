@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
+	import RequestId from '#lib/RequestId.svelte';
 	import AreaField from '#lib/AreaField.svelte';
 	import { describe, formatDay, formatNear } from '#lib/format.ts';
 	import { countsSteps, targetOn } from '#lib/tracker.ts';
@@ -29,6 +30,7 @@
 	{/if}
 
 	<form method="POST" action="?/save" class="fields" {@attach enhance()}>
+		<RequestId />
 		<div class="wide">
 			<label for="name">Name</label>
 			<input id="name" name="name" maxlength="30" value={tracker.name} required />

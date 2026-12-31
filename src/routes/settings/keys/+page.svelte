@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { allows, levels, levelsFor, parts, type Access, type Part } from '#lib/access.ts';
 	import { formatDay } from '#lib/format.ts';
+	import { oneAtATime } from '#lib/one-at-a-time.ts';
+	import RequestId from '#lib/RequestId.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -46,7 +48,8 @@
 
 	<section>
 		<h2>New key</h2>
-		<form method="POST" action="?/create" class="fields" {@attach enhance()}>
+		<form method="POST" action="?/create" class="fields" {@attach enhance(oneAtATime())}>
+			<RequestId />
 			<div class="wide">
 				<label for="name">Name</label>
 				<input id="name" name="name" maxlength="30" placeholder="iPhone shortcut" required />

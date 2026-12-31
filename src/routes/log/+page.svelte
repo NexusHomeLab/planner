@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { localDay } from '#lib/day.ts';
 	import { formatClock, formatNear, formatWeekday } from '#lib/format.ts';
+	import RequestId from '#lib/RequestId.svelte';
 	import { keepFocus } from '#lib/keep-focus.ts';
 	import { logKinds, type LogEntry, type LogKind } from '#lib/log.ts';
 	import Toast from '#lib/Toast.svelte';
@@ -71,6 +72,7 @@
 		{@attach enhance(keepFocus())}
 	>
 		<input type="hidden" name="day" value={data.day} />
+		<RequestId />
 		<div class="segments" role="radiogroup" aria-label="Kind of entry">
 			{#each Object.entries(logKinds) as [kind, name] (kind)}
 				<label>

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { oneAtATime } from '#lib/one-at-a-time.ts';
+	import RequestId from '#lib/RequestId.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -18,6 +20,11 @@
 	<div><a class="pill" href={resolve('/settings')}>Back to Settings</a></div>
 
 	<p role="status">{form && 'cancelled' in form ? 'Cancelled. The link no longer works.' : ''}</p>
+	{#if form && 'repeated' in form}
+		<p class="notice" role="alert">
+			It was already created. If you didn’t copy the link, cancel it and create another one.
+		</p>
+	{/if}
 	{#if form && 'link' in form}
 		<section class="card" role="status">
 			<h2>Send this link to one person</h2>
@@ -26,7 +33,8 @@
 		</section>
 	{/if}
 
-	<form method="POST" action="?/create" {@attach enhance()}>
+	<form method="POST" action="?/create" {@attach enhance(oneAtATime())}>
+		<RequestId />
 		<button class="button">Create an invitation</button>
 		<small>It works once, for 7 days.</small>
 	</form>

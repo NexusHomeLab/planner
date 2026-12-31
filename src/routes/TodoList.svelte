@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { keepFocus } from '#lib/keep-focus.ts';
+	import RequestId from '#lib/RequestId.svelte';
 	import CheckRow from '#lib/CheckRow.svelte';
 	import { formatDaysLeft } from '#lib/format.ts';
 	import { dueText, isLate, type StepTodo, type Todo } from '#lib/todo.ts';
@@ -69,6 +70,7 @@
 	{/each}
 	{#if isToday}
 		<form method="POST" action="?/addTodo" class="add" {@attach enhance(keepFocus())}>
+			<RequestId />
 			<input
 				name="name"
 				maxlength="100"

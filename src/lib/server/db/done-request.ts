@@ -27,7 +27,7 @@ export function once<T>(
 		db.prepare('INSERT INTO done_request (user_id, request, answer, time) VALUES (?, ?, ?, ?)').run(
 			userId,
 			request,
-			JSON.stringify(answer),
+			JSON.stringify(answer ?? null),
 			Date.now()
 		);
 		return answer;
