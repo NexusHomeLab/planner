@@ -93,6 +93,7 @@
 	</button>
 {/snippet}
 
+<!-- `defaultValue` is what the field goes back to when its form is emptied after saving. -->
 <div class="date" style:anchor-name="--{id}">
 	<input
 		{...rest}
