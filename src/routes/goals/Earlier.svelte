@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import { addDays } from '#lib/day.ts';
 	import { keepFocus } from '#lib/keep-focus.ts';
@@ -23,10 +24,10 @@
 		>
 			<div>
 				<label for="earlier-{goal.id}">Day</label>
-				<input
+				<DateField
+					{today}
 					id="earlier-{goal.id}"
 					name="day"
-					type="date"
 					min={goal.startDay}
 					max={yesterday}
 					value={yesterday}

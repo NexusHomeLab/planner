@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import { formatNear } from '#lib/format.ts';
 	import { daysOfGrace, missedStep } from '#lib/goal.ts';
@@ -20,10 +21,10 @@
 	<input type="hidden" name="goal" value={goal.id} />
 	<label for="rebuild-{goal.id}">New due day</label>
 	<div>
-		<input
+		<DateField
+			today={day}
 			id="rebuild-{goal.id}"
 			name="dueDay"
-			type="date"
 			min={day}
 			aria-describedby="spread-{goal.id}"
 			required

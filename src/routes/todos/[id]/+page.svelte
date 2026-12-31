@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
 
@@ -21,7 +22,7 @@
 		</div>
 		<div>
 			<label for="dueDay">By (optional)</label>
-			<input id="dueDay" name="dueDay" type="date" value={data.todo.dueDay} />
+			<DateField today={data.today} id="dueDay" name="dueDay" value={data.todo.dueDay} />
 		</div>
 		<div>
 			<label for="minutes">Minutes it takes (optional)</label>

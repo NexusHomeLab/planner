@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import AreaField from '#lib/AreaField.svelte';
 	import { describe, formatDay, formatNear } from '#lib/format.ts';
@@ -62,7 +63,7 @@
 		{#if tracker.rule === 'reach'}
 			<div>
 				<label for="dueDay">By (optional)</label>
-				<input id="dueDay" name="dueDay" type="date" value={tracker.dueDay} />
+				<DateField today={data.today} id="dueDay" name="dueDay" value={tracker.dueDay} />
 			</div>
 			<AreaField areas={data.areas} value={tracker.area} />
 		{/if}
@@ -87,9 +88,9 @@
 						/>
 						<!-- The last step has the due day, and a date that has passed stays. -->
 						{#if step.dueDay && !step.finishedDay && step.dueDay >= data.today && !isLast}
-							<input
+							<DateField
+								today={data.today}
 								name="day-{step.id}"
-								type="date"
 								aria-label="Date of step {index + 1}"
 								min={data.today}
 								value={step.dueDay}
