@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatAmount, formatNear } from '#lib/format.ts';
 	import PictureLink from '#lib/PictureLink.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import EditLink from '../EditLink.svelte';
 	import Top from '../Top.svelte';
+	import UndoEntry from '../UndoEntry.svelte';
+	import UndoStep from '../UndoStep.svelte';
 	import type { PageProps } from './$types';
+	import Earlier from './Earlier.svelte';
 	import Picture from './Picture.svelte';
 	import Reached from './Reached.svelte';
 	import Rebuild from './Rebuild.svelte';
@@ -112,6 +114,7 @@
 				{:else}
 					<TotalSoFar {goal} day={data.today} />
 				{/each}
+				<Earlier {goal} today={data.today} />
 			{/if}
 		</section>
 	{/each}
@@ -121,14 +124,9 @@
 
 <Toast message={form?.message}>
 	{#if form && 'undo' in form && form.undo}
-		<form method="POST" action="?/undo" {@attach enhance()}>
-			<input type="hidden" name="day" value={form.undo.day} />
-			<input type="hidden" name="tracker" value={form.undo.trackerId} />
-			<input type="hidden" name="before" value={form.undo.before ?? ''} />
-			<input type="hidden" name="after" value={form.undo.after ?? ''} />
-			<input type="hidden" name="corrected" value={form.undo.corrected} />
-			<button class="quiet">Undo</button>
-		</form>
+		<UndoEntry change={form.undo} />
+	{:else if form && 'undoStep' in form && form.undoStep}
+		<UndoStep step={form.undoStep} />
 	{/if}
 </Toast>
 

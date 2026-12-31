@@ -12,6 +12,7 @@
 	import TodoList from './TodoList.svelte';
 	import TotalRow from './TotalRow.svelte';
 	import UndoEntry from './UndoEntry.svelte';
+	import UndoStep from './UndoStep.svelte';
 	import Yesterday from './Yesterday.svelte';
 	import type { PageProps } from './$types';
 
@@ -138,11 +139,7 @@
 	{#if form && 'undo' in form && form.undo}
 		<UndoEntry change={form.undo} {keepDay} />
 	{:else if form && 'undoStep' in form && form.undoStep}
-		<form method="POST" action="?/reopenStep{keepDay}" {@attach enhance()}>
-			<input type="hidden" name="day" value={form.undoStep.day} />
-			<input type="hidden" name="step" value={form.undoStep.stepId} />
-			<button class="quiet">Undo</button>
-		</form>
+		<UndoStep step={form.undoStep} {keepDay} />
 	{/if}
 </Toast>
 
