@@ -331,29 +331,3 @@ export function feelingReview(
 		})
 		.sort((a, b) => b.days - a.days);
 }
-
-const bricksToFinish = 24;
-const bricksToExtend = 12;
-
-export interface Bricks {
-	total: number;
-	/** Buildings that are finished, extended or not. */
-	finished: number;
-	/** Bricks laid in what's being built now, and how many it needs. */
-	laid: number;
-	needed: number;
-}
-
-/** One brick for each day the habit was done, from its start up to `day`. */
-export function bricks({ tracker, entries }: Tracked, day: string): Bricks {
-	const total = daysDone(tracker, entries, tracker.startDay, day);
-	const whole = bricksToFinish + bricksToExtend;
-	const rest = total % whole;
-	const extending = rest >= bricksToFinish;
-	return {
-		total,
-		finished: Math.floor(total / whole) + Number(extending),
-		laid: extending ? rest - bricksToFinish : rest,
-		needed: extending ? bricksToExtend : bricksToFinish
-	};
-}
