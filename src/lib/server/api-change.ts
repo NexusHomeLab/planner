@@ -27,14 +27,19 @@ import { isKind, parseChanges, parseNewTracker, type Kind } from './tracker-form
 export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
 	const { kind, period, steps, target } = sent;
 	onlyFields(sent, [
-		...['kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero']
+		...['kind', 'name', 'unit', 'start', 'target', 'period', 'dueDay', 'steps', 'missingIsZero']
 	]);
 	if (!isKind(kind)) error(400, '“kind” is habit, budget or goal.');
 	if (!allows(kind === 'budget' ? key.access.budgets : key.access.habits, 'change')) {
 		error(403, `This key can’t create a ${kind}.`);
 	}
 	const hasSteps = Array.isArray(steps) ? steps.length > 0 : steps !== undefined;
-	onlyApplying(sent, kind, period === 'week', hasSteps && (target ?? null) === null);
+	onlyApplying(
+		sent,
+		kind,
+		period === 'week',
+		hasSteps && sent.start === undefined && (target ?? null) === null
+	);
 
 	const form = formOf(sent);
 	form.set('kind', kind);
@@ -54,9 +59,14 @@ export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: S
 
 /** Changes what was sent, and nothing else. A new target applies from today, so earlier days keep theirs. */
 export function editTracker(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
-	onlyFields(sent, [...['tracker', 'name', 'unit', 'target', 'dueDay', 'steps', 'missingIsZero']]);
+	onlyFields(sent, [
+		...['tracker', 'name', 'unit', 'start', 'target', 'dueDay', 'steps', 'missingIsZero']
+	]);
 	const tracker = findTracker(db, key, sent.tracker);
-	const { id, rule, period, name, unit, dueDay, missingIsZero } = tracker;
+	const { id, rule, period, name, unit, start, dueDay, missingIsZero } = tracker;
+	if (start === null && sent.start !== undefined) {
+		error(400, '“start” is only for a goal that was created with one.');
+	}
 	onlyApplying(
 		sent,
 		kinds[rule],
@@ -65,7 +75,15 @@ export function editTracker(db: DatabaseSync, key: KeyUse, today: string, sent: 
 	);
 
 	const target = tracker.targets.at(-1)?.amount;
-	const form = formOf({ name, unit, target, dueDay, missingIsZero, ...sent });
+	const form = formOf({
+		name,
+		unit,
+		start: start ?? undefined,
+		target,
+		dueDay,
+		missingIsZero,
+		...sent
+	});
 	if (sent.steps !== undefined) addStepsTo(form, sent.steps, tracker);
 	const changes = explained(() => parseChanges(form, tracker));
 	if (sent.name === undefined) changes.name = name;
@@ -152,19 +170,23 @@ function onlyApplying(sent: Sent, kind: Kind, weekly: boolean, onlySteps: boolea
 		budget: ['a budget', ['period', 'name', 'target', 'unit', 'missingIsZero']],
 		goal: onlySteps
 			? ['a goal without an amount', ['name', 'dueDay', 'steps']]
-			: ['a goal with an amount', ['name', 'dueDay', 'target', 'unit', 'steps']]
+			: ['a goal with an amount', ['name', 'dueDay', 'start', 'target', 'unit', 'steps']]
 	}[kind] as [string, string[]];
 	const other = Object.keys(sent).find((field) => !['kind', 'tracker', ...fields].includes(field));
 	if (other) error(400, `“${other}” doesn’t apply to ${what}.`);
 }
 
 /** What was sent, as the form on the page sends it. */
-function formOf({ name, unit, target, dueDay, missingIsZero = false }: Sent): FormData {
+function formOf({ name, unit, start, target, dueDay, missingIsZero = false }: Sent): FormData {
 	if (typeof missingIsZero !== 'boolean') error(400, '“missingIsZero” is true or false.');
 	const form = new FormData();
 	form.set('name', textOf('name', name));
 	form.set('unit', textOf('unit', unit));
 	form.set('amount', asText(target));
+	if (start !== undefined) {
+		form.set('way', 'number');
+		form.set('start', asText(start));
+	}
 	form.set('dueDay', textOf('dueDay', dueDay ?? undefined));
 	if (missingIsZero) form.set('missingIsZero', 'on');
 	return form;

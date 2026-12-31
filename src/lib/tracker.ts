@@ -31,6 +31,11 @@ export interface Tracker {
 	/** An area of life the person named for a goal, such as Money, or empty. */
 	area: string;
 	archivedDay: string | null;
+	/**
+	 * Where a number starts that's measured, such as a weight, on its way up or down to the target. Null for a goal whose
+	 * entries add up, and for everything else.
+	 */
+	start: number | null;
 	/** Whether a day without an entry counts as 0. Otherwise it's left out. */
 	missingIsZero: boolean;
 	/** Oldest first. Each applies from its day until the next one. */
@@ -50,6 +55,17 @@ export function targetOn(tracker: Pick<Tracker, 'targets' | 'steps'>, day: strin
 	if (countsSteps(tracker)) return tracker.steps.length;
 	const { targets } = tracker;
 	return (targets.findLast((target) => target.fromDay <= day) ?? targets[0]).amount;
+}
+
+/** What a goal is reached by: finished steps, a total that's added up, or a number that's measured. */
+export type ReachedBy = 'steps' | 'total' | 'number';
+export const reachedBy = (goal: Pick<Tracker, 'targets' | 'start'>): ReachedBy =>
+	countsSteps(goal) ? 'steps' : goal.start === null ? 'total' : 'number';
+
+/** How much of the way to the target `amount` is, from 0. A number can go down, and is at 0 on the wrong side of its start. */
+export function shareOf({ start }: Pick<Tracker, 'start'>, amount: number, target: number): number {
+	const from = start ?? 0;
+	return Math.max(0, (amount - from) / (target - from));
 }
 
 /** What to show when there's no room for another one, given what's in use. */

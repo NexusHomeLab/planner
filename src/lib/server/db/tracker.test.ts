@@ -51,6 +51,7 @@ const changes: TrackerChanges = {
 	unit: 'glasses',
 	dueDay: null,
 	area: '',
+	start: null,
 	missingIsZero: false,
 	amount: 8,
 	stepNames: new Map(),
@@ -93,6 +94,7 @@ test('every kind of tracker comes back as it was created', () => {
 		examples.map((example, index) => {
 			const { amount, ...rest } = example as typeof example & { amount: number };
 			return {
+				start: null,
 				...rest,
 				id: index + 1,
 				startDay: '2026-07-06',

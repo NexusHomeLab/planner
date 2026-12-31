@@ -25,7 +25,7 @@ import {
 	type Tracked,
 	type View
 } from '#lib/review.ts';
-import { countsSteps } from '#lib/tracker.ts';
+import { reachedBy } from '#lib/tracker.ts';
 import { listEntries } from './db/entry.ts';
 import { firstMoodDay, listMoods } from './db/mood.ts';
 import { listRebuilds } from './db/goal.ts';
@@ -128,18 +128,24 @@ export function reviewPeriod(
 				({ tracker, entries }) => !isStar(reachedDay(tracker, entries, span.until), span.first)
 			)
 			.map(({ tracker, entries }) => {
-				const { reached, target, pace, daysLeft } = goalProgress(tracker, entries, span.until);
-				const { id, name, unit } = tracker;
+				const { reached, target, share, pace, daysLeft } = goalProgress(
+					tracker,
+					entries,
+					span.until
+				);
+				const { id, name, unit, start } = tracker;
 				return {
 					id,
 					name,
 					unit,
-					value: reached,
+					reachedBy: reachedBy(tracker),
+					start,
+					reached,
 					target,
+					share,
 					pace,
 					daysLeft,
-					fell: fellDay(tracker, span.until, rebuilds.get(id)),
-					hasSteps: countsSteps(tracker)
+					fell: fellDay(tracker, span.until, rebuilds.get(id))
 				};
 			})
 	};

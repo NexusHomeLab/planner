@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
 	fellDay,
 	isLateStep,
+	measurements,
 	milestones,
 	reachedDay,
 	runningTotals,
@@ -106,6 +107,7 @@ test('each check-in has the total after it, also when something was taken out', 
 test('a goal is reached when its last step is done or its total gets to the target', () => {
 	const steps = {
 		startDay: '2026-12-01',
+		start: null,
 		targets: [],
 		steps: [step('2026-12-20'), step('2026-12-12')]
 	};
@@ -130,4 +132,40 @@ test('a goal is reached when its last step is done or its total gets to the targ
 	// The bike is bought after that.
 	expect(reachedDay(goal(900), entries, '2026-12-30')).toBe('2026-12-10');
 	expect(reachedDay(goal(901), entries, '2026-12-30')).toBeNull();
+});
+
+test('a number that goes down is reached at or below the target, and stays reached', () => {
+	const goal = {
+		startDay: '2026-12-01',
+		start: 190,
+		targets: [{ fromDay: '2026-12-01', amount: 175 }],
+		steps: []
+	};
+	const entries = new Map([
+		['2026-12-20', 176],
+		['2026-12-10', 175],
+		['2026-12-05', 180]
+	]);
+	expect(reachedDay(goal, entries, '2026-12-09')).toBeNull();
+	expect(reachedDay(goal, entries, '2026-12-30')).toBe('2026-12-10');
+	expect(reachedDay({ ...goal, start: 170 }, entries, '2026-12-09')).toBe('2026-12-05');
+	expect(milestones('2026-12-01', '2026-12-25', 175, 190).map(({ amount }) => amount)).toEqual([
+		...[186.3, 182.5, 178.8, 175]
+	]);
+	expect(steadyPace(184, 175, 0.5, 190)).toEqual({ amount: 182.5, ahead: -1.5 });
+	expect(steadyPace(180, 175, 0.5, 190)).toEqual({ amount: 182.5, ahead: 2.5 });
+});
+
+test('the average is of what was measured in 7 days, not of the days between', () => {
+	const entries = new Map([
+		['2026-12-08', 182],
+		['2026-12-01', 190],
+		['2026-12-07', 186],
+		['2026-11-30', 200]
+	]);
+	expect(measurements(entries, '2026-12-01', '2026-12-08')).toEqual([
+		{ day: '2026-12-01', amount: 190, average: 190 },
+		{ day: '2026-12-07', amount: 186, average: 188 },
+		{ day: '2026-12-08', amount: 182, average: 184 }
+	]);
 });

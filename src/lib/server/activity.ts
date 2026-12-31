@@ -34,7 +34,18 @@ const safeFields = [
 ];
 /** The same for creating and changing trackers. They have names here that would be a mistake elsewhere. */
 const trackerFields = [
-	...['tracker', 'kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero'],
+	...[
+		'tracker',
+		'kind',
+		'name',
+		'unit',
+		'start',
+		'target',
+		'period',
+		'dueDay',
+		'steps',
+		'missingIsZero'
+	],
 	...['archived', 'archivedDay', 'daysLogged']
 ];
 const labelFields = ['kind', 'add', 'rename', 'remove', 'feelings', 'tags'];

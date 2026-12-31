@@ -119,7 +119,7 @@
 					</div>
 					{#each data.budgets as budget (`${data.day} ${budget.id}`)}
 						<TotalRow
-							row={budget}
+							row={{ ...budget, share: budget.value / budget.target }}
 							day={data.day}
 							{keepDay}
 							oneDay={budget.period !== 'day'}

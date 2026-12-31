@@ -1,5 +1,5 @@
 import { daysBetween, periodAround } from './day.ts';
-import { countsSteps, targetOn, type Step, type Tracker } from './tracker.ts';
+import { countsSteps, shareOf, targetOn, type Step, type Tracker } from './tracker.ts';
 
 /** A tracker's totals by day. A day that isn't in it has no entry. */
 export type Entries = ReadonlyMap<string, number>;
@@ -49,8 +49,11 @@ export function budgetProgress(budget: Tracker, entries: Entries, day: string): 
 }
 
 export interface GoalProgress {
-	reached: number;
+	/** A total or a number of steps, or what was measured last. Null if that's still nothing. */
+	reached: number | null;
 	target: number;
+	/** How much of the way that is, from 0. It's more than 1 past the target. */
+	share: number;
 	/** How much of the time until the due day has passed, from 0 to 1. */
 	pace: number | null;
 	/** Negative once the due day has passed. */
@@ -58,16 +61,26 @@ export interface GoalProgress {
 	nextStep: Step | null;
 }
 
+function lastMeasured(entries: Entries, first: string, last: string): number | null {
+	const days = [...entries.keys()].filter((day) => day >= first && day <= last);
+	return days.length ? entries.get(days.reduce((a, b) => (a > b ? a : b)))! : null;
+}
+
 /** Everything towards the goal up to and including `day`. */
 export function goalProgress(goal: Tracker, entries: Entries, day: string): GoalProgress {
 	const { startDay, dueDay, steps } = goal;
 	const daysLeft = dueDay ? daysBetween(day, dueDay) : null;
 	const gone = daysBetween(startDay, day);
+	const target = targetOn(goal, day);
+	const reached = countsSteps(goal)
+		? steps.filter((step) => step.finishedDay && step.finishedDay <= day).length
+		: goal.start === null
+			? total(entries, startDay, day)
+			: lastMeasured(entries, startDay, day);
 	return {
-		reached: countsSteps(goal)
-			? steps.filter((step) => step.finishedDay && step.finishedDay <= day).length
-			: total(entries, startDay, day),
-		target: targetOn(goal, day),
+		reached,
+		target,
+		share: reached === null ? 0 : shareOf(goal, reached, target),
 		pace: daysLeft === null ? null : daysLeft <= 0 ? 1 : gone / (gone + daysLeft),
 		daysLeft,
 		nextStep: steps.find((step) => !step.finishedDay) ?? null

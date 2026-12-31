@@ -57,6 +57,18 @@ test('setting a total twice gives the same, and adding adds', () => {
 	expect(send(logAmount, { ...sent, day: '2026-07-09' })).toMatchObject({ before: null, after: 3 });
 });
 
+test('a number that’s measured is only set', () => {
+	const weight = { name: 'Weight', unit: 'lb', rule: 'reach', period: null, dueDay: null } as const;
+	const tracker = createTracker(
+		db,
+		userId,
+		{ ...weight, missingIsZero: false, start: 190, amount: 175 },
+		'2026-07-06'
+	);
+	expect(send(logAmount, { tracker, set: 184 })).toMatchObject({ after: 184 });
+	expect(() => send(logAmount, { tracker, add: 1 })).toThrow(refused(400, 'Send it as “set”'));
+});
+
 test('a total can be put back, also when there was none', () => {
 	send(logAmount, { tracker: ids.budget, set: 0 });
 	for (const set of [0, null]) {

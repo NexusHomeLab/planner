@@ -54,14 +54,18 @@ export function parseNewTracker(form: FormData): NewTracker {
 		period,
 		dueDay: kind === 'goal' ? parseDueDay(form) : null,
 		area: kind === 'goal' ? parseArea(form) : '',
+		start: kind === 'goal' && text(form, 'way') === 'number' ? parseStart(form) : null,
 		missingIsZero: kind === 'budget' && form.has('missingIsZero')
 	};
 	const steps = kind === 'goal' ? parseSteps(form) : [];
-	if (steps.length > 0 && !text(form, 'amount')) return { ...common, unit: '', steps };
+	if (steps.length > 0 && common.start === null && !text(form, 'amount'))
+		return { ...common, unit: '', steps };
+	const amount = parseTarget(form, common);
+	needWay(common.start, amount);
 	return {
 		...common,
 		unit: isWeeklyHabit(common) ? '' : parseUnit(form),
-		amount: parseTarget(form, common),
+		amount,
 		...(kind === 'goal' && { steps })
 	};
 }
@@ -78,14 +82,18 @@ export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
 	if (onlySteps && left.length + newSteps.length === 0) {
 		throw new FormError('Keep at least one step.');
 	}
+	const amount = onlySteps ? null : parseTarget(form, tracker);
+	const start = tracker.start !== null && form.has('start') ? parseStart(form) : tracker.start;
+	if (amount !== null) needWay(start, amount);
 	return {
 		name: parseName(form),
+		start,
 		unit: onlySteps || isWeeklyHabit(tracker) ? '' : parseUnit(form),
 		dueDay: tracker.rule === 'reach' ? parseDueDay(form) : null,
 		// The API doesn't send it.
 		area: tracker.rule === 'reach' && form.has('area') ? parseArea(form) : tracker.area,
 		missingIsZero: tracker.rule === 'under' && form.has('missingIsZero'),
-		amount: onlySteps ? null : parseTarget(form, tracker),
+		amount,
 		everyDay: form.has('everyDay'),
 		stepDays: new Map(
 			tracker.steps.flatMap(({ id, name }) => {
@@ -96,6 +104,16 @@ export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
 		stepNames,
 		newSteps
 	};
+}
+
+function parseStart(form: FormData): number {
+	if (!text(form, 'start')) throw new FormError('Enter where it starts.');
+	return parseAmount(text(form, 'start'));
+}
+
+/** Otherwise there would be nothing to do, and no way to say how far it is. */
+function needWay(start: number | null, target: number): void {
+	if (start === target) throw new FormError('Choose a target that isn’t where it starts.');
 }
 
 type RuleAndPeriod = Pick<Tracker, 'rule' | 'period'>;

@@ -13,6 +13,7 @@ function tracker(changes: Partial<Tracker>, amount = 1): Tracker {
 		dueDay: null,
 		archivedDay: null,
 		area: '',
+		start: null,
 		missingIsZero: false,
 		targets: [{ fromDay: '2026-07-06', amount }],
 		steps: [],
@@ -97,12 +98,33 @@ test('a goal counts everything since its start, up to that day', () => {
 	expect(goalProgress(books, entries, '2026-07-11')).toEqual({
 		reached: 2,
 		target: 5,
+		share: 0.4,
 		pace: 0.25,
 		daysLeft: 15,
 		nextStep: null
 	});
 	expect(goalProgress(books, entries, '2026-07-28')).toMatchObject({ pace: 1, daysLeft: -2 });
 	expect(goalProgress({ ...books, dueDay: null }, entries, '2026-07-11').pace).toBeNull();
+});
+
+test('a goal about a number has the last one, and how much of the way that is', () => {
+	const weight = tracker({ rule: 'reach', period: null, start: 190 }, 175);
+	const entries = new Map([
+		['2026-07-12', 192],
+		['2026-07-10', 184],
+		['2026-07-07', 187]
+	]);
+	const at = (day: string) => {
+		const { reached, share } = goalProgress(weight, entries, day);
+		return [reached, share];
+	};
+	expect(at('2026-07-06')).toEqual([null, 0]);
+	expect(at('2026-07-08')).toEqual([187, 0.2]);
+	expect(at('2026-07-11')).toEqual([184, 0.4]);
+	// Above the start isn't less than nothing.
+	expect(at('2026-07-12')).toEqual([192, 0]);
+	const up = { ...weight, start: 10, targets: [{ fromDay: '2026-07-06', amount: 210 }] };
+	expect(goalProgress(up, new Map([['2026-07-07', 60]]), '2026-07-08').share).toBe(0.25);
 });
 
 test('a goal with steps counts the finished ones', () => {

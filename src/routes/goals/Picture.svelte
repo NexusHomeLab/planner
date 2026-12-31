@@ -7,7 +7,9 @@
 	let { goal, wide }: { goal: PageData['goals'][number]; wide: boolean } = $props();
 
 	const { width, height } = $derived(pictureSize(wide));
-	const share = $derived(goal.reached / goal.target);
+	const share = $derived(goal.share);
+	/** A number that's measured goes up and down all the time, so its road doesn't break. */
+	const highest = $derived(goal.start === null ? goal.highest / goal.target : share);
 	const id = $derived(`${wide ? 'wide' : 'narrow'}-${goal.id}`);
 </script>
 
@@ -25,7 +27,7 @@
 	aria-hidden="true"
 >
 	{#if goal.fell}
-		{const ruin = $derived(drawRuin(goal.reached, wide))}
+		{const ruin = $derived(drawRuin(goal.reached ?? 0, wide))}
 		<!-- A trace of the arch, as it would be. -->
 		{#each drawArch(goal.steps.length, wide).stones as { d }, i (i)}<path
 				{d}
@@ -42,7 +44,7 @@
 				transform="translate({x} {y}) rotate({turn})"
 			/>
 		{/each}
-	{:else if !goal.byAmount}
+	{:else if goal.reachedBy === 'steps'}
 		{const arch = $derived(drawArch(goal.steps.length, wide))}
 		{const laid = $derived(stonesLaid(share, arch.stones.length))}
 		<!-- With more steps than stones, each late one still cracks one. -->
@@ -70,11 +72,7 @@
 		{/each}
 	{:else}
 		{const road = $derived(
-			drawRoad(
-				{ share, highest: goal.highest / goal.target, pace: goal.pace },
-				goal.milestones.length,
-				wide
-			)
+			drawRoad({ share, highest, pace: goal.pace }, goal.milestones.length, wide)
 		)}
 		<g fill="none">
 			<path d={road.road} class="edge" stroke-width={road.thickness + 1.8} />

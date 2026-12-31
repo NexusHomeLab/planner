@@ -7,7 +7,7 @@ const today = '2026-12-28';
 const none = new Map<string, number>();
 const tracker = (changes: Partial<Tracker>, amount = 1): Tracker => ({
 	...{ id: 1, name: '', unit: '', rule: 'at_least', period: 'day', startDay: '2026-12-01' },
-	...{ dueDay: null, area: '', archivedDay: null, missingIsZero: false, steps: [] },
+	...{ dueDay: null, area: '', archivedDay: null, start: null, missingIsZero: false, steps: [] },
 	targets: [{ fromDay: '2026-12-01', amount }],
 	...changes
 });

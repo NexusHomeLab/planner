@@ -4,6 +4,7 @@
 	import { addDays } from '#lib/day.ts';
 	import { keepFocus } from '#lib/keep-focus.ts';
 	import ChangeField from './ChangeField.svelte';
+	import MeasuredField from './MeasuredField.svelte';
 	import type { PageData } from './$types';
 
 	/** Logs what was forgotten on an earlier day: a change of the amount, or a step that was finished. */
@@ -28,13 +29,33 @@
 	</div>
 {/snippet}
 
-{#if goal.startDay < today && (goal.byAmount || open.length)}
+{#if goal.startDay < today && (goal.reachedBy !== 'steps' || open.length)}
 	<details>
 		<summary>Log for an earlier day</summary>
-		{#if goal.byAmount}
+		{#if goal.reachedBy === 'number'}
 			<form
 				method="POST"
-				action="?/setTotal"
+				action="?/measure"
+				aria-label="Earlier measurement for {goal.name}"
+				{@attach enhance(keepFocus())}
+			>
+				<input type="hidden" name="tracker" value={goal.id} />
+				{@render day('measured')}
+				<div>
+					<label for="measurement-{goal.id}">Measured</label>
+					<MeasuredField
+						id="measurement-{goal.id}"
+						unit={goal.unit}
+						describedby="clear-{goal.id}"
+					/>
+				</div>
+				<small id="clear-{goal.id}">Leave it empty to remove what’s there for that day.</small>
+				<button class="pill">Save</button>
+			</form>
+		{:else if goal.reachedBy === 'total'}
+			<form
+				method="POST"
+				action="?/changeTotal"
 				aria-label="Earlier check-in for {goal.name}"
 				{@attach enhance(keepFocus())}
 			>
@@ -76,7 +97,7 @@
 		padding: 6px 0 12px;
 	}
 
-	button {
+	:is(button, small) {
 		grid-column: 1 / -1;
 	}
 </style>

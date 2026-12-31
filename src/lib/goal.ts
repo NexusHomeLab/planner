@@ -1,6 +1,6 @@
 import { addDays, daysBetween, periodAround } from './day.ts';
 import { formatNear } from './format.ts';
-import { countsSteps, targetOn, type Step, type Tracker } from './tracker.ts';
+import { countsSteps, shareOf, targetOn, type Step, type Tracker } from './tracker.ts';
 
 /** A part of a goal with an amount. */
 export interface Milestone {
@@ -9,13 +9,27 @@ export interface Milestone {
 	day: string | null;
 }
 
+/** For what's calculated from measurements: 181.43 lb says more than a scale does. */
+const measured = (amount: number) =>
+	Math.abs(amount) >= 100 ? Math.round(amount * 10) / 10 : cents(amount);
+
 /**
- * Equal parts of the target. With a due day there's one for each month from the start, for each week if that's less than
- * two months, or for each quarter if it's more than a year. Without one, there are four.
+ * Equal parts of the way from the start to the target. With a due day there's one for each month from the start, for each
+ * week if that's less than two months, or for each quarter if it's more than a year. Without one, there are four.
  */
-export function milestones(startDay: string, dueDay: string | null, target: number): Milestone[] {
+export function milestones(
+	startDay: string,
+	dueDay: string | null,
+	target: number,
+	start: number | null = null
+): Milestone[] {
+	const from = start ?? 0;
+	const round = start === null ? cents : measured;
 	const days = dueDay ? [...endsBetween(startDay, dueDay), dueDay] : [null, null, null, null];
-	return days.map((day, i) => ({ amount: cents((target * (i + 1)) / days.length), day }));
+	return days.map((day, i) => ({
+		amount: round(from + ((target - from) * (i + 1)) / days.length),
+		day
+	}));
 }
 
 /** The last day of every week, month or quarter, from the first day until the day before the last one. */
@@ -43,11 +57,18 @@ export function spreadDays(first: string, last: string, count: number): string[]
  * How a goal with an amount compares to a steady pace from its first day to its due day. `pace` is how much of that time
  * has passed, from 0 to 1.
  */
-export function steadyPace(reached: number, target: number, pace: number) {
-	const exact = target * pace;
+export function steadyPace(
+	reached: number,
+	target: number,
+	pace: number,
+	start: number | null = null
+) {
+	const from = start ?? 0;
+	const round = start === null ? cents : measured;
+	const exact = from + (target - from) * pace;
 	/** Cents don't matter in a pace of hundreds. */
-	const amount = exact >= 100 ? Math.round(exact) : cents(exact);
-	return { amount, ahead: cents(reached - amount) };
+	const amount = start === null && exact >= 100 ? Math.round(exact) : round(exact);
+	return { amount, ahead: cents(target < from ? amount - reached : reached - amount) };
 }
 
 /** How many days after its date a late step can still be finished. The goal falls on the day after those. */
@@ -118,18 +139,40 @@ export function runningTotals(entries: ReadonlyMap<string, number>, startDay: st
 		.map(([logged, amount]) => ({ day: logged, amount, total: (total = cents(total + amount)) }));
 }
 
+/** What was measured on each day, and the average of it and the 6 days before, up to `day`. */
+export function measurements(entries: ReadonlyMap<string, number>, startDay: string, day: string) {
+	const days = [...entries]
+		.filter(([logged]) => logged >= startDay && logged <= day)
+		.sort(([a], [b]) => (a < b ? -1 : 1));
+	return days.map(([logged, amount]) => {
+		const week = days.filter(([other]) => other <= logged && other > addDays(logged, -7));
+		const sum = week.reduce((sum, [, amount]) => sum + amount, 0);
+		return { day: logged, amount, average: measured(sum / week.length) };
+	});
+}
+
 /**
- * The day a goal was reached, or null if it wasn't by `day`: when its last step was finished, or its total first got to the
- * target. Taking money out afterwards doesn't undo it, but a higher target does.
+ * The day a goal was reached, or null if it wasn't by `day`: when its last step was finished, or its total or number first
+ * got to the target. Taking money out afterwards doesn't undo it, but a higher target does.
  */
 export function reachedDay(
-	goal: Pick<Tracker, 'steps' | 'targets' | 'startDay'>,
+	goal: Pick<Tracker, 'steps' | 'targets' | 'startDay' | 'start'>,
 	entries: ReadonlyMap<string, number>,
 	day: string
 ): string | null {
 	if (!countsSteps(goal)) {
-		const totals = runningTotals(entries, goal.startDay, day);
-		return totals.find(({ total }) => total >= targetOn(goal, day))?.day ?? null;
+		const values =
+			goal.start === null
+				? runningTotals(entries, goal.startDay, day).map(({ day, total }) => ({
+						day,
+						value: total
+					}))
+				: measurements(entries, goal.startDay, day).map(({ day, amount }) => ({
+						day,
+						value: amount
+					}));
+		const target = targetOn(goal, day);
+		return values.find(({ value }) => shareOf(goal, value, target) >= 1)?.day ?? null;
 	}
 	const days = goal.steps.map(({ finishedDay }) => finishedDay);
 	if (days.some((finished) => finished === null || finished > day)) return null;

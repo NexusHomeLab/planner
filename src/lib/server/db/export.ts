@@ -52,7 +52,7 @@ export const sheets = {
 		title: 'Trackers',
 		query: `SELECT tracker.name,
 				CASE rule WHEN 'at_least' THEN 'habit' WHEN 'under' THEN 'budget' ELSE 'goal' END AS kind,
-				period, unit, area, start_day, due_day, archived_day, from_day AS target_from, amount AS target
+				period, unit, area, start_day, due_day, archived_day, start AS starts_at, from_day AS target_from, amount AS target
 			FROM tracker LEFT JOIN tracker_target ON tracker_id = tracker.id
 			WHERE user_id = :userId ORDER BY tracker.id, from_day`
 	},

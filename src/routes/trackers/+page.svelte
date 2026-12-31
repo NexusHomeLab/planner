@@ -151,6 +151,29 @@
 						</datalist>
 					</div>
 					{#if data.kind === 'goal'}
+						<div class="wide">
+							<span id="way" class="label">How it goes</span>
+							<div class="segments" role="radiogroup" aria-labelledby="way">
+								<label><input type="radio" name="way" value="total" checked /> Add up</label>
+								<label><input type="radio" name="way" value="number" /> Reach a number</label>
+							</div>
+						</div>
+						<div class="wide start">
+							<label for="start">Starts at</label>
+							<input
+								id="start"
+								name="start"
+								type="number"
+								inputmode="decimal"
+								min="0"
+								step="any"
+								aria-describedby="start-hint"
+							/>
+							<small id="start-hint">
+								For something you measure, such as a weight. The amount is where it should get to,
+								up or down.
+							</small>
+						</div>
 						<div>
 							<label for="dueDay">By (optional)</label>
 							<DateField today={data.today} id="dueDay" name="dueDay" min={data.today} />
@@ -209,6 +232,11 @@
 </main>
 
 <style>
+	/* Only a number that's measured has a start. Without JavaScript too. */
+	form:not(:has([value='number']:checked)) .start {
+		display: none;
+	}
+
 	nav {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -10,7 +10,14 @@ function tracked(tracker: Partial<Tracker>, entries: Record<string, number> = {}
 	return {
 		tracker: {
 			...{ id: 1, name: 'Walk', unit: 'km', rule: 'at_least', period: 'day', dueDay: null },
-			...{ startDay: '2026-07-01', archivedDay: null, area: '', missingIsZero: false, steps: [] },
+			...{
+				startDay: '2026-07-01',
+				archivedDay: null,
+				area: '',
+				start: null,
+				missingIsZero: false,
+				steps: []
+			},
 			targets: [{ fromDay: '2026-07-01', amount: 5 }],
 			...tracker
 		},

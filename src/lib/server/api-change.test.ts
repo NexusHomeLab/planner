@@ -201,6 +201,18 @@ test('a goal can have an amount and steps, also when the amount comes later', ()
 	expect(changed.after.steps).toHaveLength(after.steps.length);
 });
 
+test('a goal about a number has a start', () => {
+	const weight = { kind: 'goal', name: 'Weight', unit: 'lb', start: 190, target: 175 };
+	const { tracker, after } = create(weight);
+	expect(after).toMatchObject({ reachedBy: 'number', start: 190, target: 175, unit: 'lb' });
+	expect(edit({ tracker, target: 170 }).after).toMatchObject({ start: 190, target: 170 });
+	expect(edit({ tracker, start: 188 }).after).toMatchObject({ start: 188, target: 170 });
+	expect(() => edit({ tracker, target: 188 })).toThrow(refused(400, 'isn’t where it starts'));
+	const { tracker: total } = create({ kind: 'goal', name: 'Bike', target: 500 });
+	expect(() => edit({ tracker: total, start: 5 })).toThrow(refused(400, 'created with one'));
+	expect(() => create({ ...habit, start: 5 })).toThrow(refused(400, '“start” doesn’t apply'));
+});
+
 test('changes have the page’s limits, and only fields that apply', () => {
 	const ids = [habit, budget, goal].map((sent) => create(sent).tracker);
 	const before = listTrackers(db, userId);

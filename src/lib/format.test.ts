@@ -13,6 +13,7 @@ import {
 	formatWeek,
 	formatWeekday,
 	formatMonths,
+	goalAmounts,
 	goalStatus
 } from './format.ts';
 import type { Tracker } from './tracker.ts';
@@ -95,6 +96,7 @@ const tracker: Tracker = {
 	dueDay: null,
 	archivedDay: null,
 	area: '',
+	start: null,
 	missingIsZero: false,
 	targets: [{ fromDay: '2026-07-06', amount: 1 }],
 	steps: []
@@ -107,6 +109,10 @@ test.each<[Partial<Tracker>, string]>([
 	[{ ...target(3), period: 'week' }, '3 days a week'],
 	[{ ...target(240), rule: 'under', period: 'month', unit: '$' }, 'Under $240 a month'],
 	[{ ...target(5), rule: 'reach', period: null, unit: 'books' }, 'Reach 5 books'],
+	[
+		{ ...target(175), rule: 'reach', period: null, unit: 'lb', start: 190 },
+		'From 190 lb to 175 lb'
+	],
 	[
 		{
 			rule: 'reach',
@@ -123,24 +129,37 @@ test.each<[Partial<Tracker>, string]>([
 
 test.each([
 	[
-		{ value: 3, target: 5, unit: '', daysLeft: 93, hasSteps: true },
+		{ reached: 3, target: 5, unit: '', daysLeft: 93, reachedBy: 'steps' },
 		'60%',
 		'3 of 5 steps, 93 days left'
 	],
-	[{ value: 0, target: 1, unit: '', daysLeft: 1, hasSteps: true }, '0%', '0 of 1 step, 1 day left'],
 	[
-		{ value: 2500, target: 2000, unit: '$', daysLeft: 0, hasSteps: false },
+		{ reached: 0, target: 1, unit: '', daysLeft: 1, reachedBy: 'steps' },
+		'0%',
+		'0 of 1 step, 1 day left'
+	],
+	[
+		{ reached: 2500, target: 2000, unit: '$', daysLeft: 0, reachedBy: 'total' },
 		'100%',
 		'$2,500 of $2,000, due today'
 	],
 	[
-		{ value: 4.99, target: 5, unit: 'books', daysLeft: -2, hasSteps: false },
+		{ reached: 4.99, target: 5, unit: 'books', daysLeft: -2, reachedBy: 'total' },
 		'99%',
 		'4.99 of 5 books, due 2 days ago'
 	],
-	[{ value: 1, target: 3, unit: 'trips', daysLeft: null, hasSteps: false }, '33%', '1 of 3 trips']
-])('%j is %s, %s', (goal, headline, detail) => {
-	expect(goalStatus({ ...goal, fell: null }, '2026-12-31')).toEqual({ headline, detail });
+	[
+		{ reached: 1, target: 3, unit: 'trips', daysLeft: null, reachedBy: 'total' },
+		'33%',
+		'1 of 3 trips'
+	]
+] as const)('%j is %s, %s', (goal, headline, detail) => {
+	expect(
+		goalStatus(
+			{ ...goal, start: null, share: goal.reached / goal.target, fell: null },
+			'2026-12-31'
+		)
+	).toEqual({ headline, detail });
 });
 
 test('months have a year each if it isn’t the same one', () => {
@@ -149,8 +168,23 @@ test('months have a year each if it isn’t the same one', () => {
 	expect(formatMonths('2026-08-03', '2026-08-31')).toBe('August 2026');
 });
 
+test('a goal about a number says where it is, and from where to where', () => {
+	const goal = { target: 175, unit: 'lb', start: 190, reachedBy: 'number' } as const;
+	expect(goalAmounts({ ...goal, reached: 184.5 })).toBe('184.5 lb, from 190 lb to 175 lb');
+	expect(goalAmounts({ ...goal, reached: null })).toBe('Nothing measured, from 190 lb to 175 lb');
+});
+
 test('a goal that fell has no days left', () => {
-	const goal = { value: 1, target: 4, unit: '', daysLeft: 60, hasSteps: true, fell: '2026-12-08' };
+	const goal = {
+		reached: 1,
+		target: 4,
+		unit: '',
+		daysLeft: 60,
+		reachedBy: 'steps',
+		fell: '2026-12-08',
+		start: null,
+		share: 0.25
+	} as const;
 	expect(goalStatus(goal, '2026-12-31').detail).toBe('1 of 4 steps, fell on 8 December');
 });
 
