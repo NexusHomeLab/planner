@@ -18,7 +18,7 @@ async function add(page: Page, kind: string, fields: Record<string, string>, per
 	for (const [label, value] of Object.entries(fields)) {
 		await page.getByLabel(label, { exact: true }).fill(value);
 	}
-	if (period) await page.getByLabel('Every').selectOption(period);
+	if (period) await page.getByRole('radio', { name: period }).check();
 	await page.getByRole('button', { name: 'Start' }).click();
 	await expect(page.getByRole('listitem').filter({ hasText: fields.Name })).toBeVisible();
 }

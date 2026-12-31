@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { describe } from '#lib/format.ts';
@@ -152,7 +153,7 @@
 					{#if data.kind === 'goal'}
 						<div>
 							<label for="dueDay">By (optional)</label>
-							<input id="dueDay" name="dueDay" type="date" min={data.today} />
+							<DateField today={data.today} id="dueDay" name="dueDay" min={data.today} />
 						</div>
 						<AreaField areas={areasOf(data.trackers)} />
 						<div class="wide">
@@ -164,12 +165,15 @@
 						</div>
 					{:else}
 						<div>
-							<label for="period">Every</label>
-							<select id="period" name="period">
-								<option>day</option>
-								<option>week</option>
-								{#if data.kind === 'budget'}<option>month</option>{/if}
-							</select>
+							<span id="period" class="label">Every</span>
+							<div class="segments" role="radiogroup" aria-labelledby="period">
+								{#each data.kind === 'budget' ? ['day', 'week', 'month'] : ['day', 'week'] as period (period)}
+									<label>
+										<input type="radio" name="period" value={period} checked={period === 'day'} />
+										{period}
+									</label>
+								{/each}
+							</div>
 						</div>
 					{/if}
 					{#if data.kind === 'habit'}

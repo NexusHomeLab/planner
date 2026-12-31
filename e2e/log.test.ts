@@ -36,7 +36,7 @@ for (const javaScriptEnabled of [true, false]) {
 
 			await page.getByRole('link', { name: 'Coffee' }).click();
 			await page.getByLabel('Text').fill('Tea');
-			await page.getByLabel('Kind').selectOption('Note');
+			await page.getByRole('radio', { name: 'Note' }).check();
 			await page.getByRole('button', { name: 'Save' }).click();
 			await expect(page).toHaveURL('/log');
 			await expect(entries.nth(1)).toHaveText(/Note: Tea/);

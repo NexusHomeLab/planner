@@ -1,6 +1,7 @@
 /* Colours from docs/design/mockup.html: marble by day, porphyry by night, and bronze. */
 :root {
 	color-scheme: light dark;
+	scrollbar-color: var(--edge) transparent;
 	--head: 'Marcellus', Georgia, serif;
 	--body: 'Commissioner Variable', system-ui, sans-serif;
 	--radius: 3px;
@@ -135,6 +136,7 @@
 
 * {
 	box-sizing: border-box;
+	scrollbar-width: thin;
 }
 
 body {
@@ -170,7 +172,8 @@ button {
 	cursor: pointer;
 }
 
-label {
+label,
+.label {
 	display: block;
 	margin-bottom: 6px;
 	font-weight: 600;
@@ -185,6 +188,98 @@ textarea {
 	border: 1px solid var(--edge);
 	border-radius: var(--radius);
 	background: var(--field);
+}
+
+/* Closed, a menu or a date looks the same everywhere. A phone then opens its own list or wheel. */
+select,
+input[type='date'] {
+	min-width: 0;
+	appearance: none;
+	text-align: start;
+}
+
+input::-webkit-date-and-time-value {
+	text-align: start;
+}
+
+select {
+	padding-right: 36px;
+	background:
+		linear-gradient(to bottom right, var(--mute) 50%, transparent 50%) right 15px center / 6px 6px
+			no-repeat,
+		linear-gradient(to bottom left, var(--mute) 50%, transparent 50%) right 21px center / 6px 6px
+			no-repeat,
+		var(--field);
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+
+/* Where the browser allows it, the open list is ours too. */
+@supports (appearance: base-select) {
+	select,
+	::picker(select) {
+		appearance: base-select;
+	}
+
+	select {
+		align-items: center;
+		padding-right: 16px;
+		background: var(--field);
+		white-space: nowrap;
+	}
+
+	select::picker-icon {
+		flex: none;
+		width: 9px;
+		height: 9px;
+		margin-top: -5px;
+		border: solid var(--mute);
+		border-width: 0 1.7px 1.7px 0;
+		content: '';
+		rotate: 45deg;
+	}
+
+	::picker(select) {
+		max-height: min(320px, 60vh);
+		margin-block: 6px;
+		padding: 6px 0;
+		border: 1px solid var(--edge);
+		border-radius: var(--radius);
+		background: var(--card);
+		color: var(--ink);
+		box-shadow: 0 10px 30px #0002;
+	}
+
+	optgroup {
+		color: var(--mute);
+		font: 400 17px var(--head);
+	}
+
+	option {
+		gap: 10px;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 14px;
+		color: var(--ink);
+		font: 16px/1.3 var(--body);
+		white-space: normal;
+	}
+
+	option:is(:hover, :focus) {
+		background: var(--soft);
+	}
+
+	option:checked {
+		font-weight: 600;
+	}
+
+	option::checkmark {
+		width: 8px;
+		height: 8px;
+		background: var(--accent);
+		content: '';
+		rotate: 45deg;
+	}
 }
 
 textarea {
@@ -380,10 +475,12 @@ a.pill {
 	border-radius: var(--radius);
 }
 
-.segments > :is(a, button) {
+.segments > :is(a, button, label) {
+	position: relative;
 	display: grid;
 	flex: auto;
 	min-height: 44px;
+	margin: 0;
 	padding: 0 16px;
 	place-items: center;
 	color: inherit;
@@ -392,9 +489,24 @@ a.pill {
 	white-space: nowrap;
 }
 
-.segments > :is([aria-pressed='true'], [aria-current]) {
+.segments > :is([aria-pressed='true'], [aria-current], :has(:checked)) {
 	background: var(--accent);
 	color: var(--on-accent);
+}
+
+/* The choice itself, over its name. */
+.segments input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.segments label:has(:focus-visible) {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
 }
 
 summary {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { formatDay } from '#lib/format.ts';
+	import { logKinds } from '#lib/log.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -22,11 +23,15 @@
 			></textarea>
 		</div>
 		<div>
-			<label for="kind">Kind</label>
-			<select id="kind" name="kind" value={data.entry.kind}>
-				<option value="note">Note</option>
-				<option value="event">Event</option>
-			</select>
+			<span id="kind" class="label">Kind</span>
+			<div class="segments" role="radiogroup" aria-labelledby="kind">
+				{#each ['note', 'event'] as const as kind (kind)}
+					<label>
+						<input type="radio" name="kind" value={kind} checked={kind === data.entry.kind} />
+						{logKinds[kind]}
+					</label>
+				{/each}
+			</div>
 		</div>
 		<button class="button">Save</button>
 	</form>

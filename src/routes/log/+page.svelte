@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { localDay } from '#lib/day.ts';
@@ -50,7 +51,14 @@
 		<h1>{titleOf(data.day)}</h1>
 		<form method="GET" action={resolve('/log')} class="pick">
 			<label for="day">Pick a day</label>
-			<input id="day" name="day" type="date" min="2000-01-01" max={data.today} required />
+			<DateField
+				today={data.today}
+				id="day"
+				name="day"
+				min="2000-01-01"
+				max={data.today}
+				required
+			/>
 			<button class="pill">Open</button>
 			{#if !isToday}<a class="pill" href={resolve('/log')}>Today</a>{/if}
 		</form>
@@ -62,15 +70,14 @@
 		{@attach enhance(keepFocus())}
 	>
 		<input type="hidden" name="day" value={data.day} />
-		<fieldset>
-			<legend class="spoken">Kind of entry</legend>
+		<div class="segments" role="radiogroup" aria-label="Kind of entry">
 			{#each Object.entries(logKinds) as [kind, name] (kind)}
-				<label class="kind">
+				<label>
 					<input type="radio" name="kind" value={kind} checked={kind === 'note'} />
 					{name}
 				</label>
 			{/each}
-		</fieldset>
+		</div>
 		<div class="add">
 			<input
 				name="text"
@@ -127,45 +134,9 @@
 <Toast message={form?.message} />
 
 <style>
-	fieldset {
-		display: flex;
-		gap: 8px;
-		margin: 0 0 10px;
-		padding: 0;
-		border: 0;
-	}
-
-	.kind {
-		position: relative;
-		display: grid;
-		min-height: 44px;
-		margin: 0;
-		padding: 0 16px;
-		place-items: center;
-		border: 1px solid var(--edge);
-		border-radius: var(--radius);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.kind input {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		opacity: 0;
-		cursor: pointer;
-	}
-
-	.kind:has(:checked) {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--on-accent);
-	}
-
-	.kind:has(:focus-visible) {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
+	.segments {
+		width: fit-content;
+		margin-bottom: 10px;
 	}
 
 	.add {
@@ -245,8 +216,8 @@
 		margin: 0;
 	}
 
-	.pick input {
-		width: auto;
+	.pick :global(.date) {
+		width: 170px;
 	}
 
 	.spoken {

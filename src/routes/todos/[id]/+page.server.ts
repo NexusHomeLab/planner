@@ -9,9 +9,10 @@ import type { Actions, PageServerLoad } from './$types';
 /** Someone else's to-do gives the same answer as one that doesn't exist. */
 const missing = () => error(404, 'There is no such to-do.');
 
-export const load: PageServerLoad = ({ locals, params }) => ({
-	todo: getTodo(db(), signedIn(locals).id, Number(params.id)) ?? missing()
-});
+export const load: PageServerLoad = ({ locals, params }) => {
+	const { id: userId, today } = signedIn(locals);
+	return { today, todo: getTodo(db(), userId, Number(params.id)) ?? missing() };
+};
 
 export const actions: Actions = {
 	save: async ({ request, locals, params }) => {
