@@ -4,7 +4,7 @@
 	import EditLink from './EditLink.svelte';
 	import HabitLog from './HabitLog.svelte';
 	import LogRow from './LogRow.svelte';
-	import type { PageData } from './$types';
+	import type { LayoutData as PageData } from './(today)/$types';
 
 	/** A habit that's done or not takes one tap. One with an amount has a field for the day's total. */
 	interface Props {
@@ -29,7 +29,10 @@
 	<LogRow>
 		<div>
 			<!-- On an earlier day it stays there. -->
-			<a href="{resolve('/habits/[id]', { id: `${habit.id}` })}{keepDay.replace('&', '?')}#habit">
+			<a
+				href="{resolve('/(today)/habits/[id]', { id: `${habit.id}` })}{keepDay.replace('&', '?')}"
+				data-sveltekit-reset="false"
+			>
 				{habit.name}
 			</a>
 			<small class={{ met: habit.done }}>{status}</small>

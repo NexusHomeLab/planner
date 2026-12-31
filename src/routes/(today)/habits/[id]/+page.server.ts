@@ -18,12 +18,13 @@ const weeksOnPhone = 22;
 export const load: PageServerLoad = ({ locals, params, url }) => {
 	const { id: userId, today } = signedIn(locals);
 	const day = chosenDay(url, today);
-	const habits = listTracked(db(), userId, today).filter(
-		({ tracker }) => tracker.rule === 'at_least' && isActive(tracker, day)
+	const habit = listTracked(db(), userId, today).find(
+		({ tracker }) => tracker.id === Number(params.id)
 	);
-	const habit = habits.find(({ tracker }) => tracker.id === Number(params.id));
 	const to = usableDay(url.searchParams.get('to') ?? today, today);
-	if (!habit || !to) error(404, 'There is no such habit on that day.');
+	if (habit?.tracker.rule !== 'at_least' || !isActive(habit.tracker, day) || !to) {
+		error(404, 'There is no such habit on that day.');
+	}
 
 	const { tracker, entries } = habit;
 	const weeks = habitGrid(habit, to, today);
@@ -40,12 +41,6 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 		};
 	};
 	return {
-		day,
-		today,
-		/** Null where there's nothing to open: `chosenDay` has the same limits. */
-		dayBefore: usableDay(addDays(day, -1), today) ?? null,
-		dayAfter: usableDay(addDays(day, 1), today) ?? null,
-		habits: habits.map((habit) => habitOn(habit, day, today)),
 		habit: {
 			...habitOn(habit, day, today),
 			says: describe(tracker, day),

@@ -104,7 +104,11 @@
 				{#if moodNote}
 					<li>
 						{@render bullet('note')}
-						<a href={day === data.today ? resolve('/#mood') : resolve(`/?day=${day}#mood`)}>
+						<a
+							href={day === data.today
+								? resolve('/(today)#mood')
+								: resolve(`/(today)?day=${day}#mood`)}
+						>
 							{moodNote}
 						</a>
 						<small>From Mood</small>

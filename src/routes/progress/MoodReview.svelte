@@ -81,7 +81,7 @@
 				{/each}
 			</ul>
 			<div class="links">
-				<a href={resolve(`/?day=${data.day}`)} class="button">Change what’s logged</a>
+				<a href={resolve(`/(today)?day=${data.day}`)} class="button">Change what’s logged</a>
 				<a href={resolve(`/week?day=${data.day}`)} class="pill">See that week</a>
 			</div>
 		</div>

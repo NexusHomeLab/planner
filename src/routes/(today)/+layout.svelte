@@ -2,21 +2,27 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { formatAmount, formatWeekday } from '#lib/format.ts';
 	import Toast from '#lib/Toast.svelte';
-	import Backlog from './Backlog.svelte';
-	import HabitRow from './HabitRow.svelte';
-	import HabitsTop from './HabitsTop.svelte';
-	import MoodCard from './MoodCard.svelte';
-	import Suggestions from './Suggestions.svelte';
-	import TodoList from './TodoList.svelte';
-	import TotalRow from './TotalRow.svelte';
-	import UndoEntry from './UndoEntry.svelte';
-	import UndoStep from './UndoStep.svelte';
-	import Yesterday from './Yesterday.svelte';
-	import type { PageProps } from './$types';
+	import Backlog from '../Backlog.svelte';
+	import HabitRow from '../HabitRow.svelte';
+	import HabitsTop from '../HabitsTop.svelte';
+	import MoodCard from '../MoodCard.svelte';
+	import Suggestions from '../Suggestions.svelte';
+	import TodoList from '../TodoList.svelte';
+	import TotalRow from '../TotalRow.svelte';
+	import UndoEntry from '../UndoEntry.svelte';
+	import UndoStep from '../UndoStep.svelte';
+	import Yesterday from '../Yesterday.svelte';
+	import type { ActionData, LayoutProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	/** Today, also below a habit that's open. */
+	let { data, children }: LayoutProps = $props();
+
+	/** The habit that's open. */
+	const open = $derived(page.params.id ? Number(page.params.id) : undefined);
+	const form = $derived(open ? null : (page.form as ActionData));
 
 	const isToday = $derived(data.day === data.today);
 	/** Keeps a past day in the address after saving. Today isn't in it, or it would still be there tomorrow. */
@@ -29,7 +35,7 @@
 			.at(0)
 	);
 
-	type Budget = PageProps['data']['budgets'][number];
+	type Budget = LayoutProps['data']['budgets'][number];
 
 	function left({ value, target, unit }: Budget): string {
 		// Rounding avoids the tiny errors of subtracting decimals.
@@ -44,7 +50,7 @@
 </script>
 
 <svelte:head>
-	<title>{isToday ? 'Today' : formatWeekday(data.day)} · Pillar</title>
+	{#if !open}<title>{isToday ? 'Today' : formatWeekday(data.day)} · Pillar</title>{/if}
 </svelte:head>
 
 <!-- A phone keeps pages open for days, so look again at what day it is. -->
@@ -56,6 +62,7 @@
 
 <HabitsTop
 	{data}
+	{open}
 	missing={data.yesterday
 		? data.yesterday.trackers.length + Number(data.yesterday.isMoodMissing)
 		: 0}
@@ -142,6 +149,8 @@
 		<UndoStep step={form.undoStep} {keepDay} />
 	{/if}
 </Toast>
+
+{@render children()}
 
 <style>
 	.first {

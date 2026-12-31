@@ -55,14 +55,14 @@
 		document.getElementById(`day-${addDays(day, steps[event.key])}`)?.focus();
 	}
 
-	const page = $derived(resolve('/habits/[id]', { id: `${habit.id}` }));
+	const page = $derived(resolve('/(today)/habits/[id]', { id: `${habit.id}` }));
 	/** What's added to it for another part of the grid. The newest part has no address of its own. */
 	function part(to: string) {
 		const query = [
 			...(data.day === data.today ? [] : [`day=${data.day}`]),
 			...(to === data.today ? [] : [`to=${to}`])
 		].join('&');
-		return `${query && `?${query}`}#grid`;
+		return `${query && `?${query}`}`;
 	}
 </script>
 
@@ -76,6 +76,7 @@
 					class="arrow"
 					aria-label="Earlier"
 					data-sveltekit-reset="false"
+					data-sveltekit-replacestate
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 				</a>
@@ -87,6 +88,7 @@
 					class="arrow after"
 					aria-label="Later"
 					data-sveltekit-reset="false"
+					data-sveltekit-replacestate
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 				</a>
@@ -152,10 +154,6 @@
 </section>
 
 <style>
-	section {
-		scroll-margin-top: 20px;
-	}
-
 	.nav {
 		display: grid;
 		grid-template-columns: 44px minmax(0, 1fr) 44px;
