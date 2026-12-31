@@ -1,7 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { addDays, periodAround } from '#lib/day.ts';
 import { formatMonth, formatPart, formatPeriod } from '#lib/format.ts';
-import { addEntries, addMoods, addPerson, addTrackers, addWeeklyChange, logIn } from './person.ts';
+import { setMood } from '../src/lib/server/db/mood.ts';
+import { openDatabase } from '../src/lib/server/db/open.ts';
+import { findLogin } from '../src/lib/server/db/user.ts';
+import {
+	addEntries,
+	addMoods,
+	addPerson,
+	addTrackers,
+	addWeeklyChange,
+	databasePath,
+	logIn
+} from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const common = { unit: '', dueDay: null, missingIsZero: false };
@@ -310,4 +321,46 @@ test('a habit with an amount shows its average and what’s missing', async ({ p
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
 	expect(overflow).toBe(0);
+});
+
+test('feelings are counted, and compared only with enough days on both sides', async ({ page }) => {
+	const username = addPerson();
+	const first = `${addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01`;
+	const day = (index: number) => addDays(first, index);
+	{
+		using db = openDatabase(databasePath);
+		const { id } = findLogin(db, username)!;
+		const log = (index: number, value: number, ...feelings: string[]) =>
+			setMood(db, id, day(index), { value, note: '', tags: [], feelings });
+		for (const i of [0, 1, 2, 3, 4]) log(i, 8, 'Calm');
+		for (const i of [5, 6, 7, 8, 9]) log(i, 5);
+		log(10, 5, 'Sad');
+		log(-1, 5, 'Sad');
+	}
+	addTrackers(username, [{ ...habit, name: 'Walk' }], first);
+	addEntries(
+		username,
+		'Walk',
+		[0, 1, 2, 3, 5].map((i): [string, number] => [day(i), 1])
+	);
+	await logIn(page, username);
+	await page.goto(`/progress?by=month&day=${first}`);
+	const row = (name: string) =>
+		page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
+	await expect(row('Calm')).toContainText('5 of 11 days');
+	await expect(row('Calm')).toContainText('0 of 1 the month before');
+	await expect(row('Calm').getByRole('row')).toHaveText([
+		'With itWithout',
+		'Average mood8.05.0',
+		'Walk done80%17%'
+	]);
+	await expect(row('Sad')).toContainText('1 of 11 days');
+	await expect(row('Sad').getByRole('table')).toHaveCount(0);
+	await expect(page.getByText('It doesn’t show a cause.').last()).toBeVisible();
+	const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+	expect(scrollWidth).toBe(clientWidth);
+
+	// A week can't have enough days.
+	await page.goto(`/progress?by=week&day=${day(4)}`);
+	await expect(page.getByText(/^Not enough yet to compare days/)).toBeVisible();
 });

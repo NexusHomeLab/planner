@@ -277,6 +277,61 @@ export function moodDifferences(habits: Tracked[], moods: Moods, span: Span): Mo
 	].sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
 }
 
+/** A number on days with a feeling, and on days without it. */
+interface Sides {
+	with: number;
+	without: number;
+}
+
+export interface FeelingReview {
+	name: string;
+	days: number;
+	/** The same in the period before, or null if it had no mood on any day. */
+	daysBefore: number | null;
+	/** The average mood, or null without enough days on both sides. */
+	mood: Sides | null;
+	/** The share of days each habit was done, for those with enough days on both sides. The largest differences come first. */
+	habits: (Sides & { name: string })[];
+}
+
+/** How often each feeling was chosen, most often first, and what those days had. It says nothing about causes. */
+export function feelingReview(
+	habits: Tracked[],
+	moods: Moods,
+	span: Span,
+	before: Span
+): FeelingReview[] {
+	const logged = daysIn(span).filter((day) => moods.has(day));
+	const loggedBefore = daysIn(before).filter((day) => moods.has(day));
+	const names = new Set(logged.flatMap((day) => moods.get(day)!.feelings));
+	return [...names]
+		.map((name) => {
+			const has = (day: string) => moods.get(day)!.feelings.includes(name);
+			const compare = (days: string[], valueOf: (day: string) => number): Sides | null => {
+				const on = days.filter(has);
+				const off = days.filter((day) => !has(day));
+				if (Math.min(on.length, off.length) < neededDays(span)) return null;
+				return { with: average(on.map(valueOf))!, without: average(off.map(valueOf))! };
+			};
+			return {
+				name,
+				days: logged.filter(has).length,
+				daysBefore: loggedBefore.length ? loggedBefore.filter(has).length : null,
+				mood: compare(logged, (day) => moods.get(day)!.value),
+				habits: habits
+					.flatMap(({ tracker, entries }) => {
+						const sides = compare(
+							logged.filter((day) => isActive(tracker, day)),
+							(day) => Number(isDone(tracker, entries, day))
+						);
+						return sides ? [{ name: tracker.name, ...sides }] : [];
+					})
+					.sort((a, b) => Math.abs(b.with - b.without) - Math.abs(a.with - a.without))
+			};
+		})
+		.sort((a, b) => b.days - a.days);
+}
+
 const bricksToFinish = 24;
 const bricksToExtend = 12;
 
