@@ -68,7 +68,7 @@
 				/>
 			</div>
 			<div class="actions">
-				<button class="button" aria-describedby="lost">Delete everything</button>
+				<button class="button danger" aria-describedby="lost">Delete everything</button>
 				<a href={resolve('/settings')} class="pill">Keep it</a>
 			</div>
 		</form>
