@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { setSessionCookie } from '#lib/server/cookie.ts';
 import { db } from '#lib/server/db/index.ts';
-import { logIn } from '#lib/server/login.ts';
+import { logIn, tooManyTries } from '#lib/server/login.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
@@ -22,11 +22,7 @@ export const actions: Actions = {
 		// Phone keyboards like to add a space after a word.
 		const result = await logIn(db(), username.trim(), password);
 		if ('waitSeconds' in result) {
-			const { waitSeconds } = result;
-			return fail(429, {
-				username,
-				message: `Too many wrong passwords. Try again in ${waitSeconds} ${waitSeconds === 1 ? 'second' : 'seconds'}.`
-			});
+			return fail(429, { username, message: tooManyTries(result.waitSeconds) });
 		}
 		if ('wrong' in result) return fail(400, { username, message });
 		setSessionCookie(cookies, url, result.token);

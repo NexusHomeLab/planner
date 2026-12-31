@@ -6,7 +6,15 @@ import { formatTime } from '../src/lib/format.ts';
 import { createKey } from '../src/lib/server/db/api-key.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
-import { addEntries, addMoods, addPerson, addTrackers, databasePath, logIn } from './person.ts';
+import {
+	addEntries,
+	addMoods,
+	addPerson,
+	addTrackers,
+	databasePath,
+	logIn,
+	password
+} from './person.ts';
 
 /** It's always at least one date later in the first than in the second. */
 const [early, late] = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
@@ -261,3 +269,47 @@ test('everything can be downloaded, and as tables', async ({ page }) => {
 	);
 	expect((await page.request.get('/settings/export/session.csv')).status()).toBe(404);
 });
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`deleting everything with JavaScript: ${javaScriptEnabled}`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('it takes the password, and starts over', async ({ page }) => {
+			const username = addPerson();
+			const today = new Date().toISOString().slice(0, 10);
+			const common = { unit: '', period: 'day', dueDay: null, missingIsZero: false } as const;
+			addTrackers(username, [{ ...common, name: 'Read', rule: 'at_least', amount: 1 }]);
+			addEntries(username, 'Read', [
+				[addDays(today, -1), 1],
+				[today, 1]
+			]);
+			addMoods(username, [[today, 7]]);
+			await logIn(page, username);
+			await page.goto('/settings');
+			await page.getByRole('link', { name: 'Delete all your data' }).click();
+			await expect(page.getByRole('main').getByRole('listitem')).toHaveText([
+				'1 habit, goal or budget',
+				'2 logged amounts',
+				'1 mood',
+				...['0 to-dos', '0 entries in the log', '0 access keys']
+			]);
+			await expect(page.getByRole('link', { name: 'Download everything' })).toBeVisible();
+			const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+			expect(scrollWidth).toBe(clientWidth);
+
+			const field = page.getByLabel('Your password');
+			const confirm = page.getByRole('button', { name: 'Delete everything' });
+			await field.fill('not it');
+			await confirm.click();
+			await expect(page.getByRole('alert')).toContainText('Nothing was deleted');
+			await expect(page.getByText('2 logged amounts')).toBeVisible();
+
+			await field.fill(password);
+			await confirm.click();
+			await expect(page.getByRole('status')).toContainText('Everything is deleted.');
+			await page.getByRole('link', { name: 'Start over' }).click();
+			await expect(page).toHaveURL('/');
+			await expect(page.getByText('Read', { exact: true })).toHaveCount(0);
+		});
+	});
+}
