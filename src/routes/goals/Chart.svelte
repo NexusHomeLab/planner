@@ -28,11 +28,6 @@
 					days.map(({ day, value }) => `H${place.x(day)}V${place.y(value)}`).join('') +
 					`H${place.x(today)}`
 	);
-	/** Lines without a length, which are round because of their ends. */
-	const points = $derived(
-		days.map(({ day, value }) => `M${place.x(day)} ${place.y(value)}h0`).join('')
-	);
-
 	const amount = (value: number) => formatAmount(value, goal.unit);
 	const change = (value: number) => `${value < 0 ? '−' : '+'}${amount(Math.abs(value))}`;
 
@@ -51,6 +46,15 @@
 		read = days.reduce((a, b) => (distance(b) < distance(a) ? b : a));
 	}
 </script>
+
+<!-- Apart from the lines, which are stretched to the size of the chart. That would make circles oval. -->
+{#snippet points()}
+	<svg class="points">
+		{#each days as { day, value } (day)}
+			<circle cx="{place.x(day)}%" cy="{place.y(value)}%" r={isMeasured ? 2.5 : 5} />
+		{/each}
+	</svg>
+{/snippet}
 
 <div
 	class="chart"
@@ -71,6 +75,7 @@
 		onpointerdown={point}
 		onpointerleave={() => (read = undefined)}
 	>
+		{#if isMeasured}{@render points()}{/if}
 		<svg viewBox="0 0 100 100" preserveAspectRatio="none">
 			{#each ticks as tick (tick)}
 				<path class="grid" d="M0 {place.y(tick)}H100" />
@@ -81,18 +86,12 @@
 					d="M0 {place.y(start)}L{place.x(goal.dueDay)} {place.y(goal.target)}H{place.x(last)}"
 				/>
 			{/if}
-			{#if isMeasured}
-				<path class="point small" d={points} />
-				<path class="line" d={line} />
-			{:else}
-				<path class="line" d={line} />
-				<path class="ring" d={points} />
-				<path class="point" d={points} />
-			{/if}
+			<path class="line" d={line} />
 			{#if read}
 				<path class="read" d="M{place.x(read.day)} 0V100" />
 			{/if}
 		</svg>
+		{#if !isMeasured}{@render points()}{/if}
 		{#if goal.dueDay}
 			<i style:left="{place.x(goal.dueDay)}%" style:top="{place.y(goal.target)}%"></i>
 		{/if}
@@ -194,19 +193,25 @@
 		stroke-width: 2.5;
 	}
 
-	.ring {
+	.points {
+		position: absolute;
+		inset: 0;
+	}
+
+	circle {
+		fill: var(--accent);
 		stroke: var(--bg);
-		stroke-width: 12;
+		stroke-width: 2;
 	}
 
-	.point {
-		stroke: var(--accent);
-		stroke-width: 8;
+	/* What was measured is behind the line of the averages. */
+	.points:first-child circle {
+		fill: var(--edge);
+		stroke: none;
 	}
 
-	.small {
-		stroke: var(--edge);
-		stroke-width: 5;
+	.points:first-child + svg {
+		position: relative;
 	}
 
 	.read {

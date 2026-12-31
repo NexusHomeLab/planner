@@ -55,6 +55,7 @@
 				today={data.today}
 				id="day"
 				name="day"
+				value={data.day}
 				min="2000-01-01"
 				max={data.today}
 				required

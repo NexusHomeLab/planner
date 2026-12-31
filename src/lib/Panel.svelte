@@ -171,6 +171,13 @@
 		color: inherit;
 	}
 
+	/* It has the focus when the panel opens, which only matters with a keyboard. */
+	@media (hover: none) {
+		.close:focus-visible {
+			outline: none;
+		}
+	}
+
 	.close:hover {
 		background: var(--soft);
 	}
