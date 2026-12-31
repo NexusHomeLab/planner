@@ -3,7 +3,15 @@ import { addDays } from '../src/lib/day.ts';
 import { listMoods, setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
-import { addEntries, addMoods, addPerson, addTrackers, databasePath, logIn } from './person.ts';
+import {
+	addEntries,
+	addMoods,
+	addPerson,
+	addTrackers,
+	databasePath,
+	hasStarted,
+	logIn
+} from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const yesterday = addDays(today, -1);
@@ -69,6 +77,7 @@ test('the focus goes to what’s left, and then to the numbers of today', async 
 		{ ...common, name: 'Stretch', rule: 'at_least', amount: 1 }
 	]);
 	await logIn(page, username);
+	await hasStarted(page);
 	await page.getByLabel('Yesterday: Read', { exact: true }).fill('12');
 	await page.keyboard.press('Enter');
 	await expect(

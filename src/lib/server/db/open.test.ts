@@ -33,6 +33,7 @@ test('a fresh start creates every table', () => {
 		'api_key',
 		'entry',
 		'goal_rebuild',
+		'invitation',
 		'label',
 		'log_entry',
 		'mood',

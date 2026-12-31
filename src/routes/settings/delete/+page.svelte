@@ -14,7 +14,8 @@
 		count(data.counts.todos, 'to-do', 'to-dos'),
 		count(data.counts.logEntries, 'entry in the log', 'entries in the log'),
 		count(data.counts.keys, 'access key', 'access keys') +
-			(data.counts.keys ? ', so what uses them stops working' : '')
+			(data.counts.keys ? ', so what uses them stops working' : ''),
+		count(data.counts.invitations, 'invitation', 'invitations')
 	]);
 </script>
 

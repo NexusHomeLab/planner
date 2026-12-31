@@ -4,7 +4,7 @@ import { openDatabase } from '../src/lib/server/db/open.ts';
 import { listTrackers, archiveTracker } from '../src/lib/server/db/tracker.ts';
 import { createTodo, listTodos } from '../src/lib/server/db/todo.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
-import { addPerson, addTrackers, databasePath, logIn } from './person.ts';
+import { addPerson, addTrackers, databasePath, hasStarted, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const list = (page: Page) => page.getByRole('region', { name: 'To do' });
@@ -58,8 +58,7 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('it all works by keyboard, and the field is ready for the next one', async ({ page }) => {
 	await logIn(page, addPerson());
-	// SvelteKit adds this element once the page has started. Before that, Enter loads the page again.
-	await expect(page.locator('#svelte-announcer')).toHaveCount(1);
+	await hasStarted(page);
 	const field = page.getByRole('textbox', { name: 'New to-do' });
 	for (const name of ['Water the plants', 'Buy a card']) {
 		await field.focus();

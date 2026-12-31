@@ -121,6 +121,14 @@
 	</section>
 
 	<section>
+		<h2>Invitations</h2>
+		<p>A link lets someone else create their own account here.</p>
+		<div class="links">
+			<a href={resolve('/settings/invitations')} class="pill">Invite someone</a>
+		</div>
+	</section>
+
+	<section>
 		<h2>Your data</h2>
 		<p>Download all of it in one file, or one part to open in a spreadsheet.</p>
 		<ul>

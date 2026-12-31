@@ -12,6 +12,7 @@ import { addActivity, listActivity } from '../src/lib/server/db/activity.ts';
 import { createKey, listKeys, useKey } from '../src/lib/server/db/api-key.ts';
 import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry.ts';
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
+import { createInvitation, listInvitations } from '../src/lib/server/db/invitation.ts';
 import { addLogEntry, addLogTodo, listLog } from '../src/lib/server/db/log.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { archiveTracker, createTracker, listTrackers } from '../src/lib/server/db/tracker.ts';
@@ -54,6 +55,7 @@ interface Ids {
 	finishedStep: number;
 	tag: number;
 	key: number;
+	invitation: number;
 }
 const missing: Ids = {
 	habit: 999999999,
@@ -71,7 +73,8 @@ const missing: Ids = {
 	openStep: 999999999,
 	finishedStep: 999999999,
 	tag: 999999999,
-	key: 999999999
+	key: 999999999,
+	invitation: 999999999
 };
 
 /** Addresses to read, by route. */
@@ -121,6 +124,9 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	],
 	'GET /settings': () => ['/settings'],
 	'GET /settings/keys': () => ['/settings/keys'],
+	'GET /settings/invitations': () => ['/settings/invitations'],
+	// Someone who's logged in has no use for one.
+	'GET /invite/[token]': () => ['/invite/made-up'],
 	'GET /settings/delete': () => ['/settings/delete'],
 	// Nothing, because people have accounts here.
 	'GET /setup': () => ['/setup'],
@@ -132,6 +138,8 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 const withoutData = [
 	'GET /settings /settings',
 	'GET /settings/delete',
+	'GET /settings/invitations',
+	'GET /invite/',
 	'GET /keys/',
 	'GET /setup',
 	'GET /login',
@@ -275,6 +283,10 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/settings/keys?/create', { name: 'Changed', habits: 'log' }]
 	],
 	'POST /settings/keys?/revoke': [({ key }) => ['/settings/keys?/revoke', { key }]],
+	'POST /settings/invitations?/create': [() => ['/settings/invitations?/create', {}]],
+	'POST /settings/invitations?/cancel': [
+		({ invitation }) => ['/settings/invitations?/cancel', { invitation }]
+	],
 	'POST /settings/delete?/delete': [() => ['/settings/delete?/delete', { password }]],
 	'POST /settings?/setScoreSet': [() => ['/settings?/setScoreSet', { set: 'blue' }]],
 	'POST /settings?/setTimeZone': [
@@ -304,6 +316,7 @@ const thisBrowser: Record<string, (other: string) => [string, Record<string, str
 		'/login/forgotten?/choose',
 		{ code: 'AAAA-AAAA-AAAA', username: other, password, again: password }
 	],
+	'POST /invite/[token]': (other) => ['/invite/made-up', { username: other, password }],
 	'POST /setup': (other) => ['/setup', { username: other, password: 'a wrong password' }],
 	'POST /theme': () => ['/theme', { theme: 'dark' }],
 	'POST /logout': () => ['/logout', {}]
@@ -555,6 +568,8 @@ function fill(username: string, word: string): Ids {
 	});
 	setWeeklyChange(db, id, start, `${word} change`);
 	const tag = listLabels(db, id, 'tag').find(({ name }) => name === `${word} label`)!;
+	createInvitation(db, id, new Date());
+	const [invitation] = listInvitations(db, id, new Date());
 	createKey(db, id, `${word} key`, {
 		habits: 'read',
 		budgets: 'none',
@@ -580,7 +595,8 @@ function fill(username: string, word: string): Ids {
 		openStep: open.id,
 		finishedStep: finished.id,
 		tag: tag.id,
-		key: key.id
+		key: key.id,
+		invitation: invitation.id
 	};
 }
 
@@ -603,6 +619,7 @@ function everything(username: string) {
 		tags: listLabels(db, id, 'tag'),
 		weeklyChange: getWeeklyChange(db, id, '9999-12-31'),
 		keys: listKeys(db, id),
+		invitations: listInvitations(db, id, new Date()),
 		todos: listTodos(db, id, day),
 		log: listLog(db, id, '0000-01-01', '9999-12-31'),
 		suggestions: listSuggestions(db, id, new Date().toISOString().slice(0, 10)),

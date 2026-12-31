@@ -5,7 +5,7 @@ import { addLogEntry } from '../src/lib/server/db/log.ts';
 import { setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
-import { addPerson, databasePath, logIn } from './person.ts';
+import { addPerson, databasePath, hasStarted, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const ago = (days: number) => addDays(today, -days);
@@ -77,6 +77,7 @@ for (const javaScriptEnabled of [true, false]) {
 test('it works by keyboard, and the field is ready for the next one', async ({ page }) => {
 	await logIn(page, addPerson());
 	await page.goto('/log');
+	await hasStarted(page);
 	await page.getByRole('radio', { name: 'Note' }).focus();
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByRole('radio', { name: 'Event' })).toBeChecked();

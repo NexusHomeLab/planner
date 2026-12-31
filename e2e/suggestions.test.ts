@@ -7,7 +7,7 @@ import {
 } from '../src/lib/server/db/suggestion.ts';
 import { createTodo, moveTodo } from '../src/lib/server/db/todo.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
-import { addPerson, databasePath, logIn } from './person.ts';
+import { addPerson, databasePath, hasStarted, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 const panel = (page: Page) => page.getByRole('region', { name: 'For your open time' });
@@ -72,6 +72,7 @@ test('the focus goes on to the next one, and to the list after the last', async 
 	suggest(username, 'Walk');
 	suggest(username, 'Read');
 	await logIn(page, username);
+	await hasStarted(page);
 	await page.getByRole('button', { name: 'Not today: Walk' }).press('Enter');
 	await expect(page.getByRole('heading', { name: 'For your open time' })).toBeFocused();
 	await page.getByRole('button', { name: 'Not today: Read' }).press('Enter');

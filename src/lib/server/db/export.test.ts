@@ -13,6 +13,7 @@ import {
 	type Sheet
 } from './export.ts';
 import { rebuildGoal } from './goal.ts';
+import { createInvitation } from './invitation.ts';
 import { addLogEntry, addLogTodo } from './log.ts';
 import { setMood } from './mood.ts';
 import { openDatabase } from './open.ts';
@@ -69,6 +70,7 @@ beforeEach(() => {
 		createKey(db, user, `${word}key`, access);
 		addActivity(db, user, { keyName: `${word}key`, action: 'read_day', outcome: 'read' }, now);
 		startSession(db, user, now);
+		createInvitation(db, user, now);
 	};
 	add(robin, '=');
 	add(sam, 'Hidden ');
@@ -89,7 +91,7 @@ test('it has every row and column of the person, and nothing of anyone else', ()
 		expect(rows.length, table).toBeGreaterThan(0);
 		// Between them they have everything that's in the database.
 		const stored = db.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[];
-		const secret = { user: 'password_hash', api_key: 'key_hash' }[table];
+		const secret = { user: 'password_hash', api_key: 'key_hash', invitation: 'token_hash' }[table];
 		const expected = stored.map((row) =>
 			Object.fromEntries(Object.entries(row).filter(([column]) => column !== secret))
 		);
@@ -103,7 +105,7 @@ test('it has every row and column of the person, and nothing of anyone else', ()
 test('deleting everything leaves the account, the first labels and everyone else', () => {
 	const [mine, theirs] = [exportAll(db, robin), exportAll(db, sam)];
 	expect(countAll(db, robin)).toEqual({
-		...{ trackers: 2, amounts: 1, moods: 1, todos: 1, logEntries: 2, keys: 1 }
+		...{ trackers: 2, amounts: 1, moods: 1, todos: 1, logEntries: 2, keys: 1, invitations: 1 }
 	});
 	db.prepare("UPDATE label SET name = 'Mine' WHERE user_id = ? AND name = 'Work'").run(robin);
 	deleteAll(db, robin);

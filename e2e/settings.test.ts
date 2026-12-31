@@ -291,7 +291,7 @@ for (const javaScriptEnabled of [true, false]) {
 				'1 habit, goal or budget',
 				'2 logged amounts',
 				'1 mood',
-				...['0 to-dos', '0 entries in the log', '0 access keys']
+				...['0 to-dos', '0 entries in the log', '0 access keys', '0 invitations']
 			]);
 			await expect(page.getByRole('link', { name: 'Download everything' })).toBeVisible();
 			const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);

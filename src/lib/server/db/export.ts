@@ -23,7 +23,8 @@ const tables: Record<string, { where: string; without?: string[] }> = {
 	suggestion: { where: ofPerson },
 	log_entry: { where: ofPerson },
 	api_key: { where: ofPerson, without: ['key_hash'] },
-	activity: { where: ofPerson }
+	activity: { where: ofPerson },
+	invitation: { where: ofPerson, without: ['token_hash'] }
 };
 /** Nothing anyone entered: only who is logged in where. */
 export const notExported = ['session'];
@@ -53,11 +54,12 @@ export function countAll(db: DatabaseSync, userId: number) {
 		moods: count('mood'),
 		todos: count('todo'),
 		logEntries: count('log_entry'),
-		keys: count('api_key')
+		keys: count('api_key'),
+		invitations: count('invitation')
 	};
 }
 
-/** Everything of one person as it's stored, except for the password and what access keys are recognised by. */
+/** Everything of one person as it's stored, except for the password and what access keys and invitations are recognised by. */
 export function exportAll(db: DatabaseSync, userId: number): Record<string, Row[]> {
 	return Object.fromEntries(
 		Object.entries(tables).map(([table, { where, without = [] }]) => {

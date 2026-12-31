@@ -45,7 +45,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
 		if (!event.locals.user && event.route.id !== '/health') {
 			// Until someone has an account there's nothing to log in to.
-			const open = hasUsers(db()) ? ['/login', '/login/forgotten'] : ['/setup'];
+			const open = hasUsers(db()) ? ['/login', '/login/forgotten', '/invite/[token]'] : ['/setup'];
 			if (!open.includes(event.route.id ?? '')) redirect(303, open[0]);
 		}
 	}

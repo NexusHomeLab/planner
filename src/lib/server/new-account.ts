@@ -1,3 +1,5 @@
+import { timeZones } from './time-zone.ts';
+
 /** What's wrong with a new username, or nothing. */
 export const usernameProblem = (username: string): string | undefined =>
 	/^[\w.-]{1,30}$/.test(username)
@@ -18,6 +20,17 @@ export function newPasswordProblem(form: FormData): string | undefined {
 		passwordProblem(password) ??
 		(password !== field(form, 'again') ? 'The passwords are different.' : undefined)
 	);
+}
+
+/** What someone filled in for a new account, and what's wrong with it, if anything. */
+export function readAccount(form: FormData) {
+	const username = field(form, 'username').trim();
+	const timeZone = field(form, 'timeZone').trim();
+	const problem =
+		usernameProblem(username) ??
+		newPasswordProblem(form) ??
+		(timeZones('UTC').includes(timeZone) ? undefined : 'Choose a time zone from the list.');
+	return { username, timeZone, password: field(form, 'password'), problem };
 }
 
 /** What's wrong with a new password, or nothing. */
