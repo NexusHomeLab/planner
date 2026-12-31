@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createKey } from '../src/lib/server/db/api-key.ts';
+import { createKey, listKeys } from '../src/lib/server/db/api-key.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { listTrackers } from '../src/lib/server/db/tracker.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
@@ -10,6 +10,7 @@ async function createOnPage(page: Page, name: string): Promise<string> {
 	await page.getByLabel('Name').fill(name);
 	await page.getByLabel('Habits and goals').selectOption('Read and log');
 	await page.getByLabel('Budgets').selectOption('Read');
+	await page.getByLabel('To-dos').selectOption('Read, log and change');
 	await page.getByRole('button', { name: 'Create key' }).click();
 	return page.locator('code').innerText();
 }
@@ -22,12 +23,16 @@ test('a key is shown once, works, and stops working when it’s revoked', async 
 	await logIn(page, addPerson());
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('link', { name: 'Access keys' }).click();
-	for (const part of ['Habits and goals', 'Budgets', 'Mood', 'Written notes']) {
+	for (const part of ['Habits and goals', 'Budgets', 'Mood', 'Written notes', 'To-dos']) {
 		await expect(page.getByLabel(part)).toHaveValue('none');
 	}
 	const key = await createOnPage(page, 'Phone');
 	await expect(page.getByRole('listitem')).toContainText('Never used');
-	await expect(page.getByRole('definition')).toHaveText(['Read and log', 'Read']);
+	await expect(page.getByRole('definition')).toHaveText([
+		'Read and log',
+		'Read',
+		'Read, log and change'
+	]);
 	const width = await page.evaluate(() => document.documentElement.scrollWidth);
 	expect(width).toBe(page.viewportSize()!.width);
 	await page.goto('/settings/keys');
@@ -45,6 +50,23 @@ test('a key is shown once, works, and stops working when it’s revoked', async 
 	await expect(page.getByRole('alert')).toContainText('no longer works');
 	await expect(page.getByRole('listitem')).toHaveCount(0);
 	expect((await app.get('/api/nothing', { headers })).status()).toBe(401);
+});
+
+test('a level that a part doesn’t have gives no access', async ({ page }) => {
+	const username = addPerson();
+	await logIn(page, username);
+	const { origin } = new URL(page.url());
+	const create = (form: Record<string, string>) =>
+		page.request.post('/settings/keys?/create', {
+			form: { name: 'Forged', ...form },
+			headers: { origin, accept: 'text/html' }
+		});
+	expect((await create({ todos: 'delete' })).status()).toBe(400);
+	expect((await create({ habits: 'read', todos: 'delete' })).status()).toBe(200);
+	using db = openDatabase(databasePath);
+	const [key, ...others] = listKeys(db, findLogin(db, username)!.id);
+	expect(others).toEqual([]);
+	expect(key.access).toMatchObject({ habits: 'read', todos: 'none' });
 });
 
 test('a key can’t open pages, and a login can’t use the API', async ({

@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { isLevel, type Access, type Part } from '#lib/access.ts';
+import { levelsFor, type Access, type Part } from '#lib/access.ts';
 import { createKey, listKeys, revokeKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
@@ -21,13 +21,14 @@ export const actions: Actions = {
 		/** Anything that isn't a level gives no access. */
 		const level = (part: Part) => {
 			const value = text(form, part);
-			return isLevel(value) ? value : 'none';
+			return levelsFor(part).find((level) => level === value) ?? 'none';
 		};
 		const access: Access = {
 			habits: level('habits'),
 			budgets: level('budgets'),
 			mood: level('mood'),
-			notes: level('notes')
+			notes: level('notes'),
+			todos: level('todos')
 		};
 		if (Object.values(access).every((level) => level === 'none')) {
 			return fail(400, { message: 'Choose at least one thing the key can read.' });
