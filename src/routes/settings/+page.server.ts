@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { setTimeZone } from '#lib/server/db/user.ts';
+import { setScoreSet, setTimeZone } from '#lib/server/db/user.ts';
+import { isScoreSet } from '#lib/scores.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { text } from '#lib/server/tracker-form.ts';
 import { timeZones } from '#lib/server/time-zone.ts';
@@ -12,6 +13,12 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
+	setScoreSet: async ({ request, locals }) => {
+		const set = text(await request.formData(), 'set');
+		if (!isScoreSet(set)) return fail(400, { message: 'Choose one of the colours.' });
+		setScoreSet(db(), signedIn(locals).id, set);
+		return { colours: true };
+	},
 	setTimeZone: async ({ request, locals }) => {
 		const user = signedIn(locals);
 		const timeZone = text(await request.formData(), 'timeZone');

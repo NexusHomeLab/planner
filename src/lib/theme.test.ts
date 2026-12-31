@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { scoreSets } from './scores.ts';
 
 const css = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
 
 type Rgb = [number, number, number];
 
 /** The variable's colour in one mode, as red, green and blue from 0 to 255. */
-function color(name: string, mode: 'light' | 'dark'): Rgb {
-	const value = new RegExp(`--${name}: (.+);`).exec(css)?.[1];
+function color(name: string, mode: 'light' | 'dark', from = css): Rgb {
+	const value = new RegExp(`--${name}: (.+);`).exec(from)?.[1];
 	const pair = /^light-dark\((.+), (.+)\)$/.exec(value ?? '');
 	const hex = (pair ? pair[mode === 'light' ? 1 : 2] : value)?.slice(1) ?? '';
 	const full = hex.length === 3 ? hex.replace(/./g, '$&$&') : hex;
@@ -44,8 +45,7 @@ test.each(['light', 'dark'] as const)('text and controls can be seen in %s mode'
 		...['bg', 'card'].flatMap((back) => ['good', 'over', 'accent'].map((name) => [name, back])),
 		...header.flatMap((back) => ['marble', 'marble-mute', 'bronze'].map((name) => [name, back])),
 		['on-accent', 'accent'],
-		['on-bronze', 'bronze'],
-		...Array.from({ length: 10 }, (_, i) => [`on-score-${i + 1}`, `score-${i + 1}`])
+		['on-bronze', 'bronze']
 	];
 	const shapes = [
 		...['bg', 'card'].flatMap((back) => ['edge', 'bar'].map((name) => [name, back])),
@@ -60,4 +60,27 @@ test.each(['light', 'dark'] as const)('text and controls can be seen in %s mode'
 			expect(ratio, `${name} on ${back}`).toBeGreaterThanOrEqual(least);
 		}
 	}
+});
+
+const scores = Array.from({ length: 10 }, (_, i) => i + 1);
+/** The rules of one set. */
+const rulesOf = (set: string) => css.split(`[data-scores='${set}'] {`)[1].split('}')[0];
+
+test.each(Object.keys(scoreSets))('every score of the set %s can be read, in both modes', (set) => {
+	const rules = rulesOf(set);
+	for (const mode of ['light', 'dark'] as const) {
+		for (const score of scores) {
+			const [text, back] = [`on-score-${score}`, `score-${score}`].map((name) =>
+				color(name, mode, rules)
+			);
+			expect(contrast(text, back), `${score} in ${mode}`).toBeGreaterThanOrEqual(4.5);
+		}
+	}
+});
+
+test.each(['blue', 'porphyry'])('the scores of the set %s also differ without colours', (set) => {
+	const shades = scores.map((score) => luminance(color(`score-${score}`, 'light', rulesOf(set))));
+	const sorted = shades.toSorted((a, b) => a - b);
+	expect(shades).toEqual(set === 'blue' ? sorted : sorted.toReversed());
+	expect(new Set(shades).size).toBe(10);
 });

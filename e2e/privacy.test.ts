@@ -237,6 +237,7 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/settings/keys?/create', { name: 'Changed', habits: 'log' }]
 	],
 	'POST /settings/keys?/revoke': [({ key }) => ['/settings/keys?/revoke', { key }]],
+	'POST /settings?/setScoreSet': [() => ['/settings?/setScoreSet', { set: 'blue' }]],
 	'POST /settings?/setTimeZone': [
 		() => ['/settings?/setTimeZone', { timeZone: 'Pacific/Kiritimati' }]
 	],
@@ -548,7 +549,7 @@ function everything(username: string) {
 	using db = openDatabase(databasePath);
 	const { id } = findLogin(db, username)!;
 	return {
-		timeZone: db.prepare('SELECT time_zone FROM user WHERE id = ?').get(id),
+		settings: db.prepare('SELECT time_zone, score_set FROM user WHERE id = ?').get(id),
 		trackers: listTrackers(db, id),
 		entries: listEntries(db, id, '9999-12-31'),
 		moods: listMoods(db, id, '0000-01-01', '9999-12-31'),

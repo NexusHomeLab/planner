@@ -59,9 +59,13 @@
 	{#if !goesOn}<Steps />{/if}
 {/if}
 
-{@render children()}
+<div class="contents" data-scores={data.scoreSet}>{@render children()}</div>
 
 <style>
+	.contents {
+		display: contents;
+	}
+
 	.porphyry {
 		background: linear-gradient(var(--porphyry-top), var(--porphyry-bottom));
 	}

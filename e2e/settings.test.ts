@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { Access } from '../src/lib/access.ts';
-import { localDay } from '../src/lib/day.ts';
+import { addDays, localDay } from '../src/lib/day.ts';
 import { formatTime } from '../src/lib/format.ts';
 import { createKey } from '../src/lib/server/db/api-key.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
@@ -153,4 +153,50 @@ test('only a time zone from the list is accepted', async ({ page, baseURL }) => 
 	}
 	await page.goto('/settings');
 	await expect(page.getByRole('combobox', { name: 'Time zone' })).toHaveValue('Europe/Paris');
+});
+
+test('the colours of the scores are the person’s own, also for past days', async ({
+	page,
+	browser
+}) => {
+	const username = addPerson();
+	const other = addPerson();
+	const day = addDays(new Date().toISOString().slice(0, 10), -1);
+	for (const name of [username, other]) addMoods(name, [[day, 10]]);
+	/** The colour of that day in the month. */
+	const colour = async (page: Page) => {
+		await page.goto(`/progress?day=${day}`);
+		return page
+			.locator('.mood b')
+			.first()
+			.evaluate((score) => getComputedStyle(score).backgroundColor);
+	};
+	await logIn(page, username);
+	const before = await colour(page);
+	await page.goto('/settings');
+	const blue = page.getByRole('button', { name: 'Blue to yellow' });
+	await blue.press('Enter');
+	await expect(blue).toHaveAttribute('aria-pressed', 'true');
+	await expect(blue).toBeFocused();
+	expect(await colour(page)).toBe('rgb(254, 232, 56)');
+
+	const { origin } = new URL(page.url());
+	const wrong = await page.request.post('/settings?/setScoreSet', {
+		form: { set: 'pastel' },
+		headers: { origin, accept: 'text/html' }
+	});
+	expect(wrong.status()).toBe(400);
+	expect(await wrong.text()).toContain('Choose one of the colours.');
+
+	// It's kept on another device, and is only theirs.
+	for (const [name, expected] of [
+		[username, 'rgb(254, 232, 56)'],
+		[other, before]
+	]) {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const device = await context.newPage();
+		await logIn(device, name);
+		expect(await colour(device)).toBe(expected);
+		await context.close();
+	}
 });
