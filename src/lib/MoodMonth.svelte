@@ -53,7 +53,7 @@
 				href={resolve(`/progress?${query}&day=${day}#month`)}
 				aria-label={describe(day)}
 				aria-current={day === chosen ? 'date' : undefined}
-				data-sveltekit-noscroll
+				data-sveltekit-reset="false"
 			>
 				{Number(day.slice(8))}
 				{#if habits[day]?.length}
