@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import Arrow from '#lib/Arrow.svelte';
 	import { addDays, periodAround } from '#lib/day.ts';
 	import { formatMonth, formatWeekday } from '#lib/format.ts';
 	import { moods } from '#lib/mood.ts';
@@ -33,24 +34,12 @@
 	<div>
 		<div class="top">
 			<h2>{formatMonth(data.day)}</h2>
-			<a
-				href={link(addDays(monthEnds[0], -1))}
-				class="arrow"
-				aria-label="Previous month"
-				data-sveltekit-noscroll
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-			</a>
-			{#if monthEnds[1] < data.today}
-				<a
-					href={link(addDays(monthEnds[1], 1))}
-					class="arrow"
-					aria-label="Next month"
-					data-sveltekit-noscroll
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-				</a>
-			{/if}
+			<Arrow to="previous" href={link(addDays(monthEnds[0], -1))} label="Previous month" />
+			<Arrow
+				to="next"
+				href={monthEnds[1] < data.today ? link(addDays(monthEnds[1], 1)) : null}
+				label="Next month"
+			/>
 		</div>
 		<MoodMonth
 			day={data.day}

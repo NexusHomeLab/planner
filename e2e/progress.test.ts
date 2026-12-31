@@ -47,7 +47,7 @@ test('a week, a month and a year show what the rules work out', async ({ page })
 		'aria-current',
 		'true'
 	);
-	await expect(page.getByRole('link', { name: 'Next week' })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Next week' })).toBeDisabled();
 	await page.getByRole('link', { name: 'Previous week' }).click();
 	const week = formatPeriod(lastMonday, addDays(lastMonday, 6), 'week');
 	await expect(page.getByRole('heading', { name: week })).toBeVisible();
@@ -204,7 +204,7 @@ test('moods are summed up, and differences need enough days', async ({ page }) =
 	await expect(page.locator('a[href*="&day="][aria-label*="mood" i]')).toHaveCount(
 		Number(today.slice(8))
 	);
-	await expect(page.getByRole('link', { name: 'Next month' })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Next month' })).toBeDisabled();
 	await page.getByRole('link', { name: 'Previous month' }).click();
 	await expect(page.getByRole('heading', { name: formatMonth(first), exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Next month' }).click();
