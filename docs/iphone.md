@@ -18,7 +18,8 @@ and running them automatically. Compare the first days with the Health app.
 ## Before you start
 
 1. In Pillar, make a daily habit "Steps" with the unit `steps`, and one "Sleep" with the unit `hours`. Open each from
-   Trackers: the number at the end of the address is its `id`. Days before the habit began aren't saved.
+   Trackers: the number at the end of the address is its `id`. Days before the habit began aren't saved, so a
+   new habit starts with today.
 2. In Settings, "Access keys", make a key that can only **read and log habits and goals**. Use it for nothing else, and don't share
    the shortcuts, because the key is inside them.
 3. Connect the phone to Pillar, for example with Tailscale.
@@ -31,11 +32,13 @@ In the Shortcuts app, make a new shortcut with these actions:
    **Day**. Then turn **Fill Missing off**: it turns itself on, and sends a 0 for days without data.
 2. **Repeat with Each**, with **Health Samples**. Inside it:
    1. **Format Date**, with **Repeat Item**. Tap it and choose **Start Date**. Set the format to **Custom**: `yyyy-MM-dd`.
-   2. **Get Contents of URL**, with your address followed by `/api/log/amount`. Open its details and set:
+   2. **Round Number**, with **Repeat Item**, to the **Ones Place**. Tap the item and choose **Value**. With a watch, Health
+      can have parts of a step.
+   3. **Get Contents of URL**, with your address followed by `/api/log/amount`. Open its details and set:
       - **Method:** POST
       - **Headers:** `Authorization` with the text `Bearer`, a space and your key
       - **Request Body:** JSON, with `tracker` (Number, the `id`), `day` (Text, **Formatted Date**) and `set` (Number,
-        **Repeat Item**. Tap it and choose **Value**)
+        **Rounded Number**)
 
 Run it once and choose **Always Allow** each time it asks. Then look at the habit in Pillar.
 
@@ -65,7 +68,7 @@ action you mean. Then tap it where you used it and give it a **Variable Name**, 
       4. **Otherwise**: **Number**, with 0. Don't leave this out, or part of the date is added as sleep.
    7. After the inner **End Repeat**, **Calculate Statistics**: the **Sum** of **Repeat Results**.
    8. **Calculate**: that sum ÷ 3600. It was in seconds.
-   9. **Round Number** to **Hundredths**. Pillar takes at most 2 decimals.
+   9. **Round Number** to **Hundredths**.
    10. **If** the **Rounded Number** is greater than 0: **Get Contents of URL**, as for steps, but with the `id` of Sleep,
        `Day text` as `day` and the **Rounded Number** as `set`.
 
