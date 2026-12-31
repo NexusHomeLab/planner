@@ -116,3 +116,27 @@ test('a change isn’t saved when it can’t be recorded', () => {
 	// What was refused anyway still says why.
 	expect(() => send('log_amount', logAmount, { tracker: id })).toThrow(refused('either'));
 });
+
+test('a repeat with the same id is done and recorded once', () => {
+	const tracker = createTracker(
+		db,
+		robin,
+		{ ...common, name: 'Water', rule: 'at_least', period: 'day', amount: 8 },
+		today
+	);
+	const add = (requestId: unknown, add = 2) =>
+		send('log_amount', logAmount, { tracker, add, requestId });
+	const first = add('one');
+	expect(add('one')).toEqual(first);
+	expect(listActivity(db, robin)).toHaveLength(1);
+	expect(add('one', 3)).toMatchObject({ before: 2, after: 5 });
+	expect(add('two')).toMatchObject({ before: 5, after: 7 });
+
+	for (const wrong of ['', ' ', 'x'.repeat(101), {}, null]) {
+		expect(() => add(wrong)).toThrow(refused('“requestId” is a text'));
+	}
+	expect(last()).toMatchObject({ outcome: 'refused' });
+	// Nothing to recognise, because it sets a value.
+	const mood = { value: 5, requestId: 'three' };
+	expect(() => send('log_mood', logMood, mood)).toThrow(refused('There is no field “requestId”'));
+});

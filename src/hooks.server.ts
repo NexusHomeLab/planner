@@ -3,6 +3,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { readSessionCookie, readThemeCookie } from '#lib/server/cookie.ts';
 import { removeOldActivity } from '#lib/server/db/activity.ts';
 import { useKey } from '#lib/server/db/api-key.ts';
+import { removeOldRequests } from '#lib/server/db/done-request.ts';
 import { db } from '#lib/server/db/index.ts';
 import { sessionUser } from '#lib/server/db/session.ts';
 import { hasUsers } from '#lib/server/db/user.ts';
@@ -19,6 +20,7 @@ export const init: ServerInit = () => {
 function cleanUp() {
 	try {
 		removeOldActivity(db(), new Date());
+		removeOldRequests(db(), new Date());
 	} catch (problem) {
 		console.error(problem);
 	}

@@ -13,6 +13,7 @@ import {
 	type Sheet
 } from './export.ts';
 import { rebuildGoal } from './goal.ts';
+import { once } from './done-request.ts';
 import { createInvitation } from './invitation.ts';
 import { addLogEntry, addLogTodo } from './log.ts';
 import { setMood } from './mood.ts';
@@ -71,6 +72,7 @@ beforeEach(() => {
 		addActivity(db, user, { keyName: `${word}key`, action: 'read_day', outcome: 'read' }, now);
 		startSession(db, user, now);
 		createInvitation(db, user, now);
+		once(db, user, 'a', [], () => `${word}answer`);
 	};
 	add(robin, '=');
 	add(sam, 'Hidden ');
