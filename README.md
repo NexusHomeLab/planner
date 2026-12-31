@@ -81,6 +81,20 @@ A new password logs that person out everywhere. Their access keys keep working u
 
 After a move or on a trip, everyone can change their own time zone in Settings.
 
+## Logs
+
+`docker compose logs -t planner` shows each change and each request that failed, such as `POST /api/log/amount 200 4 ms`, and
+unexpected errors. There are no names, notes, amounts, keys or passwords in it, except for the usernames and the code
+of a forgotten password. Docker keeps everything unless you set a limit in `compose.yaml`, below `restart`:
+
+```yaml
+logging:
+  driver: local
+  options:
+    max-size: 5m
+    max-file: '2'
+```
+
 ## Other apps and assistants
 
 Access keys, in Settings (the gear at the top right), let another app or an assistant read your data, log for you and, if you allow it, change your trackers. [`docs/api.md`](docs/api.md)
