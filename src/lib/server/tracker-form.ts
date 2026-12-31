@@ -1,5 +1,6 @@
 import { parseDay } from '#lib/day.ts';
-import type { Period, Tracker } from '#lib/tracker.ts';
+import { cents } from '#lib/goal.ts';
+import { countsSteps, type Period, type Tracker } from '#lib/tracker.ts';
 import type { NewTracker, TrackerChanges } from './db/tracker.ts';
 
 /** Something the person can put right. Its message is shown with the form. */
@@ -24,6 +25,16 @@ export function parseAmount(value: string): number {
 	return amount;
 }
 
+/** A new total, or with a sign what's added or taken out: `4,200`, `+200` or `-$50`. */
+export function parseChange(value: string): (total: number) => number {
+	const parts = /^([+\-−]?)\$?(\d+|\d{1,3}(?:,\d{3})+)(\.\d+)?$/.exec(value.replace(/\s/g, ''));
+	if (!parts) throw new FormError('Enter a number, such as 4200, +200 or -50.');
+	const [, sign, whole, rest = ''] = parts;
+	const amount = parseAmount(whole.replaceAll(',', '') + rest);
+	if (!sign) return () => amount;
+	return (total) => cents(sign === '+' ? total + amount : total - amount);
+}
+
 /** A total sent back by an undo button. It must not be rounded, so undo is exact. A goal's can be below zero. */
 export function parseTotal(value: string): number | null {
 	if (value === '') return null;
@@ -46,34 +57,35 @@ export function parseNewTracker(form: FormData): NewTracker {
 		missingIsZero: kind === 'budget' && form.has('missingIsZero')
 	};
 	const steps = kind === 'goal' ? parseSteps(form) : [];
-	if (steps.length > 0) return { ...common, unit: '', steps };
+	if (steps.length > 0 && !text(form, 'amount')) return { ...common, unit: '', steps };
 	return {
 		...common,
 		unit: isWeeklyHabit(common) ? '' : parseUnit(form),
-		amount: parseTarget(form, common)
+		amount: parseTarget(form, common),
+		...(kind === 'goal' && { steps })
 	};
 }
 
 export function parseChanges(form: FormData, tracker: Tracker): TrackerChanges {
-	const hasSteps = tracker.steps.length > 0;
+	const onlySteps = countsSteps(tracker) && !text(form, 'amount');
 	const stepNames = new Map(
 		tracker.steps
 			.filter((step) => form.has(`step-${step.id}`))
 			.map((step) => [step.id, limit(text(form, `step-${step.id}`), 60, 'A step')])
 	);
-	const newSteps = hasSteps ? parseSteps(form) : [];
+	const newSteps = tracker.rule === 'reach' ? parseSteps(form) : [];
 	const left = tracker.steps.filter((step) => step.finishedDay || stepNames.get(step.id) !== '');
-	if (hasSteps && left.length + newSteps.length === 0) {
+	if (onlySteps && left.length + newSteps.length === 0) {
 		throw new FormError('Keep at least one step.');
 	}
 	return {
 		name: parseName(form),
-		unit: hasSteps || isWeeklyHabit(tracker) ? '' : parseUnit(form),
+		unit: onlySteps || isWeeklyHabit(tracker) ? '' : parseUnit(form),
 		dueDay: tracker.rule === 'reach' ? parseDueDay(form) : null,
 		// The API doesn't send it.
 		area: tracker.rule === 'reach' && form.has('area') ? parseArea(form) : tracker.area,
 		missingIsZero: tracker.rule === 'under' && form.has('missingIsZero'),
-		amount: hasSteps ? null : parseTarget(form, tracker),
+		amount: onlySteps ? null : parseTarget(form, tracker),
 		everyDay: form.has('everyDay'),
 		stepDays: new Map(
 			tracker.steps.flatMap(({ id, name }) => {

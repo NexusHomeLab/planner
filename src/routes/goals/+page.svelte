@@ -8,6 +8,7 @@
 	import UndoEntry from '../UndoEntry.svelte';
 	import UndoStep from '../UndoStep.svelte';
 	import type { PageProps } from './$types';
+	import Chart from './Chart.svelte';
 	import Earlier from './Earlier.svelte';
 	import Picture from './Picture.svelte';
 	import Reached from './Reached.svelte';
@@ -34,8 +35,8 @@
 	const fellOn = (day: string) => `Fell on ${formatNear(day, data.today)}`;
 
 	/** `1 of 4 steps, 1 late` or `$450 of $900`. */
-	function amounts({ reached, target, unit, steps, late }: Goal): string {
-		if (steps.length) {
+	function amounts({ reached, target, unit, byAmount, late }: Goal): string {
+		if (!byAmount) {
 			return `${reached} of ${target} ${target === 1 ? 'step' : 'steps'}${late ? `, ${late} late` : ''}`;
 		}
 		return `${formatAmount(reached, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
@@ -109,11 +110,11 @@
 				{:else}
 					<p>{amounts(goal)}.{due(goal)}</p>
 				{/if}
-				{#each goal.steps as step (step.id)}
-					<StepRow {step} day={data.today} />
-				{:else}
+				{#if goal.byAmount}
+					{#if goal.checkIns.length}<Chart {goal} today={data.today} />{/if}
 					<TotalSoFar {goal} day={data.today} />
-				{/each}
+				{/if}
+				{#each goal.steps as step (step.id)}<StepRow {step} day={data.today} />{/each}
 				<Earlier {goal} today={data.today} />
 			{/if}
 		</section>

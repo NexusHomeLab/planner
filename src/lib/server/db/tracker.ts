@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { isStar, spreadDays } from '#lib/goal.ts';
-import { noRoom, targetOn, type Rule, type Step, type Tracker } from '#lib/tracker.ts';
+import { countsSteps, noRoom, targetOn, type Rule, type Step, type Tracker } from '#lib/tracker.ts';
 import { FormError } from '../tracker-form.ts';
 import { listReached } from './goal.ts';
 import { transaction } from './transaction.ts';
@@ -13,7 +13,8 @@ export type NewTracker = Pick<
 	'name' | 'unit' | 'rule' | 'period' | 'dueDay' | 'missingIsZero'
 > &
 	Partial<Pick<Tracker, 'area'>> &
-	({ amount: number } | { steps: string[] });
+	/** At least one of them. */
+	Partial<{ amount: number; steps: string[] }>;
 
 export interface TrackerChanges {
 	name: string;
@@ -21,7 +22,7 @@ export interface TrackerChanges {
 	dueDay: string | null;
 	area: string;
 	missingIsZero: boolean;
-	/** Applies from today, or to every day. Ignored for a goal with steps. */
+	/** Applies from today, or to every day. Null keeps what there is. */
 	amount: number | null;
 	everyDay: boolean;
 	/** New dates by step id. The last step always has the due day of the goal. */
@@ -38,7 +39,8 @@ export function createTracker(
 	tracker: NewTracker,
 	today: string
 ): number {
-	if ('steps' in tracker && tracker.steps.length === 0) throw new Error(needsStep);
+	const { amount, steps = [] } = tracker;
+	if (amount === undefined && steps.length === 0) throw new Error(needsStep);
 	return transaction(db, () => {
 		needRoom(db, userId, tracker.rule, today);
 		const { lastInsertRowid } = db
@@ -58,11 +60,9 @@ export function createTracker(
 				tracker.area ?? ''
 			);
 		const id = Number(lastInsertRowid);
-		if ('amount' in tracker) setTarget(db, id, tracker.amount, today);
-		else {
-			addSteps(db, id, tracker.steps);
-			setStepDays(db, getTracker(db, userId, id)!, today);
-		}
+		if (amount !== undefined) setTarget(db, id, amount, today);
+		addSteps(db, id, steps);
+		setStepDays(db, getTracker(db, userId, id)!, today);
 		return id;
 	});
 }
@@ -101,28 +101,32 @@ export function updateTracker(
 			id
 		);
 
-		if (tracker.steps.length === 0) {
-			if (changes.amount !== null && changes.everyDay) {
-				db.prepare('DELETE FROM tracker_target WHERE tracker_id = ?').run(id);
-				setTarget(db, id, changes.amount, tracker.startDay);
-			} else if (changes.amount !== null && changes.amount !== targetOn(tracker, today)) {
-				// Another time zone can have made today earlier than the day of the last change.
-				db.prepare('DELETE FROM tracker_target WHERE tracker_id = ? AND from_day > ?').run(
-					id,
-					today
-				);
-				setTarget(db, id, changes.amount, today);
-			}
-			return true;
+		const countedSteps = countsSteps(tracker);
+		// A goal that gets its first amount is about that amount from its start.
+		if (changes.amount !== null && (changes.everyDay || countedSteps)) {
+			db.prepare('DELETE FROM tracker_target WHERE tracker_id = ?').run(id);
+			setTarget(db, id, changes.amount, tracker.startDay);
+		} else if (changes.amount !== null && changes.amount !== targetOn(tracker, today)) {
+			// Another time zone can have made today earlier than the day of the last change.
+			db.prepare('DELETE FROM tracker_target WHERE tracker_id = ? AND from_day > ?').run(id, today);
+			setTarget(db, id, changes.amount, today);
 		}
-		const dueDay = changes.dueDay;
-		if (dueDay && dueDay < today && (dueDay !== tracker.dueDay || changes.newSteps.length)) {
+		const { dueDay } = changes;
+		const willCountSteps = countedSteps && changes.amount === null;
+		if (
+			willCountSteps &&
+			dueDay &&
+			dueDay < today &&
+			(dueDay !== tracker.dueDay || changes.newSteps.length)
+		) {
 			throw new FormError('Choose a due day that hasn’t passed.');
 		}
 		for (const step of tracker.steps) {
 			if (!isPast(step, today)) continue;
 			// Otherwise there would be a way around a missed date.
 			if (!dueDay) throw new FormError(`“${step.name}” is late. Finish it to remove the due day.`);
+			if (!willCountSteps)
+				throw new FormError(`“${step.name}” is late. Finish it to add an amount.`);
 			if (changes.stepNames.get(step.id) === '') {
 				throw new FormError(`“${step.name}” is late, so it can’t be removed.`);
 			}
@@ -137,10 +141,10 @@ export function updateTracker(
 		addSteps(db, id, changes.newSteps);
 		// Without steps or a target there would be nothing to reach. Throwing undoes the changes above.
 		const changed = getTracker(db, userId, id)!;
-		if (changed.steps.length === 0) throw new Error(needsStep);
+		if (willCountSteps && changed.steps.length === 0) throw new Error(needsStep);
 		// Also for a goal that was over before its steps had dates.
 		const hasDates = changed.steps.some((step) => !step.finishedDay && step.dueDay);
-		if (!dueDay || !hasDates) setStepDays(db, changed, today);
+		if (!dueDay || !hasDates || !willCountSteps) setStepDays(db, changed, today);
 		else if (dueDay >= today) moveStepDays(db, changed, changes.stepDays, today);
 		return true;
 	});
@@ -220,10 +224,15 @@ function addSteps(db: DatabaseSync, id: number, names: string[]): void {
 const isPast = ({ dueDay, finishedDay }: Step, today: string) =>
 	finishedDay === null && dueDay !== null && dueDay < today;
 
-/** Spreads the dates of the steps that are left evenly up to the due day. Without one that's still to come, they have none. */
-function setStepDays(db: DatabaseSync, { dueDay, steps }: Tracker, today: string): void {
+/**
+ * Spreads the dates of the steps that are left evenly up to the due day. Without one that's still to come, or with an
+ * amount that counts instead, they have none.
+ */
+function setStepDays(db: DatabaseSync, goal: Tracker, today: string): void {
+	const { dueDay, steps } = goal;
 	const left = steps.filter(({ finishedDay }) => finishedDay === null);
-	const days = dueDay && dueDay >= today ? spreadDays(today, dueDay, left.length) : [];
+	const days =
+		countsSteps(goal) && dueDay && dueDay >= today ? spreadDays(today, dueDay, left.length) : [];
 	for (const [i, { id }] of left.entries()) setStepDay(db, id, days[i] ?? null);
 }
 

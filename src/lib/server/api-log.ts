@@ -5,7 +5,7 @@ import { whyNot } from '#lib/goal.ts';
 import type { LabelKind, Mood } from '#lib/mood.ts';
 import { isActive } from '#lib/progress.ts';
 import type { View } from '#lib/review.ts';
-import type { Tracker } from '#lib/tracker.ts';
+import { countsSteps, type Tracker } from '#lib/tracker.ts';
 import { levelFor } from './api.ts';
 import { usableDay } from './chosen-day.ts';
 import type { KeyUse } from './db/api-key.ts';
@@ -31,7 +31,7 @@ export function logAmount(db: DatabaseSync, key: KeyUse, today: string, sent: Se
 	onlyFields(sent, ['tracker', 'day', 'set', 'add', 'asked']);
 	const day = dayOf(sent, today);
 	const tracker = findTracker(db, key, day, ({ id }) => id === sent.tracker);
-	if (tracker.steps.length) error(400, 'This goal has steps. Finish one of those instead.');
+	if (countsSteps(tracker)) error(400, 'This goal has steps. Finish one of those instead.');
 	if ((sent.set === undefined) === (sent.add === undefined)) {
 		error(400, 'Send either “set” or “add”.');
 	}

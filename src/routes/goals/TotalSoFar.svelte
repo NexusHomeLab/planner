@@ -2,16 +2,13 @@
 	import { enhance } from '$app/forms';
 	import { keepFocus } from '#lib/keep-focus.ts';
 	import { formatAmount, formatNear } from '#lib/format.ts';
+	import ChangeField from './ChangeField.svelte';
 	import type { PageData } from './$types';
 
-	/** What there is of a goal with an amount, to replace, and how that compares. */
+	/** Changes the total of a goal with an amount, and says how it compares. */
 	let { goal, day }: { goal: PageData['goals'][number]; day: string } = $props();
 
 	const amount = (value: number) => formatAmount(value, goal.unit);
-	// Bound, because a plain value would erase what's typed once anything else here changes.
-	let typed: number | null = $derived(goal.reached);
-	/** Until there's something to save, the button is quiet. */
-	const changed = $derived(typed !== goal.reached);
 	const left = $derived(Math.max(0, Math.round((goal.target - goal.reached) * 100) / 100));
 	const next = $derived(goal.milestones.find((mark) => mark.amount > goal.reached));
 
@@ -21,29 +18,16 @@
 	}
 </script>
 
-<!-- Not reset after saving: the field goes on showing the total. -->
-<form method="POST" action="?/setTotal" {@attach enhance(keepFocus({ reset: false }))}>
+<form method="POST" action="?/setTotal" {@attach enhance(keepFocus())}>
 	<input type="hidden" name="day" value={day} />
 	<input type="hidden" name="tracker" value={goal.id} />
-	<div>
-		<b>Total so far</b>
-		<small>{left ? `${amount(left)} to go` : 'Reached'}</small>
-	</div>
-	<label class="field">
-		{#if goal.unit === '$'}<span aria-hidden="true">$</span>{/if}
-		<input
-			name="amount"
-			type="number"
-			inputmode="decimal"
-			min="0"
-			step="any"
-			required
-			aria-label="Total so far for {goal.name}"
-			bind:value={typed}
-		/>
-		{#if goal.unit && goal.unit !== '$'}<span aria-hidden="true">{goal.unit}</span>{/if}
-	</label>
-	<button class={changed ? 'button' : 'pill'} aria-label="Save total for {goal.name}">Save</button>
+	<label for="change-{goal.id}">Check in today</label>
+	<ChangeField id="change-{goal.id}" unit={goal.unit} describedby="how-{goal.id}" />
+	<button class="button" aria-label="Save check-in for {goal.name}">Save</button>
+	<small id="how-{goal.id}">
+		{left ? `${amount(left)} to go. ` : ''}+200 adds, -50 takes out, and a number without a sign is
+		the new total.
+	</small>
 </form>
 <dl>
 	{#if next}
@@ -74,23 +58,21 @@
 
 	form {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 120px 68px;
-		gap: 8px;
-		align-items: center;
-		padding: 10px 0;
+		grid-template-columns: minmax(0, 1fr) 80px;
+		gap: 6px 8px;
+		padding: 14px 0;
 	}
 
-	b,
+	:is(label, small) {
+		grid-column: 1 / -1;
+	}
+
+	label {
+		margin: 0;
+	}
+
 	dd {
 		font-weight: 600;
-	}
-
-	small {
-		display: block;
-	}
-
-	button {
-		padding: 0;
 	}
 
 	dl {
@@ -111,15 +93,5 @@
 	dd {
 		margin: 0;
 		text-align: right;
-	}
-
-	@media (max-width: 820px) {
-		form {
-			grid-template-columns: minmax(0, 1fr) 84px;
-		}
-
-		form > div {
-			grid-column: 1 / -1;
-		}
 	}
 </style>

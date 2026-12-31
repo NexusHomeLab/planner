@@ -4,7 +4,7 @@ import { fellDay, type Rebuild } from '#lib/goal.ts';
 import { budgetProgress, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import { type Tracked, type View } from '#lib/review.ts';
 import { streaks } from '#lib/streak.ts';
-import { targetOn, type Tracker } from '#lib/tracker.ts';
+import { countsSteps, targetOn, type Tracker } from '#lib/tracker.ts';
 import type { KeyUse } from './db/api-key.ts';
 import { listRebuilds } from './db/goal.ts';
 import { listLabels, listMoods } from './db/mood.ts';
@@ -25,11 +25,16 @@ export const levelFor = ({ access }: KeyUse, { rule }: Tracker) =>
 const readable = (db: DatabaseSync, key: KeyUse, lastDay: string) =>
 	listTracked(db, key.user.id, lastDay).filter(({ tracker }) => levelFor(key, tracker) !== 'none');
 
+/** What a goal is reached by. Nothing for the others. */
+const reachedBy = (tracker: Tracker) =>
+	tracker.rule === 'reach' && { reachedBy: countsSteps(tracker) ? 'steps' : 'total' };
+
 /** A tracker as every answer has it. */
 export function answerFor(tracker: Tracker, today: string) {
 	const { id, name, unit, rule, period, startDay, dueDay, archivedDay, area } = tracker;
 	return {
-		...{ id, kind: kinds[rule], name, unit, period, target: targetOn(tracker, today) },
+		...{ id, kind: kinds[rule], name, ...reachedBy(tracker), unit, period },
+		target: targetOn(tracker, today),
 		...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
 		area,
 		steps: tracker.steps,
@@ -100,7 +105,7 @@ function standing(tracked: Tracked, day: string, today: string, rebuilds: Rebuil
 	const { reached, target, daysLeft } = goalProgress(tracker, entries, day);
 	const stepsFinished = steps.filter(({ finishedDay }) => finishedDay === day);
 	return {
-		...{ reached, target, daysLeft },
+		...{ ...reachedBy(tracker), reached, target, daysLeft },
 		stepsFinished: stepsFinished.map(({ name }) => name),
 		fellOn: fellDay(tracker, day, rebuilds)
 	};

@@ -92,7 +92,7 @@ test.each<[string, Sent]>([
 	['“missingIsZero” doesn’t apply', { ...habit, missingIsZero: true }],
 	['“dueDay” doesn’t apply to a budget', { ...budget, dueDay: '2026-08-31' }],
 	['“period” doesn’t apply', { ...goal, period: 'week' }],
-	['“target” doesn’t apply to a goal with steps', { ...goal, target: 5 }],
+	['“unit” doesn’t apply to a goal without an amount', { ...goal, unit: '$' }],
 	['“name” needs text', { ...habit, name: ['x'] }],
 	['“steps” needs text', { ...goal, steps: [{ name: 'x' }] }],
 	['list of names', { ...goal, steps: 'x' }],
@@ -189,6 +189,18 @@ test('steps are renamed, added and removed, but a finished one stays', () => {
 	expect(() => edit({ tracker: other, steps: all })).toThrow(refused(400, 'at least one step'));
 });
 
+test('a goal can have an amount and steps, also when the amount comes later', () => {
+	const both = create({ ...goal, target: 500, unit: '$' });
+	expect(both.after).toMatchObject({ reachedBy: 'total', target: 500, unit: '$' });
+	expect(both.after.steps.every(({ dueDay }) => dueDay === null)).toBe(true);
+
+	const { tracker, after } = create(goal);
+	expect(after).toMatchObject({ reachedBy: 'steps', target: after.steps.length });
+	const changed = edit({ tracker, target: 500, unit: '$' });
+	expect(changed.after).toMatchObject({ reachedBy: 'total', target: 500, unit: '$' });
+	expect(changed.after.steps).toHaveLength(after.steps.length);
+});
+
 test('changes have the page’s limits, and only fields that apply', () => {
 	const ids = [habit, budget, goal].map((sent) => create(sent).tracker);
 	const before = listTrackers(db, userId);
@@ -202,7 +214,8 @@ test('changes have the page’s limits, and only fields that apply', () => {
 		[0, { period: 'week' }, 'no field “period”'],
 		[0, { steps: [] }, 'doesn’t apply to a daily habit'],
 		[1, { dueDay: '2026-08-31' }, 'doesn’t apply to a budget'],
-		[2, { target: 3 }, 'doesn’t apply to a goal with steps'],
+		[2, { target: null }, 'doesn’t apply to a goal without an amount'],
+		[2, { unit: '$' }, 'doesn’t apply to a goal without an amount'],
 		[2, { dueDay: 'soon' }, 'real day']
 	] as const) {
 		expect(() => edit({ tracker: ids[i], ...sent }), message).toThrow(refused(400, message));

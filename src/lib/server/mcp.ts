@@ -121,7 +121,7 @@ const tools: Tool[] = [
 	{
 		name: 'log_amount',
 		description:
-			"Logs an amount for a habit, a budget or a goal without steps. Send either add, for something that comes on top, or set, to replace the day's total. add counts again if it's repeated. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
+			"Logs an amount for a habit, a budget or a goal that is reachedBy total. Send either add, for something that comes on top, or set, to replace the day's total. add counts again if it's repeated. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
 		input: input(
 			{
 				tracker,
@@ -189,13 +189,19 @@ const tools: Tool[] = [
 					description:
 						'Needed for a habit (day or week) and a budget. For a habit every week, target is a number of days up to 7.'
 				},
-				target: { type: 'number', description: 'Leave it out for a goal with steps.' },
+				target: {
+					type: 'number',
+					description: 'Leave it out for a goal that is reached by finishing its steps.'
+				},
 				unit: {
 					...{ type: 'string', maxLength: 14 },
-					description: 'Any word, or $. Not for steps or a habit every week.'
+					description: 'Any word, or $. Not without a target, or for a habit every week.'
 				},
 				dueDay: { type: 'string', description: 'YYYY-MM-DD. Only for a goal, and optional.' },
-				steps: { ...names, description: 'Only for a goal, in place of target and unit.' },
+				steps: {
+					...names,
+					description: 'Only for a goal. With a target too, they are a checklist without dates.'
+				},
 				missingIsZero: {
 					...{ type: 'boolean' },
 					description: 'Only for a budget: count days without an entry as zero.'
@@ -215,11 +221,15 @@ const tools: Tool[] = [
 			{
 				tracker,
 				name: { type: 'string', maxLength: 30 },
-				target: { type: 'number', description: 'Not for a goal with steps.' },
+				target: {
+					type: 'number',
+					description:
+						'For a goal that only has steps, this makes the amount count instead of the steps.'
+				},
 				unit: {
 					type: 'string',
 					maxLength: 14,
-					description: 'Not for steps or a habit every week.'
+					description: 'Not for a goal without a target or a habit every week.'
 				},
 				dueDay: {
 					...{ type: ['string', 'null'] },

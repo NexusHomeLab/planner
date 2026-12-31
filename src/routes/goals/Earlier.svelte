@@ -1,63 +1,69 @@
 <script lang="ts">
-	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
+	import DateField from '#lib/DateField.svelte';
 	import { addDays } from '#lib/day.ts';
 	import { keepFocus } from '#lib/keep-focus.ts';
+	import ChangeField from './ChangeField.svelte';
 	import type { PageData } from './$types';
 
-	/** Logs what was forgotten on an earlier day: a step that was finished, or an amount that was added. */
+	/** Logs what was forgotten on an earlier day: a change of the amount, or a step that was finished. */
 	let { goal, today }: { goal: PageData['goals'][number]; today: string } = $props();
 
 	const yesterday = $derived(addDays(today, -1));
 	const open = $derived(goal.steps.filter((step) => !step.finishedDay));
-	const hasSteps = $derived(goal.steps.length > 0);
 </script>
 
-{#if goal.startDay < today && (!hasSteps || open.length)}
+{#snippet day(id: string)}
+	<div>
+		<label for="{id}-{goal.id}">Day</label>
+		<DateField
+			{today}
+			id="{id}-{goal.id}"
+			name="day"
+			min={goal.startDay}
+			max={yesterday}
+			value={yesterday}
+			required
+		/>
+	</div>
+{/snippet}
+
+{#if goal.startDay < today && (goal.byAmount || open.length)}
 	<details>
 		<summary>Log for an earlier day</summary>
-		<form
-			method="POST"
-			action={hasSteps ? '?/finishStep' : '?/addAmount'}
-			aria-label="Earlier day of {goal.name}"
-			{@attach enhance(keepFocus())}
-		>
-			<div>
-				<label for="earlier-{goal.id}">Day</label>
-				<DateField
-					{today}
-					id="earlier-{goal.id}"
-					name="day"
-					min={goal.startDay}
-					max={yesterday}
-					value={yesterday}
-					required
-				/>
-			</div>
-			{#if hasSteps}
+		{#if goal.byAmount}
+			<form
+				method="POST"
+				action="?/setTotal"
+				aria-label="Earlier check-in for {goal.name}"
+				{@attach enhance(keepFocus())}
+			>
+				<input type="hidden" name="tracker" value={goal.id} />
+				{@render day('earlier')}
+				<div>
+					<label for="changed-{goal.id}">Check-in</label>
+					<ChangeField id="changed-{goal.id}" unit={goal.unit} describedby="how-{goal.id}" />
+				</div>
+				<button class="pill">Save</button>
+			</form>
+		{/if}
+		{#if open.length}
+			<form
+				method="POST"
+				action="?/finishStep"
+				aria-label="Earlier step of {goal.name}"
+				{@attach enhance(keepFocus())}
+			>
+				{@render day('finished')}
 				<div>
 					<label for="step-{goal.id}">Finished step</label>
 					<select id="step-{goal.id}" name="step">
 						{#each open as step (step.id)}<option value={step.id}>{step.name}</option>{/each}
 					</select>
 				</div>
-			{:else}
-				<input type="hidden" name="tracker" value={goal.id} />
-				<div>
-					<label for="added-{goal.id}">Added that day{goal.unit && `, in ${goal.unit}`}</label>
-					<input
-						id="added-{goal.id}"
-						name="amount"
-						type="number"
-						inputmode="decimal"
-						min="0.01"
-						step="any"
-						required
-					/>
-				</div>
-			{/if}
-			<button class="pill">Save</button>
-		</form>
+				<button class="pill">Save</button>
+			</form>
+		{/if}
 	</details>
 {/if}
 

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { error } from '@sveltejs/kit';
 import { allows } from '#lib/access.ts';
-import type { Tracker } from '#lib/tracker.ts';
+import { countsSteps, type Tracker } from '#lib/tracker.ts';
 import { answerFor, kinds, levelFor } from './api.ts';
 import { asText, explained, onlyFields, type Sent } from './api-log.ts';
 import type { KeyUse } from './db/api-key.ts';
@@ -25,7 +25,7 @@ import { isKind, parseChanges, parseNewTracker, type Kind } from './tracker-form
 
 /** Starts a habit, a budget or a goal today. */
 export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: Sent) {
-	const { kind, period, steps } = sent;
+	const { kind, period, steps, target } = sent;
 	onlyFields(sent, [
 		...['kind', 'name', 'unit', 'target', 'period', 'dueDay', 'steps', 'missingIsZero']
 	]);
@@ -34,7 +34,7 @@ export function addTracker(db: DatabaseSync, key: KeyUse, today: string, sent: S
 		error(403, `This key can’t create a ${kind}.`);
 	}
 	const hasSteps = Array.isArray(steps) ? steps.length > 0 : steps !== undefined;
-	onlyApplying(sent, kind, period === 'week', hasSteps);
+	onlyApplying(sent, kind, period === 'week', hasSteps && (target ?? null) === null);
 
 	const form = formOf(sent);
 	form.set('kind', kind);
@@ -57,7 +57,12 @@ export function editTracker(db: DatabaseSync, key: KeyUse, today: string, sent: 
 	onlyFields(sent, [...['tracker', 'name', 'unit', 'target', 'dueDay', 'steps', 'missingIsZero']]);
 	const tracker = findTracker(db, key, sent.tracker);
 	const { id, rule, period, name, unit, dueDay, missingIsZero } = tracker;
-	onlyApplying(sent, kinds[rule], period === 'week', tracker.steps.length > 0);
+	onlyApplying(
+		sent,
+		kinds[rule],
+		period === 'week',
+		countsSteps(tracker) && (sent.target ?? null) === null
+	);
 
 	const target = tracker.targets.at(-1)?.amount;
 	const form = formOf({ name, unit, target, dueDay, missingIsZero, ...sent });
@@ -139,15 +144,15 @@ function addStepsTo(form: FormData, steps: unknown, tracker: Tracker): void {
 }
 
 /** The page doesn't show a field that doesn't apply. Here it's refused, so nobody thinks it was saved. */
-function onlyApplying(sent: Sent, kind: Kind, weekly: boolean, hasSteps: boolean): void {
+function onlyApplying(sent: Sent, kind: Kind, weekly: boolean, onlySteps: boolean): void {
 	const [what, fields] = {
 		habit: weekly
 			? ['a habit with a number of days a week', ['period', 'name', 'target']]
 			: ['a daily habit', ['period', 'name', 'target', 'unit']],
 		budget: ['a budget', ['period', 'name', 'target', 'unit', 'missingIsZero']],
-		goal: hasSteps
-			? ['a goal with steps', ['name', 'dueDay', 'steps']]
-			: ['a goal with an amount', ['name', 'dueDay', 'target', 'unit']]
+		goal: onlySteps
+			? ['a goal without an amount', ['name', 'dueDay', 'steps']]
+			: ['a goal with an amount', ['name', 'dueDay', 'target', 'unit', 'steps']]
 	}[kind] as [string, string[]];
 	const other = Object.keys(sent).find((field) => !['kind', 'tracker', ...fields].includes(field));
 	if (other) error(400, `“${other}” doesn’t apply to ${what}.`);

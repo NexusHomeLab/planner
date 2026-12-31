@@ -25,6 +25,7 @@ import {
 	type Tracked,
 	type View
 } from '#lib/review.ts';
+import { countsSteps } from '#lib/tracker.ts';
 import { listEntries } from './db/entry.ts';
 import { firstMoodDay, listMoods } from './db/mood.ts';
 import { listRebuilds } from './db/goal.ts';
@@ -128,7 +129,7 @@ export function reviewPeriod(
 			)
 			.map(({ tracker, entries }) => {
 				const { reached, target, pace, daysLeft } = goalProgress(tracker, entries, span.until);
-				const { id, name, unit, steps } = tracker;
+				const { id, name, unit } = tracker;
 				return {
 					id,
 					name,
@@ -138,7 +139,7 @@ export function reviewPeriod(
 					pace,
 					daysLeft,
 					fell: fellDay(tracker, span.until, rebuilds.get(id)),
-					hasSteps: steps.length > 0
+					hasSteps: countsSteps(tracker)
 				};
 			})
 	};

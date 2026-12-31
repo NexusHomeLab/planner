@@ -157,10 +157,10 @@
 						</div>
 						<AreaField areas={areasOf(data.trackers)} />
 						<div class="wide">
-							<label for="steps">Or named steps, one per line</label>
+							<label for="steps">Steps, one per line (optional)</label>
 							<textarea id="steps" name="steps" rows="3" aria-describedby="hint"></textarea>
 							<small id="hint">
-								With steps, the goal is to finish them all. Leave the amount empty.
+								Without an amount, the goal is to finish them all. With one, they’re a checklist.
 							</small>
 						</div>
 					{:else}
