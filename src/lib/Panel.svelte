@@ -56,12 +56,14 @@
 	const duration = () => (prefersReducedMotion.current ? 0 : 300);
 
 	/** Only what's behind the panel, so nothing shines through it. */
-	const dim = () => ({
-		duration: duration(),
-		css: (t: number) => `background-color: ${shade(t * 66)}`
-	});
-	const shade = (percent: number) =>
-		`color-mix(in srgb, var(--porphyry-top) ${percent}%, transparent)`;
+	function dim(dialog: HTMLElement) {
+		const { backgroundColor } = getComputedStyle(dialog);
+		return {
+			duration: duration(),
+			css: (t: number) =>
+				`background-color: color-mix(in srgb, ${backgroundColor} ${t * 100}%, transparent)`
+		};
+	}
 
 	function grow(panel: HTMLElement) {
 		const options = { duration: duration(), easing: cubicOut };
@@ -90,7 +92,6 @@
 	onpointerdown={(event) => (isPressedBeside = event.target === dialog)}
 	onclick={(event) => isPressedBeside && event.target === dialog && close(event)}
 	transition:dim|global
-	style:background-color={shade(66)}
 >
 	<div class="panel" transition:grow|global>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- `href` is resolved where it's made -->
@@ -126,6 +127,7 @@
 		padding: 32px 24px;
 		place-items: center;
 		border: 0;
+		background: color-mix(in srgb, var(--porphyry-top) 66%, transparent);
 		color: inherit;
 	}
 
