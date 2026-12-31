@@ -88,7 +88,7 @@
 		margin-right: auto;
 		font: 400 27px var(--head);
 		color: inherit;
-		text-decoration: none;
+		--rest: transparent;
 	}
 
 	nav {
@@ -104,6 +104,7 @@
 		color: inherit;
 		font-weight: 550;
 		text-decoration: none;
+		transition: border-color 0.15s;
 	}
 
 	nav a[aria-current] {
@@ -159,6 +160,14 @@
 
 	/* On a touch screen it would stay after a tap. */
 	@media (hover: hover) {
+		nav a:not([aria-current]):hover {
+			border-bottom-color: var(--gold);
+		}
+
+		.icon:hover {
+			box-shadow: inset 0 -3px var(--gold);
+		}
+
 		.icon:hover span {
 			opacity: 1;
 		}

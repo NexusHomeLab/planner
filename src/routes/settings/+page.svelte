@@ -167,6 +167,12 @@
 		box-shadow: 0 0 0 2px var(--accent);
 	}
 
+	@media (hover: hover) {
+		.set:not([aria-pressed='true']):hover {
+			box-shadow: inset 0 -3px var(--gold);
+		}
+	}
+
 	.swatches {
 		display: grid;
 		grid-template-columns: repeat(10, minmax(0, 1fr));

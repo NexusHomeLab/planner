@@ -78,11 +78,7 @@
 		display: inline-block;
 		padding: 4px 0;
 		color: inherit;
-		text-decoration: none;
-	}
-
-	a:hover {
-		text-decoration: underline;
+		--rest: transparent;
 	}
 
 	small {

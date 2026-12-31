@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { addPerson, logIn } from './person.ts';
+import { expect, test, type Page, type Locator } from '@playwright/test';
+import { addPerson, addTrackers, logIn } from './person.ts';
 
 const background = (page: Page) =>
 	page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -53,4 +53,29 @@ test('nothing moves when the device asks for less motion', async ({ page }) => {
 	expect(await movingParts()).toEqual(['1s', 'spin']);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	expect(await movingParts()).toEqual(['0s', 'none']);
+});
+
+test('what the mouse is on gets a gold bar, softer than the page that’s open', async ({ page }) => {
+	test.skip(page.viewportSize()!.width === 375, 'A touch screen has no hover.');
+	const username = addPerson();
+	addTrackers(username, [
+		{
+			...{ name: 'Read', unit: 'pages', rule: 'at_least', period: 'day' },
+			...{ dueDay: null, missingIsZero: false, amount: 20 }
+		}
+	]);
+	await logIn(page, username);
+	const bar = (link: Locator) =>
+		link.evaluate((element) => getComputedStyle(element).borderBottomColor);
+	const pages = page.getByRole('navigation', { name: 'Pages' });
+	const log = pages.getByRole('link', { name: 'Log' });
+	const none = await bar(log);
+	await log.hover();
+	await expect.poll(() => bar(log)).toMatch(/0\.6\)$/);
+	expect(await bar(pages.getByRole('link', { name: 'Today' }))).toBe('rgb(216, 188, 138)');
+	const habit = page.getByRole('main').getByRole('link', { name: 'Read', exact: true });
+	await expect(habit).toHaveCSS('text-decoration-color', 'rgba(0, 0, 0, 0)');
+	await habit.hover();
+	await expect(habit).toHaveCSS('text-decoration-color', 'rgb(195, 154, 92)');
+	await expect.poll(() => bar(log)).toBe(none);
 });

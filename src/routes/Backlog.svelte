@@ -54,11 +54,7 @@
 		padding: 4px 0;
 		color: inherit;
 		font-weight: 600;
-		text-decoration: none;
-	}
-
-	a:hover {
-		text-decoration: underline;
+		--rest: transparent;
 	}
 
 	small {

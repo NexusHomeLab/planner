@@ -18,7 +18,15 @@
 		width: 44px;
 		height: 44px;
 		place-items: center;
+		border-radius: var(--radius);
 		color: var(--mute);
+		transition: box-shadow 0.15s;
+	}
+
+	@media (hover: hover) {
+		a:hover {
+			box-shadow: inset 0 -3px var(--gold);
+		}
 	}
 
 	svg {
