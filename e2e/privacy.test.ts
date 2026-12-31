@@ -335,7 +335,7 @@ test('no page shows anything of another person', async ({ playwright, baseURL })
 		for (const [route, addresses] of Object.entries(pages)) {
 			for (const address of addresses(ids)) {
 				const answer = await asker.get(address, { maxRedirects: 0 });
-				let text = await answer.text();
+				let text = withoutRequestId(await answer.text());
 				// Settings says what time it is, which is another time when it's read again.
 				if (address === '/settings') text = text.replaceAll(/\d\d:\d\d|\d{13}/g, '');
 				answers[`${route} ${address}`] = `${answer.status()} ${text}`;
@@ -425,13 +425,14 @@ test('logging in, logging out and colours leave other people alone', async ({
 	const other = await signIn(playwright, baseURL!);
 	fill(other.username, 'Hidden');
 	const before = everything(other.username);
-	const page = await (await other.request.get('/')).text();
+	const read = async () => withoutRequestId(await (await other.request.get('/')).text());
+	const page = await read();
 
 	for (const attempt of Object.values(thisBrowser)) {
 		await post(me.request, baseURL!, ...attempt(other.username));
 	}
 	expect(everything(other.username)).toEqual(before);
-	expect(await (await other.request.get('/')).text()).toBe(page);
+	expect(await read()).toBe(page);
 });
 
 test('every route and action is in a list above', async () => {
@@ -491,9 +492,13 @@ async function post(
 	return { status: answer.status(), body: await textOf(answer) };
 }
 
+/** A page has another one each time, to recognise a form that's sent twice. */
+const withoutRequestId = (text: string) =>
+	text.replaceAll(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, '');
+
 /** Answers repeat the address that was asked for, so its id is left out to compare them. */
 const textOf = async (answer: APIResponse) =>
-	(await answer.text()).replaceAll(/\/(trackers|todos|log)\/\d+/g, '/$1/(id)');
+	withoutRequestId(await answer.text()).replaceAll(/\/(trackers|todos|log)\/\d+/g, '/$1/(id)');
 
 /** Gives a person some of everything. Every name and text starts with `word`. */
 function fill(username: string, word: string): Ids {

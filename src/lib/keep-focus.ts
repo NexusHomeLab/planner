@@ -20,4 +20,6 @@ export const keepFocus =
 		};
 	};
 
-const valuesOf = (form: HTMLFormElement) => JSON.stringify([...new FormData(form)]);
+/** What the person can change. The id of the request changes by itself. */
+const valuesOf = (form: HTMLFormElement) =>
+	JSON.stringify([...new FormData(form)].filter(([name]) => name !== 'requestId'));

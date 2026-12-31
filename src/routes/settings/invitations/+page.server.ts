@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { formatTime } from '#lib/format.ts';
 import { cancelInvitation, createInvitation, listInvitations } from '#lib/server/db/invitation.ts';
 import { db } from '#lib/server/db/index.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -17,8 +18,14 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
-	create: ({ locals, url }) => {
-		const token = createInvitation(db(), signedIn(locals).id, new Date());
+	create: async ({ locals, request, url }) => {
+		const { id: userId } = signedIn(locals);
+		// Outside the answer that's kept, because nobody may find a link in the database.
+		let token = '';
+		onceFrom(userId, url, await request.formData(), () => {
+			token = createInvitation(db(), userId, new Date());
+		});
+		if (!token) return { repeated: true };
 		return { link: new URL(`/invite/${token}`, url).href };
 	},
 	cancel: async ({ locals, request }) => {
