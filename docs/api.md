@@ -30,6 +30,7 @@ Treat the key like a password: keep it out of code, chats and shared shortcuts. 
 | Mood, feelings and tags | `mood`                                                                 |
 | Written notes           | `note`, `weeklyChange`                                                 |
 | To-dos                  | only `/api/todos`                                                      |
+| Suggestions             | only `/api/suggestions`                                                |
 
 ## `GET /api/trackers`
 
@@ -367,6 +368,57 @@ removes a date or an estimate. A finished to-do can't be moved.
 `{ "todo": 4, "finished": true }` finishes it today. One that's already finished keeps its day. `"finished": false` puts it
 back on today's list.
 
+## Suggestions
+
+An assistant can suggest something for the person's open time today. Pillar shows at most 2 at once next to the to-do list,
+and says that they come from the person's assistant. **Nothing joins the list until the person adds it.** A key needs its
+own level: "Read" for the answers, and "Read and log" to suggest something.
+
+### `POST /api/suggestions`
+
+```json
+{
+	"todo": 4,
+	"reason": "About 10 minutes. In your backlog for 3 weeks.",
+	"from": "2026-07-08T16:00:00+02:00",
+	"until": "2026-07-08T16:30:00+02:00"
+}
+```
+
+- Send either `todo`, the `id` of something in the backlog, or a `name` of up to 100 characters. A to-do from the backlog
+  moves to today when it's added, and there's no copy. That needs a key that can read to-dos.
+- `reason` is one line of up to 140 characters. It's shown as text only, and not recorded.
+- `from` and `until` are the open time, with an offset or `Z`. Pillar shows them in the person's time zone. Both have to be
+  today for the person. Leave both out if any time will do.
+- A suggestion is gone at the end of its time, or of the day. Each open time shows one at a time, and none after one was added for it.
+- 20 can be sent for a day.
+
+The answer has the suggestion in `after`, with its `id`.
+
+### `GET /api/suggestions`
+
+What was suggested today, or on `?day=2026-07-07`, with the person's answers.
+
+```json
+{
+	"day": "2026-07-08",
+	"suggestions": [
+		{
+			"id": 12,
+			"name": "Call the dentist",
+			"reason": "About 10 minutes. In your backlog for 3 weeks.",
+			"from": "2026-07-08T14:00:00.000Z",
+			"until": "2026-07-08T14:30:00.000Z",
+			"todo": 4,
+			"answer": "added"
+		}
+	]
+}
+```
+
+- `answer` is `added`, `declined` for "Not today", or `null` if there's none yet or the time passed without one.
+- `todo` is the to-do it's about, also the new one after a `name` was added. It's left out if the key can't read to-dos.
+
 ## What Pillar records
 
 Every request that reaches one of the addresses above with a working key is recorded for the person, for 90 days: the
@@ -375,7 +427,7 @@ Settings, then "What your keys did".
 
 - A change also has the values before and after.
 - A refused request has the reason and what was sent. Fields that Pillar doesn't know are named without their value.
-- The text of a note, or of the change for the week, is never recorded, only that one was sent. Access keys aren't either.
+- The text of a note, or of the change for the week, is never recorded, only that one was sent. Neither are access keys, or the reason and time of a suggestion.
 - Feelings and tags are recorded with their names, so don't put a note there.
 - Long texts are cut off.
 

@@ -110,6 +110,8 @@ test('a key is only offered the tools it can use', async () => {
 	expect(await toolsFor({ ...none, todos: 'change' })).toEqual([
 		...['list_todos', 'create_todo', 'edit_todo', 'finish_todo']
 	]);
+	expect(await toolsFor({ ...none, suggestions: 'read' })).toEqual(['read_suggestions']);
+	expect(await toolsFor({ ...none, suggestions: 'log' })).toEqual(['read_suggestions', 'suggest']);
 	// Nor can it use one that wasn't offered.
 	const refused = await ask({ ...all, mood: 'read' }, 'tools/call', {
 		name: 'log_mood',
@@ -122,7 +124,14 @@ test('a key is only offered the tools it can use', async () => {
 test('only tools that log or change aren’t marked as read-only', async () => {
 	const { tools } = await resultOf(
 		await ask(
-			{ ...all, habits: 'delete', mood: 'delete', notes: 'delete', todos: 'change' },
+			{
+				...all,
+				habits: 'delete',
+				mood: 'delete',
+				notes: 'delete',
+				todos: 'change',
+				suggestions: 'log'
+			},
 			'tools/list'
 		)
 	);

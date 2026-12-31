@@ -42,6 +42,8 @@ const todoFields = [...['todo', 'name', 'dueDay', 'minutes', 'backlog', 'finishe
 const fieldsKept = (action: Action) => {
 	if (/_todos?$/.test(action)) return todoFields;
 	if (action === 'edit_labels') return labelFields;
+	// The reason and the time can say what's in someone's calendar.
+	if (action === 'suggest') return ['todo', 'name'];
 	return action.endsWith('_tracker') ? trackerFields : safeFields;
 };
 
@@ -142,9 +144,12 @@ function changesOf({ before, after, unit = '' }: Answer, fields: string[]): Chan
 		const list = Array.isArray(value) ? value.join(', ') : (value ?? '');
 		return list ? short(list) : null;
 	};
-	return Object.keys({ ...old, ...now })
-		.filter((field) => fields.includes(field) || field === 'amount')
-		.map((field) => ({ field, before: text(old[field]), after: text(now[field]) }));
+	return (
+		Object.keys({ ...old, ...now })
+			// The id of a to-do says nothing to the person.
+			.filter((field) => field === 'amount' || (field !== 'todo' && fields.includes(field)))
+			.map((field) => ({ field, before: text(old[field]), after: text(now[field]) }))
+	);
 }
 
 type Fields = Record<string, string | number | boolean | string[] | null | undefined>;

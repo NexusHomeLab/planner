@@ -69,11 +69,24 @@ An assistant only sees the ones its key can use.
 | `create_todo`       | Adds a to-do                                                              |
 | `edit_todo`         | Changes a to-do, or moves it to the backlog and back                      |
 | `finish_todo`       | Marks a to-do as finished, or takes that back                             |
+| `read_suggestions`  | What was suggested on a day, and what you said                            |
+| `suggest`           | Suggests something for your open time today                               |
 
 Creating, editing and archiving trackers, editing feelings and tags, and setting the change for the week need a key with
 "Read, log and change". After each change the assistant has the values from before, so you can say "undo that".
 To-dos have a [level of their own](api.md#to-dos), and keys from before that don't have it.
 `delete_mood` and clearing the change for the week need [the highest level](api.md#changing-moods-and-notes).
+
+### Suggestions for your open time
+
+An assistant that can also read your calendar can look for an open half hour and suggest something for it: a habit that's
+behind, or something from your backlog. Give it a key that can read habits and to-dos, and log suggestions. Then ask, for example:
+
+> Look at my calendar for today and at Pillar. Suggest up to three things that fit in the time that's open, with the reason.
+
+Pillar shows them next to your to-do list, with "Add to today" and "Not today". Nothing is added until you say so. The
+assistant reads the calendar, and Pillar doesn't: it only gets the time, the name and the reason.
+[The API](api.md#suggestions) has the details.
 
 **Deleting a tracker can't be undone.** It needs a key with "Read, log, change and delete". Make a [backup](../README.md#backups)
 first, and let your assistant ask before it uses `delete_tracker`. An assistant can misunderstand you, or follow

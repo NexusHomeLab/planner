@@ -14,7 +14,14 @@ import { changeEntry, changeStep, listEntries } from '../src/lib/server/db/entry
 import { changeLabels, listLabels, listMoods, setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { archiveTracker, createTracker, listTrackers } from '../src/lib/server/db/tracker.ts';
-import { createTodo, finishTodo, listPostponed, listTodos } from '../src/lib/server/db/todo.ts';
+import {
+	createTodo,
+	finishTodo,
+	listPostponed,
+	listTodos,
+	moveTodo
+} from '../src/lib/server/db/todo.ts';
+import { createSuggestion, listSuggestions } from '../src/lib/server/db/suggestion.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
 import { getWeeklyChange, setWeeklyChange } from '../src/lib/server/db/weekly-change.ts';
 import { addPerson, databasePath, password } from './person.ts';
@@ -35,6 +42,8 @@ interface Ids {
 	fallen: number;
 	todo: number;
 	doneTodo: number;
+	/** In the backlog. */
+	waiting: number;
 	openStep: number;
 	finishedStep: number;
 	tag: number;
@@ -48,6 +57,7 @@ const missing: Ids = {
 	fallen: 999999999,
 	todo: 999999999,
 	doneTodo: 999999999,
+	waiting: 999999999,
 	openStep: 999999999,
 	finishedStep: 999999999,
 	tag: 999999999,
@@ -69,6 +79,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	'GET /api/day': () => ['/api/day', `/api/day?day=${day}`],
 	'GET /api/progress': () => ['/api/progress', `/api/progress?by=month&day=${day}`],
 	'GET /api/todos': () => ['/api/todos'],
+	'GET /api/suggestions': () => ['/api/suggestions'],
 	'GET /': () => ['/', `/?day=${day}`],
 	'GET /progress': () =>
 		['week', 'month', 'year'].flatMap((by) => [
@@ -180,7 +191,12 @@ const actions: Record<string, Attempt[]> = {
 		({ todo }) => ['/api/todos/finish', { todo, finished: true }],
 		({ doneTodo }) => ['/api/todos/finish', { todo: doneTodo, finished: false }]
 	],
+	'POST /api/suggestions': [
+		() => ['/api/suggestions', { name: 'Changed', reason: 'Changed' }],
+		({ waiting }) => ['/api/suggestions', { todo: waiting, reason: 'Changed' }]
+	],
 	'POST /mcp': [
+		({ waiting }) => ['/mcp', use('suggest', { todo: waiting, reason: 'Changed' })],
 		() => ['/mcp', use('create_todo', { name: 'Changed' })],
 		({ todo }) => ['/mcp', use('edit_todo', { todo, name: 'Changed' })],
 		({ todo }) => ['/mcp', use('finish_todo', { todo, finished: true })],
@@ -364,7 +380,7 @@ async function signIn({ request }: PlaywrightWorkerArgs['playwright'], baseURL: 
 	const { id } = findLogin(db, username)!;
 	const access: Access = {
 		...{ habits: 'delete', budgets: 'delete', mood: 'delete', notes: 'delete' },
-		todos: 'change'
+		...{ todos: 'change', suggestions: 'log' }
 	};
 	const key = createKey(db, id, 'Test', access);
 	// Now, so that using it later in the test doesn't change when it was last used.
@@ -442,10 +458,13 @@ function fill(username: string, word: string): Ids {
 	);
 	// So that there's room for another goal.
 	archiveTracker(db, id, fallen, day);
-	const [todo, doneTodo] = ['to-do', 'finished to-do'].map((name) =>
+	const [todo, doneTodo, waiting] = ['to-do', 'finished to-do', 'waiting'].map((name) =>
 		createTodo(db, id, { name: `${word} ${name}`, dueDay: null, minutes: null }, start)
 	);
 	finishTodo(db, id, doneTodo, day);
+	moveTodo(db, id, waiting, true);
+	const idea = { name: `${word} idea`, reason: `${word} reason`, slot: null, todoId: null };
+	createSuggestion(db, id, new Date().toISOString().slice(0, 10), idea);
 	changeEntry(db, id, budget, day, () => 4321);
 	changeEntry(db, id, habit, day, () => 1);
 	archiveTracker(db, id, archived, '2026-07-10');
@@ -480,6 +499,7 @@ function fill(username: string, word: string): Ids {
 		fallen,
 		todo,
 		doneTodo,
+		waiting,
 		openStep: open.id,
 		finishedStep: finished.id,
 		tag: tag.id,
@@ -507,6 +527,7 @@ function everything(username: string) {
 		weeklyChange: getWeeklyChange(db, id, '9999-12-31'),
 		keys: listKeys(db, id),
 		todos: listTodos(db, id, day),
+		suggestions: listSuggestions(db, id, new Date().toISOString().slice(0, 10)),
 		postponed: listPostponed(db, id, new Date().toISOString().slice(0, 10))
 	};
 }
