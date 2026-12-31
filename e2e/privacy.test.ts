@@ -163,6 +163,9 @@ const actions: Record<string, Attempt[]> = {
 	'POST /goals?/setTotal': [
 		({ savings }) => ['/goals?/setTotal', { tracker: savings, day, amount: 5 }]
 	],
+	'POST /goals?/addAmount': [
+		({ savings }) => ['/goals?/addAmount', { tracker: savings, day, amount: 5 }]
+	],
 	'POST /goals?/finishStep': [({ openStep }) => ['/goals?/finishStep', { step: openStep, day }]],
 	'POST /goals?/reopenStep': [
 		({ finishedStep }) => ['/goals?/reopenStep', { step: finishedStep, day }]

@@ -31,6 +31,59 @@ for (const javaScriptEnabled of [true, false]) {
 			await expect(trip).toContainText('0 of 2 steps.');
 		});
 
+		test('an amount is added to an earlier day, and undone', async ({ page }) => {
+			const username = addPerson();
+			const [start, yesterday] = [addDays(today, -30), addDays(today, -1)];
+			addTrackers(username, [{ ...goal, name: 'Bike', unit: '$', amount: 900 }], start);
+			addEntries(username, 'Bike', [
+				[yesterday, 100],
+				[today, 50]
+			]);
+			await logIn(page, username);
+			await page.goto('/goals');
+			const bike = page.getByRole('region', { name: 'Bike' });
+			await bike.getByText('Log for an earlier day').click();
+			const day = bike.getByLabel('Day', { exact: true });
+			await expect(day).toHaveValue(yesterday);
+			await expect(day).toHaveAttribute('min', start);
+			await expect(day).toHaveAttribute('max', yesterday);
+			await bike.getByLabel('Added that day, in $').fill('25.5');
+			await bike.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(page.getByRole('status')).toContainText(
+				`Bike: $25.50 added on ${formatNear(yesterday, today)}`
+			);
+			await expect(bike).toContainText('$175.50 of $900.');
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect(bike).toContainText('$150 of $900.');
+		});
+
+		test('a step finished on an earlier day has that day', async ({ page }) => {
+			const username = addPerson();
+			const yesterday = addDays(today, -1);
+			const steps = ['Dates', 'Train'];
+			addTrackers(username, [{ ...goal, name: 'Trip', steps }], addDays(today, -5));
+			await logIn(page, username);
+			await page.goto('/goals');
+			const trip = page.getByRole('region', { name: 'Trip' });
+			const finish = async (name: string) => {
+				// Without JavaScript the page opens again with this closed.
+				const day = trip.getByLabel('Day', { exact: true });
+				if (!(await day.isVisible())) await trip.getByText('Log for an earlier day').click();
+				await trip.getByLabel('Finished step').selectOption(name);
+				await trip.getByRole('button', { name: 'Save' }).click();
+			};
+			await finish('Train');
+			await expect(trip.getByRole('checkbox', { name: 'Train' })).toBeChecked();
+			// The last one makes it a star of yesterday, which can still be undone.
+			await finish('Dates');
+			await expect(trip).toHaveCount(0);
+			await expect(page.getByRole('region', { name: 'Reached' })).toContainText(
+				formatDay(yesterday)
+			);
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect(trip).toContainText('1 of 2 steps.');
+		});
+
 		test('a new total is saved as today’s difference, also when it’s lower', async ({ page }) => {
 			const username = addPerson();
 			addTrackers(
@@ -68,6 +121,15 @@ for (const javaScriptEnabled of [true, false]) {
 		});
 	});
 }
+
+test('a goal that started today has no earlier day', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [{ ...goal, name: 'Books', amount: 10 }], today);
+	await logIn(page, username);
+	await page.goto('/goals');
+	await expect(page.getByRole('region', { name: 'Books' })).toBeVisible();
+	await expect(page.getByText('Log for an earlier day')).toHaveCount(0);
+});
 
 test('Habits goes back to the week someone came from', async ({ page }) => {
 	await logIn(page, addPerson());

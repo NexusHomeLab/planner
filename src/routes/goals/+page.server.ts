@@ -8,10 +8,10 @@ import {
 	milestones,
 	steadyPace
 } from '#lib/goal.ts';
-import { formatAmount } from '#lib/format.ts';
+import { formatAmount, formatNear } from '#lib/format.ts';
 import { goalProgress, isActive } from '#lib/progress.ts';
 import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
-import { listEntries, setGoalTotal } from '#lib/server/db/entry.ts';
+import { changeEntry, listEntries, setGoalTotal } from '#lib/server/db/entry.ts';
 import { listReached, rebuildGoal } from '#lib/server/db/goal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
@@ -46,7 +46,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				// Rounded like the highest total, so they're only different when the total went down.
 				const reached = cents(progress.reached);
 				return {
-					...{ id, name, unit, area, dueDay, daysLeft, reached, target, steps, pace },
+					...{ id, name, unit, area, startDay, dueDay, daysLeft, reached, target, steps, pace },
 					late: steps.filter((step) => isLateStep(step, today)).length,
 					isReached: reachedOn.has(id),
 					fell: fellDay(goal, today),
@@ -76,6 +76,25 @@ export const actions: Actions = {
 		const { name, unit } = getTracker(db(), userId, goalId)!;
 		const message = `${name}: ${formatAmount(total, unit)}`;
 		return undo.before === undo.after ? { message } : { message, undo };
+	},
+	/** Adds to what an earlier day has, so the total goes up by as much. */
+	addAmount: async (event) => {
+		const { id: userId, today } = signedIn(event.locals);
+		const form = await event.request.formData();
+		const day = formDay(form, event.url, today);
+		let amount: number;
+		try {
+			amount = parseAmount(text(form, 'amount'));
+		} catch (problem) {
+			return explain(problem);
+		}
+		const goal = getTracker(db(), userId, Number(text(form, 'tracker')));
+		const undo =
+			goal?.rule === 'reach' &&
+			changeEntry(db(), userId, goal.id, day, (before) => cents((before ?? 0) + amount));
+		if (!undo) error(404, 'There is no such goal on that day.');
+		const added = `${formatAmount(amount, goal.unit)} added on ${formatNear(day, today)}`;
+		return { message: `${goal.name}: ${added}`, undo };
 	},
 	rebuild: async ({ locals, request }) => {
 		const { id: userId, today } = signedIn(locals);
