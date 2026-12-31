@@ -1,3 +1,4 @@
+import { localDay } from './day.ts';
 import { targetOn, type Tracker } from './tracker.ts';
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -60,6 +61,18 @@ export function formatTime(time: number, timeZone: string): string {
 		timeStyle: 'short',
 		timeZone
 	}).format(time);
+}
+
+/** `from iPhone at 7:05`, with the date when that isn't `day`. */
+export function formatSource(
+	{ name, time }: { name: string; time: number },
+	day: string,
+	timeZone: string
+): string {
+	const sentDay = localDay(new Date(time), timeZone);
+	const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(time);
+	const on = sentDay === day ? '' : ` on ${formatNear(sentDay, day)}`;
+	return `from ${name}${on} at ${clock.replace(/^0/, '')}`;
 }
 
 /** A day such as 2026-12-25 as `Friday 25 December`. */

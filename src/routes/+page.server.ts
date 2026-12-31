@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { formatAmount } from '#lib/format.ts';
+import { formatAmount, formatSource } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
 import { fellDay, isLateStep } from '#lib/goal.ts';
 import {
@@ -14,7 +14,7 @@ import { isMissing } from '#lib/missing.ts';
 import type { LabelKind } from '#lib/mood.ts';
 import { onTrack } from '#lib/review.ts';
 import { targetOn, type Tracker } from '#lib/tracker.ts';
-import { changeEntry, listEntries } from '#lib/server/db/entry.ts';
+import { changeEntry, listEntries, listSources } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { firstMoodDay, listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import {
@@ -37,8 +37,14 @@ import { parseAmount, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
-	const { id: userId, today } = signedIn(locals);
+	const { id: userId, today, timeZone } = signedIn(locals);
 	const day = chosenDay(url, today);
+	const sources = listSources(db(), userId, day);
+	/** `from iPhone at 7:05`, for an amount that a key sent. */
+	const sourceOf = (id: number) => {
+		const source = sources.get(id);
+		return source && formatSource(source, day, timeZone);
+	};
 	const entries = listEntries(db(), userId, day);
 	const active = listTrackers(db(), userId)
 		.filter((tracker) => isActive(tracker, day))
@@ -86,6 +92,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				target: targetOn(tracker, day),
 				/** Null when nothing was logged, which isn't the same as 0. */
 				amount: days.get(day) ?? null,
+				source: sourceOf(tracker.id),
 				done: isDone(tracker, days, day),
 				doneThisWeek: daysDone(tracker, days, periodAround(day, 'week')[0], day),
 				onTrack: onTrack({ tracker, entries: days }, day)
@@ -104,7 +111,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 					target: limit,
 					pace,
 					/** What was logged on this day alone, or null. */
-					amount: days.get(day) ?? null
+					amount: days.get(day) ?? null,
+					source: sourceOf(id)
 				};
 			}),
 		mood: mood ? { value: mood.value, note: mood.note } : null,

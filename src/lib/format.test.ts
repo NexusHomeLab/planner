@@ -7,6 +7,7 @@ import {
 	formatPeriod,
 	formatShortAmount,
 	formatShortMonth,
+	formatSource,
 	formatTime,
 	formatWeek,
 	formatWeekday,
@@ -66,6 +67,14 @@ test.each([
 test('a moment is written as it is where the person is', () => {
 	const time = Date.parse('2026-12-25T23:30:00Z');
 	expect(formatTime(time, 'Europe/Paris')).toBe('26 December 2026 at 00:30');
+});
+
+test('where an amount came from has a date only when that isn’t the day itself', () => {
+	const source = { name: 'iPhone', time: Date.parse('2026-12-25T06:05:00Z') };
+	expect(formatSource(source, '2026-12-25', 'Europe/Paris')).toBe('from iPhone at 7:05');
+	expect(formatSource(source, '2026-12-24', 'Europe/Paris')).toBe(
+		'from iPhone on 25 December at 7:05'
+	);
 });
 
 const tracker: Tracker = {

@@ -31,6 +31,7 @@
 		<div>
 			<b>{habit.name}</b>
 			<small class={{ met: habit.done }}>{status}</small>
+			{#if habit.source}<small>{habit.source}</small>{/if}
 		</div>
 		<EditLink id={habit.id} name={habit.name} />
 		{#snippet control()}

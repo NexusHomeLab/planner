@@ -214,3 +214,30 @@ test('each level can do what the ones before it can', async ({ request }) => {
 		}
 	}
 });
+
+test('an amount says which key it’s from, and a correction stays', async ({ page, request }) => {
+	const username = addPerson();
+	const walk = { name: 'Walk', unit: 'steps', rule: 'at_least', period: 'day' } as const;
+	addTrackers(username, [{ ...walk, dueDay: null, missingIsZero: false, amount: 10000 }]);
+	const headers = headersFor(username, { ...all, habits: 'log' });
+	const trackers = await request.get('/api/trackers', { headers });
+	const [{ id: tracker }] = ((await trackers.json()) as { trackers: { id: number }[] }).trackers;
+	const send = async (set: number) => {
+		const answer = await request.post('/api/log/amount', { headers, data: { tracker, set } });
+		return (await answer.json()) as object;
+	};
+	await send(4120);
+
+	await logIn(page, username);
+	const row = page.locator('.habit').filter({ hasText: 'Walk' });
+	await expect(row).toContainText(/from Test at \d+:\d\d/);
+	await row.getByLabel('Total for Walk', { exact: true }).fill('5000');
+	await row.getByRole('button', { name: 'Save' }).click();
+	await expect(row).toContainText('5,000 of 10,000 steps');
+	await expect(row).not.toContainText('from Test');
+	expect(await send(4300)).toMatchObject({ after: 5000, correctionKept: true });
+
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(row).toContainText('from Test');
+	expect(await send(4300)).toMatchObject({ before: 4120, after: 4300 });
+});
