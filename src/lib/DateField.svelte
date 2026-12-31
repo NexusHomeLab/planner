@@ -93,6 +93,12 @@
 	</button>
 {/snippet}
 
+{#snippet icon()}
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" />
+	</svg>
+{/snippet}
+
 <!-- `defaultValue` is what the field goes back to when its form is emptied after saving. -->
 <div class="date" style:anchor-name="--{id}">
 	<input
@@ -104,6 +110,7 @@
 		max={max === '9999-12-31' ? undefined : max}
 		onkeydown={openWithKey}
 	/>
+	<span class="hint">{@render icon()}</span>
 	<button
 		bind:this={button}
 		type="button"
@@ -111,9 +118,7 @@
 		aria-label="Show the calendar"
 		popovertarget="{id}-calendar"
 	>
-		<svg viewBox="0 0 24 24" aria-hidden="true">
-			<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" />
-		</svg>
+		{@render icon()}
 	</button>
 	<div
 		bind:this={calendar}
@@ -173,7 +178,8 @@
 		position: relative;
 	}
 
-	.open {
+	.open,
+	.hint {
 		display: none;
 	}
 
@@ -207,6 +213,20 @@
 
 		.open:hover {
 			color: inherit;
+		}
+	}
+
+	/* Only an iPhone or iPad has no button, and an empty field would look like one for text. */
+	@media (pointer: coarse) {
+		@supports (-webkit-touch-callout: none) {
+			.hint {
+				position: absolute;
+				inset: 0 12px 0 auto;
+				display: grid;
+				place-items: center;
+				color: var(--mute);
+				pointer-events: none;
+			}
 		}
 	}
 
