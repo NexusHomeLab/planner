@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { changeEntry } from '../src/lib/server/db/entry.ts';
 import { setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
@@ -30,6 +30,11 @@ export async function logIn(page: Page, username: string): Promise<void> {
 	await page.getByRole('button', { name: 'Log in' }).click();
 	await page.waitForURL('/');
 }
+
+/** Waits until the page's JavaScript runs. Before that, a form loads the page again, and the focus is lost. */
+export const hasStarted = (page: Page) =>
+	// SvelteKit adds this element then.
+	expect(page.locator('#svelte-announcer')).toHaveCount(1);
 
 /** Also more than someone can add now, as from before there was a limit. By default they started on 6 July 2026, so earlier days can be tested too. */
 export function addTrackers(

@@ -30,7 +30,7 @@ It works on a phone too, and in dark mode. The person and the numbers in the pic
    docker compose logs planner
    ```
 
-   After that the page is gone. [More people](#people) are added with a command.
+   After that the page is gone. [More people](#people) are invited in Settings.
 
 To open it from other devices, change two lines in `compose.yaml`: `ORIGIN` to the exact address people open, and
 the port to `'3000:3000'`. Then run `docker compose up -d` again. On plain HTTP, others on the network can read
@@ -66,7 +66,8 @@ does. The database is `data/planner.db`, or the file that the environment variab
 
 ## People
 
-There is no sign-up page after the first account. These commands ask for the password:
+Anyone with an account can invite someone in Settings: a link lets that person create their own account. It works once, for 7
+days. On the server, these commands do the same as the pages, and ask for the password:
 
 ```bash
 docker compose exec planner node src/commands/user.ts add robin Europe/Paris

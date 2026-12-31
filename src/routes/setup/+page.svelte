@@ -1,20 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import AccountFields from '#lib/AccountFields.svelte';
 	import Entrance from '#lib/Entrance.svelte';
-	import NewPassword from '#lib/NewPassword.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	// Bound, because a plain value would erase what's typed before the page's JavaScript starts.
 	let code = $derived(form?.code ?? '');
-	let username = $derived(form?.username ?? '');
-	let timeZone = $derived(form?.timeZone ?? 'UTC');
-
-	onMount(() => {
-		const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		if (!form && timeZone === 'UTC' && data.timeZones.includes(own)) timeZone = own;
-	});
 </script>
 
 <svelte:head>
@@ -45,34 +37,7 @@
 				required
 			/>
 		</div>
-		<div>
-			<label for="username">Username</label>
-			<input
-				id="username"
-				name="username"
-				bind:value={username}
-				autocomplete="username"
-				autocapitalize="none"
-				spellcheck="false"
-				maxlength="30"
-				required
-			/>
-		</div>
-		<NewPassword />
-		<div>
-			<label for="time-zone">Time zone</label>
-			<select id="time-zone" name="timeZone" bind:value={timeZone}>
-				{#each data.timeZones as zone (zone)}
-					<option value={zone}>{zone.replaceAll('_', ' ')}</option>
-				{/each}
-			</select>
-		</div>
+		<AccountFields timeZones={data.timeZones} typed={form} />
 		<button class="button">Create account</button>
 	</form>
 </Entrance>
-
-<style>
-	select {
-		width: 100%;
-	}
-</style>

@@ -26,16 +26,19 @@ export function addUser(
 	transaction(db, () => insertUser(db, username, passwordHash, timeZone));
 }
 
-function insertUser(
+/** Returns their id. Goes in a transaction. */
+export function insertUser(
 	db: DatabaseSync,
 	username: string,
 	passwordHash: string,
 	timeZone: string
-): void {
+): number {
 	const { lastInsertRowid } = db
 		.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)')
 		.run(username, passwordHash, timeZone);
-	addFirstLabels(db, Number(lastInsertRowid));
+	const userId = Number(lastInsertRowid);
+	addFirstLabels(db, userId);
+	return userId;
 }
 
 export function addFirstLabels(db: DatabaseSync, userId: number): void {

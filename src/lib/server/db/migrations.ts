@@ -345,5 +345,14 @@ export const migrations = [
 	`,
 	/* 22: where a goal starts that's about a number, such as a weight. The entries of the others add up from zero. */ `
 	ALTER TABLE tracker ADD COLUMN start REAL CHECK (start >= 0 AND (start IS NULL OR rule = 'reach'));
+	`,
+	/* 23: links that let someone create an account. One is deleted when it's used. */ `
+	CREATE TABLE invitation (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		token_hash TEXT NOT NULL UNIQUE,
+		expires_at INTEGER NOT NULL -- in milliseconds since 1970
+	) STRICT;
+	CREATE INDEX invitation_user ON invitation (user_id);
 	`
 ];
