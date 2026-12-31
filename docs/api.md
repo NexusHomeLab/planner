@@ -34,7 +34,8 @@ Treat the key like a password: keep it out of code, chats and shared shortcuts. 
 Everything the person tracks, archived ones included. The `id`s are for logging. A key for moods also gets `feelings` and
 `tags`, the names to choose from. `target` is today's. For a goal with `steps`, it's the number of
 steps. `missingIsZero` is for budgets that count a day without an entry as zero. A goal falls when a step isn't finished
-7 days after its `dueDay`, and `fellOn` is that day.
+7 days after its `dueDay`, and `fellOn` is that day. `area` is the area of life the person named for a goal, or empty. It can only be
+set in Pillar.
 
 ```json
 {
@@ -51,6 +52,7 @@ steps. `missingIsZero` is for budgets that count a day without an entry as zero.
 			"dueDay": "2026-08-31",
 			"archivedDay": null,
 			"missingIsZero": false,
+			"area": "Travel",
 			"steps": [
 				{ "id": 1, "name": "Book the train", "dueDay": "2026-08-03", "finishedDay": "2026-07-08" },
 				{ "id": 2, "name": "Pack", "dueDay": "2026-08-31", "finishedDay": null }

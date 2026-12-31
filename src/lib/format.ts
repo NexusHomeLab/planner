@@ -99,6 +99,15 @@ export function formatMonth(day: string): string {
 	}).format(new Date(day));
 }
 
+/** The month of a day, as `Dec 2026`. */
+export function formatShortMonth(day: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		month: 'short',
+		year: 'numeric',
+		timeZone: 'UTC'
+	}).format(new Date(day));
+}
+
 /** What the tracker asks for on `day`, such as `At least 8 glasses a day`. */
 export function describe(tracker: Tracker, day: string): string {
 	const target = targetOn(tracker, day);

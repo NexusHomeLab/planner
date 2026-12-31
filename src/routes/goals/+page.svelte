@@ -10,6 +10,7 @@
 	import Picture from './Picture.svelte';
 	import Reached from './Reached.svelte';
 	import Rebuild from './Rebuild.svelte';
+	import Sky from './Sky.svelte';
 	import StepRow from './StepRow.svelte';
 	import TotalSoFar from './TotalSoFar.svelte';
 
@@ -59,6 +60,10 @@
 	fromWeek={data.fromWeek}
 	{summary}
 >
+	{#if data.areas.length}
+		<Sky areas={data.areas} wide />
+		<Sky areas={data.areas} wide={false} />
+	{/if}
 	{#if data.goals.length}
 		<ul>
 			{#each data.goals as goal (goal.id)}

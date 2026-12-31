@@ -6,6 +6,7 @@ import {
 	formatPart,
 	formatPeriod,
 	formatShortAmount,
+	formatShortMonth,
 	formatTime,
 	formatWeek,
 	formatWeekday,
@@ -41,6 +42,11 @@ test.each([
 test('a week is written with its months', () => {
 	expect(formatWeek('2026-12-28', '2027-01-03')).toBe('28 December to 3 January');
 	expect(formatWeek('2026-12-07', '2026-12-13')).toBe('7 to 13 December');
+});
+
+test('a month is written short, with its year', () => {
+	expect(formatShortMonth('2026-12-25')).toBe('Dec 2026');
+	expect(formatShortMonth('2027-01-01')).toBe('Jan 2027');
 });
 
 test('a day is written with its weekday', () => {
