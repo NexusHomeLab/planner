@@ -71,6 +71,12 @@ docker compose cp planner:/data/2026-07-06.db .
 
 The file must be new.
 
+## Your own data
+
+Everyone can download everything of theirs in Settings, under "Your data": all of it as JSON, or a part as CSV for Numbers
+or Excel. It can't be put back into Pillar, so it doesn't replace a backup. In a CSV, a text that starts like a formula,
+with `=` for example, has an apostrophe in front, so a spreadsheet doesn't run it.
+
 ## Releases
 
 Pushing a tag such as `v0.1.0` on `main` publishes the image and writes the release notes.

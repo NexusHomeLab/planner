@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { sheets } from '#lib/server/db/export.ts';
 import { db } from '#lib/server/db/index.ts';
 import { setScoreSet, setTimeZone } from '#lib/server/db/user.ts';
 import { isScoreSet } from '#lib/scores.ts';
@@ -9,7 +10,12 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	const { timeZone } = signedIn(locals);
-	return { timeZone, timeZones: timeZones(timeZone), now: Date.now() };
+	return {
+		timeZone,
+		timeZones: timeZones(timeZone),
+		now: Date.now(),
+		sheets: Object.entries(sheets).map(([sheet, { title }]) => ({ sheet, title }))
+	};
 };
 
 export const actions: Actions = {

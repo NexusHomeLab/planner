@@ -75,6 +75,17 @@ const missing: Ids = {
 /** Addresses to read, by route. */
 const pages: Record<string, (ids: Ids) => string[]> = {
 	// Before the API, because using that adds to it.
+	// First, because everything includes what the other addresses record about being read.
+	'GET /settings/export/[file]': () =>
+		[
+			'everything.json',
+			'trackers.csv',
+			'amounts.csv',
+			'steps.csv',
+			'moods.csv',
+			'todos.csv',
+			'log.csv'
+		].map((file) => `/settings/export/${file}`),
 	'GET /settings/keys/activity': () => [
 		'/settings/keys/activity',
 		'/settings/keys/activity?show=all',
