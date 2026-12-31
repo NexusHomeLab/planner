@@ -143,6 +143,26 @@ test('a note doesn’t say whether there is a mood', () => {
 	expect({ ...withMood, day: '' }).toEqual({ ...without, day: '' });
 });
 
+test('a goal that was reached before the period is only a star', () => {
+	const key = keyOf('robin', { ...none, habits: 'read' });
+	const add = (name: string, ...days: string[]) => {
+		const fields = { name, unit: '', rule: 'reach', period: null, dueDay: null } as const;
+		const goal = { ...fields, missingIsZero: false, amount: 10 };
+		const id = createTracker(db, key.user.id, goal, '2026-06-01');
+		for (const day of days) changeEntry(db, key.user.id, id, day, () => 10 / days.length);
+	};
+	// The one from above would take the room of these.
+	db.exec(`DELETE FROM tracker WHERE rule = 'reach'`);
+	add('Before', '2026-06-20', '2026-06-30');
+	add('First day', '2026-06-20', '2026-07-01');
+	add('Inside', '2026-07-15');
+	const goals = (day: string) =>
+		readProgress(db, key, { ...month, day }).goals?.map(({ name }) => name);
+	expect(goals(today)).toEqual(['First day', 'Inside']);
+	// In June, the first one was reached in the same month and the others weren't yet.
+	expect(goals('2026-06-30')).toEqual(['Before', 'First day', 'Inside']);
+});
+
 test('a goal says when it fell, also on an earlier day after it was rebuilt', () => {
 	const key = keyOf('robin', { ...none, habits: 'read' });
 	const { id: userId } = key.user;

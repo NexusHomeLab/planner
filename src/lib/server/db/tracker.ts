@@ -1,7 +1,8 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { spreadDays } from '#lib/goal.ts';
+import { isStar, spreadDays } from '#lib/goal.ts';
 import { noRoom, targetOn, type Rule, type Step, type Tracker } from '#lib/tracker.ts';
 import { FormError } from '../tracker-form.ts';
+import { listReached } from './goal.ts';
 import { transaction } from './transaction.ts';
 
 const needsStep = 'A goal without an amount needs at least one step.';
@@ -39,7 +40,7 @@ export function createTracker(
 ): number {
 	if ('steps' in tracker && tracker.steps.length === 0) throw new Error(needsStep);
 	return transaction(db, () => {
-		needRoom(db, userId, tracker.rule);
+		needRoom(db, userId, tracker.rule, today);
 		const { lastInsertRowid } = db
 			.prepare(
 				`INSERT INTO tracker (user_id, name, unit, rule, period, start_day, due_day, missing_is_zero, area)
@@ -145,37 +146,41 @@ export function updateTracker(
 	});
 }
 
-/**
- * `day` is null to bring it back. Archiving twice keeps the first day. Returns false if the person has no such
- * tracker, and throws a `FormError` if there's no room to bring it back.
- */
-export function archiveTracker(
+/** Archiving twice keeps the first day. Returns false if the person has no such tracker. */
+export const archiveTracker = (db: DatabaseSync, userId: number, id: number, day: string) =>
+	db
+		.prepare(
+			'UPDATE tracker SET archived_day = coalesce(archived_day, ?) WHERE id = ? AND user_id = ?'
+		)
+		.run(day, id, userId).changes === 1;
+
+/** Returns false if the person has no such tracker, and throws a `FormError` if there's no room to bring it back. */
+export function restoreTracker(
 	db: DatabaseSync,
 	userId: number,
 	id: number,
-	day: string | null
+	today: string
 ): boolean {
 	return transaction(db, () => {
 		const tracker = getTracker(db, userId, id);
 		if (!tracker) return false;
-		if (day === null && tracker.archivedDay) needRoom(db, userId, tracker.rule);
-		db.prepare(
-			`UPDATE tracker SET archived_day = iif(?1 IS NULL, NULL, coalesce(archived_day, ?1))
-			WHERE id = ?2`
-		).run(day, id);
+		if (!tracker.archivedDay) return true;
+		if (!isStar(listReached(db, userId, today).get(id), today)) {
+			needRoom(db, userId, tracker.rule, today);
+		}
+		db.prepare('UPDATE tracker SET archived_day = NULL WHERE id = ?').run(id);
 		return true;
 	});
 }
 
-/** Someone who already has more keeps them, but can't add another. */
-function needRoom(db: DatabaseSync, userId: number, rule: Rule): void {
-	const { n } = db
-		.prepare(
-			`SELECT count(*) AS n FROM tracker
-			WHERE user_id = ? AND rule = ? AND archived_day IS NULL`
-		)
-		.get(userId, rule)!;
-	const full = noRoom(rule, n as number);
+/** Someone who already has more keeps them, but can't add another. Goals that are stars don't count. */
+function needRoom(db: DatabaseSync, userId: number, rule: Rule, today: string): void {
+	const reached = listReached(db, userId, today);
+	const inUse = listTrackers(db, userId).filter(
+		(tracker) =>
+			tracker.rule === rule && !tracker.archivedDay && !isStar(reached.get(tracker.id), today)
+	);
+	const full = noRoom(rule, inUse.length);
 	if (full) throw new FormError(full);
 }
 

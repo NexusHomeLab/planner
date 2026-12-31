@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { isStar, reachedDay } from '#lib/goal.ts';
 import { goalProgress, isActive, total } from '#lib/progress.ts';
 import {
 	averageMood,
@@ -114,6 +115,10 @@ export function reviewPeriod(
 			}),
 		goals: trackers
 			.filter(({ tracker }) => tracker.rule === 'reach' && isActive(tracker, span.until))
+			// A goal that was reached before is only a star.
+			.filter(
+				({ tracker, entries }) => !isStar(reachedDay(tracker, entries, span.until), span.first)
+			)
 			.map(({ tracker, entries }) => {
 				const { reached, target, pace, daysLeft } = goalProgress(tracker, entries, span.until);
 				const { id, name, unit, steps } = tracker;

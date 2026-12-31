@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDays } from '../src/lib/day.ts';
-import { formatNear } from '../src/lib/format.ts';
+import { formatDay, formatNear } from '../src/lib/format.ts';
 import { addEntries, addPerson, addTrackers, logIn } from './person.ts';
 
 const today = new Date().toISOString().slice(0, 10);
@@ -62,8 +62,8 @@ for (const javaScriptEnabled of [true, false]) {
 
 			await field.fill('1000');
 			await save.click();
-			await expect(bike).toContainText('$1,000 of $900.');
-			await expect(bike).toContainText('Reached');
+			await expect(page.getByRole('link', { name: 'Bike $1,000 of $900' })).toBeVisible();
+			await expect(bike).toContainText('Reached today. It’s a star under Other now.');
 			await expect(bike).not.toContainText('Next milestone');
 		});
 	});
@@ -193,3 +193,30 @@ for (const javaScriptEnabled of [true, false]) {
 		});
 	});
 }
+
+test('a reached goal stays for the day, and then it’s only in the list', async ({ page }) => {
+	const username = addPerson();
+	const money = { ...goal, unit: '$', area: 'Money' };
+	addTrackers(username, [{ ...money, name: 'Bike', amount: 900 }], addDays(today, -40));
+	addTrackers(username, [{ ...money, name: 'First $100', amount: 100 }], addDays(today, -40));
+	addEntries(username, 'First $100', [[addDays(today, -1), 100]]);
+	await logIn(page, username);
+	await page.goto('/goals');
+	const reached = page.getByRole('region', { name: 'Reached' });
+	await expect(page.getByText('1 under way, 1 reached')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'First $100' })).toHaveCount(0);
+	await expect(reached.getByRole('heading', { name: 'Money' })).toBeVisible();
+	await expect(reached.getByRole('listitem')).toContainText(
+		`First $100 ${formatDay(addDays(today, -1))}`
+	);
+
+	const bike = page.getByRole('region', { name: 'Bike' });
+	await bike.getByLabel('Total so far').fill('900');
+	await bike.getByRole('button', { name: 'Save' }).click();
+	await expect(bike).toContainText('Reached today. It’s a star under Money now.');
+	await expect(page.getByText('None under way, 2 reached')).toBeVisible();
+	await expect(reached.getByRole('listitem')).toContainText(['First $100', 'Bike Today']);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('1 under way, 1 reached')).toBeVisible();
+	await expect(reached.getByRole('listitem')).toHaveCount(1);
+});

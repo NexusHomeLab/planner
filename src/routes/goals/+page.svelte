@@ -8,6 +8,7 @@
 	import Top from '../Top.svelte';
 	import type { PageProps } from './$types';
 	import Picture from './Picture.svelte';
+	import Reached from './Reached.svelte';
 	import Rebuild from './Rebuild.svelte';
 	import StepRow from './StepRow.svelte';
 	import TotalSoFar from './TotalSoFar.svelte';
@@ -15,6 +16,17 @@
 	let { data, form }: PageProps = $props();
 
 	type Goal = PageProps['data']['goals'][number];
+
+	const summary = $derived.by(() => {
+		const fallen = data.goals.filter((goal) => goal.fell).length;
+		const underWay = data.goals.filter((goal) => !goal.fell && !goal.isReached).length;
+		const reached = data.areas.reduce((sum, { stars }) => sum + stars.length, 0);
+		return [
+			`${underWay || 'None'} under way`,
+			...(fallen ? [`${fallen} fallen`] : []),
+			...(reached ? [`${reached} reached`] : [])
+		].join(', ');
+	});
 
 	const fellOn = (day: string) => `Fell on ${formatNear(day, data.today)}`;
 
@@ -45,7 +57,7 @@
 	day={data.today}
 	today={data.today}
 	fromWeek={data.fromWeek}
-	summary="{data.goals.length || 'None'} under way"
+	{summary}
 >
 	{#if data.goals.length}
 		<ul>
@@ -56,7 +68,7 @@
 					<PictureLink
 						name={goal.name}
 						text={goal.fell ? fellOn(goal.fell) : amounts(goal)}
-						done={goal.reached >= goal.target}
+						done={goal.isReached}
 						target="goal-{goal.id}"
 					/>
 				</li>
@@ -64,7 +76,9 @@
 		</ul>
 	{:else}
 		<p class="empty">
-			<a href={resolve('/trackers?kind=goal')} class="add">Add your first goal</a>
+			<a href={resolve('/trackers?kind=goal')} class="add">
+				{data.areas.length ? 'Add a goal' : 'Add your first goal'}
+			</a>
 		</p>
 	{/if}
 </Top>
@@ -83,7 +97,11 @@
 				</p>
 				<Rebuild {goal} day={data.today} />
 			{:else}
-				<p>{amounts(goal)}.{due(goal)}</p>
+				{#if goal.isReached}
+					<p>Reached today. It’s a star under {goal.area || 'Other'} now.</p>
+				{:else}
+					<p>{amounts(goal)}.{due(goal)}</p>
+				{/if}
 				{#each goal.steps as step (step.id)}
 					<StepRow {step} day={data.today} />
 				{:else}
@@ -93,6 +111,8 @@
 		</section>
 	{/each}
 </main>
+
+{#if data.areas.length}<Reached areas={data.areas} today={data.today} />{/if}
 
 <Toast message={form?.message}>
 	{#if form && 'undo' in form && form.undo}

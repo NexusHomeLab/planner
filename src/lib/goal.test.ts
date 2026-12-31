@@ -4,6 +4,7 @@ import {
 	highestTotal,
 	isLateStep,
 	milestones,
+	reachedDay,
 	spreadDays,
 	steadyPace,
 	whyNot
@@ -100,4 +101,33 @@ test('the highest total counts what was taken out again', () => {
 	expect(highestTotal(entries, '2026-12-01', '2026-12-30')).toBe(500.1);
 	expect(highestTotal(entries, '2026-12-01', '2026-12-05')).toBe(300);
 	expect(highestTotal(new Map(), '2026-12-01', '2026-12-05')).toBe(0);
+});
+
+test('a goal is reached when its last step is done or its total gets to the target', () => {
+	const steps = {
+		startDay: '2026-12-01',
+		targets: [],
+		steps: [step('2026-12-20'), step('2026-12-12')]
+	};
+	const none = new Map<string, number>();
+	expect(reachedDay(steps, none, '2026-12-19')).toBeNull();
+	expect(reachedDay(steps, none, '2026-12-30')).toBe('2026-12-20');
+	expect(
+		reachedDay({ ...steps, steps: [step('2026-12-20'), step()] }, none, '2026-12-30')
+	).toBeNull();
+
+	const goal = (amount: number) => ({
+		...steps,
+		steps: [],
+		targets: [{ fromDay: '2026-12-01', amount }]
+	});
+	const entries = new Map([
+		['2026-12-02', 500],
+		['2026-12-10', 400],
+		['2026-12-15', -600]
+	]);
+	expect(reachedDay(goal(900), entries, '2026-12-09')).toBeNull();
+	// The bike is bought after that.
+	expect(reachedDay(goal(900), entries, '2026-12-30')).toBe('2026-12-10');
+	expect(reachedDay(goal(901), entries, '2026-12-30')).toBeNull();
 });

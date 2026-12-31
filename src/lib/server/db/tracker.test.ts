@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { targetOn } from '#lib/tracker.ts';
-import { changeStep } from './entry.ts';
+import { changeEntry, changeStep } from './entry.ts';
+import { listReached } from './goal.ts';
 import { openDatabase } from './open.ts';
 import {
 	archiveTracker,
@@ -10,6 +11,7 @@ import {
 	deleteTracker,
 	getTracker,
 	listTrackers,
+	restoreTracker,
 	updateTracker,
 	type NewTracker,
 	type TrackerChanges
@@ -188,7 +190,7 @@ test('archiving keeps the history, and can be undone', () => {
 	expect(db.prepare('SELECT count(*) AS n FROM entry').get()).toEqual({ n: 1 });
 	archiveTracker(db, robin, id, '2026-07-25');
 	expect(getTracker(db, robin, id)!.archivedDay).toBe('2026-07-20');
-	archiveTracker(db, robin, id, null);
+	restoreTracker(db, robin, id, '2026-07-21');
 	expect(getTracker(db, robin, id)?.archivedDay).toBeNull();
 });
 
@@ -224,6 +226,29 @@ test('another person’s tracker looks the same as a missing one', () => {
 	expect(getTracker(db, robin, id)).toEqual(before);
 });
 
+test('a goal counts until the day after it’s reached', () => {
+	const day = '2026-07-20';
+	const add = (tracker: NewTracker) => createTracker(db, robin, tracker, day);
+	const savings: NewTracker = { ...plain, name: 'Save', rule: 'reach', amount: 100 };
+	const [steps, amount] = [run, savings, run].map(add);
+	for (const { id } of getTracker(db, robin, steps)!.steps) changeStep(db, robin, id, null, day);
+	changeEntry(db, robin, amount, day, () => 100);
+	expect(listReached(db, robin, day)).toEqual(
+		new Map([
+			[steps, day],
+			[amount, day]
+		])
+	);
+	expect(() => add(run)).toThrow('3 goals at a time');
+	createTracker(db, robin, run, '2026-07-21');
+	createTracker(db, robin, run, '2026-07-21');
+	expect(() => createTracker(db, robin, run, '2026-07-21')).toThrow('3 goals at a time');
+	// A star needs no room to come back.
+	archiveTracker(db, robin, steps, day);
+	expect(restoreTracker(db, robin, steps, '2026-07-21')).toBe(true);
+	expect(listReached(db, sam, day)).toEqual(new Map());
+});
+
 test('there’s room for 6 habits and 3 goals, besides budgets and archived ones', () => {
 	const add = (tracker: NewTracker, user = robin) => createTracker(db, user, tracker, '2026-07-06');
 	const budget: NewTracker = { ...water, rule: 'under' };
@@ -237,12 +262,12 @@ test('there’s room for 6 habits and 3 goals, besides budgets and archived ones
 
 	archiveTracker(db, robin, first, '2026-07-20');
 	const next = add(water);
-	expect(() => archiveTracker(db, robin, first, null)).toThrow('6 habits at a time');
+	expect(() => restoreTracker(db, robin, first, '2026-07-21')).toThrow('6 habits at a time');
 	expect(getTracker(db, robin, first)!.archivedDay).toBe('2026-07-20');
 	// It's already there, so it needs no room.
-	expect(archiveTracker(db, robin, next, null)).toBe(true);
+	expect(restoreTracker(db, robin, next, '2026-07-21')).toBe(true);
 	deleteTracker(db, robin, next);
-	expect(archiveTracker(db, robin, first, null)).toBe(true);
+	expect(restoreTracker(db, robin, first, '2026-07-21')).toBe(true);
 	deleteTracker(db, robin, goal);
 	add(run);
 });

@@ -17,11 +17,14 @@
 
 	const active = $derived(data.trackers.filter((tracker) => !tracker.archivedDay));
 	const archived = $derived(data.trackers.filter((tracker) => tracker.archivedDay));
-	const inUse = (rule: Rule) => active.filter((tracker) => tracker.rule === rule);
+	const isStar = ({ id }: Tracker) => data.stars.includes(id);
+	const inUse = (rule: Rule) =>
+		active.filter((tracker) => tracker.rule === rule && !isStar(tracker));
 	const groups = $derived([
 		{ title: 'Habits', trackers: inUse('at_least'), most: mostInUse.at_least },
 		{ title: 'Budgets', trackers: inUse('under') },
-		{ title: 'Goals', trackers: inUse('reach'), most: mostInUse.reach }
+		{ title: 'Goals', trackers: inUse('reach'), most: mostInUse.reach },
+		{ title: 'Reached goals', trackers: active.filter(isStar) }
 	]);
 	/** What goes with the tracker that would be deleted. */
 	const lost = $derived.by(() => {
