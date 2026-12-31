@@ -354,5 +354,14 @@ export const migrations = [
 		expires_at INTEGER NOT NULL -- in milliseconds since 1970
 	) STRICT;
 	CREATE INDEX invitation_user ON invitation (user_id);
+	`,
+	/* 24: what was already done, so that a request that's sent again isn't done twice. */ `
+	CREATE TABLE done_request (
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		request TEXT NOT NULL, -- a hash of its id and what it asked for
+		answer TEXT NOT NULL, -- as JSON, for when it's sent again
+		time INTEGER NOT NULL, -- in milliseconds since 1970
+		PRIMARY KEY (user_id, request)
+	) STRICT;
 	`
 ];

@@ -180,6 +180,14 @@ is today unless you send it, and can't be in the future.
 
 **Every answer has `before` and `after`.** Tell the person what changed, and use `before` to put it back.
 
+### Sending something again
+
+Most changes set a value, so sending them again is safe. These add something: `/api/log/amount`, `/api/trackers`,
+`/api/trackers/edit`, `/api/todos` and `/api/suggestions`. They take an optional `requestId`, a new random text for
+each change with up to 100 characters. **If no answer came, send exactly the same again with the same `requestId`.** It's
+only done once, and you get the first answer. That works for 7 days. Something else with the same `requestId` counts as a
+new request, and so does one that was refused before.
+
 ### `POST /api/log/amount`
 
 ```bash
@@ -200,7 +208,7 @@ curl -H "Authorization: Bearer $PILLAR_KEY" -H "Content-Type: application/json" 
 
 Send one of these:
 
-- `add` adds to the day's total. Sending it twice adds twice, so don't repeat it when you're not sure it arrived. A goal that is `reachedBy` `number`
+- `add` adds to the day's total. Sending it twice adds twice, unless both have the same [`requestId`](#sending-something-again). A goal that is `reachedBy` `number`
   only takes `set`, because each measurement replaces the one before it.
 - `set` replaces the day's total. Sending it twice is safe, so it's the best choice for an app that sends totals. `null`
   leaves the day without an entry, to put back a `before` that was `null`.
@@ -449,6 +457,7 @@ Settings, then "What your keys did".
 - The text of a note, or of the change for the week, is never recorded, only that one was sent. Neither are access keys, or the reason and time of a suggestion.
 - Feelings and tags are recorded with their names, so don't put a note there.
 - Long texts are cut off.
+- A repeat with the same `requestId` isn't recorded again.
 
 It stays when the key is revoked, and goes when the person's account does.
 

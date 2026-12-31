@@ -50,6 +50,11 @@ const todoFields = {
 		description: 'How long it takes, or null for no estimate.'
 	}
 };
+const requestId = {
+	type: 'string',
+	description:
+		'A new random text for each change. If no answer came, send the same one again, and it is only done once.'
+};
 const names = { type: 'array', items: { type: 'string' } };
 /**
  * Tells the assistant what to send. What it sends isn't checked here: Pillar's own functions do that for the API anyway,
@@ -121,11 +126,10 @@ const tools: Tool[] = [
 	{
 		name: 'log_amount',
 		description:
-			"Logs an amount for a habit, a budget or a goal that isn't reachedBy steps. Send either add, for something that comes on top, or set, to replace the day's total. A goal that is reachedBy number is measured, so it only takes set. add counts again if it's repeated. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
+			"Logs an amount for a habit, a budget or a goal that isn't reachedBy steps. Send either add, for something that comes on top, or set, to replace the day's total. A goal that is reachedBy number is measured, so it only takes set. add counts again if it's repeated without the same requestId. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
 		input: input(
 			{
-				tracker,
-				day,
+				...{ tracker, day, requestId },
 				add: { type: 'number', minimum: 0 },
 				set: { type: ['number', 'null'], minimum: 0, description: 'null clears the day.' },
 				asked: {
@@ -182,6 +186,7 @@ const tools: Tool[] = [
 			'Starts a habit (do at least target), a budget (stay under it) or a goal (reach it, or finish all steps) today. Look at list_trackers first, so nothing is there twice. Someone can have 6 habits and 3 goals at a time, without the archived ones.',
 		input: input(
 			{
+				requestId,
 				kind: { type: 'string', enum: ['habit', 'budget', 'goal'] },
 				name: { type: 'string', maxLength: 30 },
 				period: {
@@ -224,7 +229,7 @@ const tools: Tool[] = [
 			"Changes a tracker. What isn't sent stays as it is. A new target applies from today, and earlier days keep theirs.",
 		input: input(
 			{
-				tracker,
+				...{ tracker, requestId },
 				name: { type: 'string', maxLength: 30 },
 				start: { type: 'number', description: 'Only for a goal that is reachedBy number.' },
 				target: {
@@ -343,7 +348,11 @@ const tools: Tool[] = [
 		name: 'create_todo',
 		description: "Adds a to-do to today's list, or to the backlog. Look at list_todos first.",
 		input: input(
-			{ ...todoFields, backlog: { type: 'boolean', description: 'true if it can wait.' } },
+			{
+				...todoFields,
+				requestId,
+				backlog: { type: 'boolean', description: 'true if it can wait.' }
+			},
 			['name']
 		),
 		offered: ({ todos }) => allows(todos, 'log'),
@@ -387,7 +396,7 @@ const tools: Tool[] = [
 			"Suggests something to do in the person's open time today. Pillar shows it next to their to-do list until they answer or the time is over. Send either name, or todo for something from the backlog. Read what was suggested and answered first, and don't suggest it again.",
 		input: input(
 			{
-				name: { type: 'string', maxLength: 100 },
+				...{ requestId, name: { type: 'string', maxLength: 100 } },
 				todo: { ...todo, description: 'The id of a to-do with backlog true in list_todos.' },
 				reason: {
 					...{ type: 'string', maxLength: 140 },

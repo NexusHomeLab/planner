@@ -4,12 +4,12 @@ import { parseDay } from '#lib/day.ts';
 import { formatAmount, formatDay, formatPeriod } from '#lib/format.ts';
 import type { View } from '#lib/review.ts';
 import type { answerFor } from './api.ts';
-import type { Sent } from './api-log.ts';
+import { asText, type Sent } from './api-log.ts';
 import { addActivity, type Action, type Activity, type Change } from './db/activity.ts';
 import type { KeyUse } from './db/api-key.ts';
+import { once } from './db/done-request.ts';
 import { getTodo } from './db/todo.ts';
 import { listTrackers } from './db/tracker.ts';
-import { transaction } from './db/transaction.ts';
 
 /*
  * The record of what access keys do. Every request to the API and every tool for assistants goes through `recorded`.
@@ -58,6 +58,18 @@ const fieldsKept = (action: Action) => {
 	return action.endsWith('_tracker') ? trackerFields : safeFields;
 };
 
+/** These add something, so a repeat has to be recognised. The others set a value, and can be sent again anyway. */
+const adding: Action[] = ['log_amount', 'create_tracker', 'edit_tracker', 'create_todo', 'suggest'];
+
+/** Takes `requestId` out of what was sent. Where it doesn't apply it stays, and is refused like any other field. */
+function splitId(action: Action, sent: Sent): [id: string | undefined, sent: Sent] {
+	if (sent.requestId === undefined || !adding.includes(action)) return [undefined, sent];
+	const { requestId, ...rest } = sent;
+	const id = asText(requestId);
+	if (!id || id.length > 100) error(400, '“requestId” is a text of up to 100 characters.');
+	return [id, rest];
+}
+
 /** What the answers of `run` can have that's worth keeping. */
 interface Answer {
 	tracker?: unknown;
@@ -72,19 +84,23 @@ interface Answer {
 	last?: string;
 }
 
-/** Does what a key asks for and records it, also when it's refused. A change and its entry are saved together. */
+/**
+ * Does what a key asks for and records it, also when it's refused. A change and its entry are saved together. A repeat isn't
+ * done or recorded again.
+ */
 export function recorded<T extends object>(
 	db: DatabaseSync,
 	key: KeyUse & { today: string },
 	action: Action,
-	sent: Sent | undefined,
+	all: Sent | undefined,
 	run: (db: DatabaseSync, key: KeyUse, today: string, sent: Sent) => T
 ): T {
 	const add = (entry: Omit<Activity, 'keyName' | 'action'>) =>
 		addActivity(db, key.user.id, { keyName: key.name, action, ...entry }, new Date());
 	try {
-		return transaction(db, () => {
-			if (!sent) error(400, 'Send a JSON object.');
+		if (!all) error(400, 'Send a JSON object.');
+		const [id, sent] = splitId(action, all);
+		return once(db, key.user.id, id, [key.name, action, sent], () => {
 			const answer = run(db, key, key.today, sent);
 			const {
 				tracker = sent.tracker,
@@ -108,7 +124,7 @@ export function recorded<T extends object>(
 			return answer;
 		});
 	} catch (problem) {
-		const { day, ...others } = sent ?? {};
+		const { day, ...others } = all ?? {};
 		// Logging and reading without a day is about today.
 		const today = /^(log|read)_/.test(action) ? key.today : undefined;
 		try {
@@ -119,7 +135,7 @@ export function recorded<T extends object>(
 				reason: short(
 					isHttpError(problem) ? problem.body.message : 'Something went wrong in Pillar.'
 				),
-				sent: sent && short(describeSent(sent, fieldsKept(action)))
+				sent: all && short(describeSent(all, fieldsKept(action)))
 			});
 		} catch (another) {
 			// Nothing was changed. Why it was refused is what the assistant needs to know.
