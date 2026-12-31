@@ -286,5 +286,8 @@ export const migrations = [
 		fell_day TEXT NOT NULL CHECK (fell_day IS date(fell_day)),
 		PRIMARY KEY (tracker_id, day)
 	) STRICT;
+	`,
+	/* 16: an area of life a goal belongs to, such as money or health. Empty for none. */ `
+	ALTER TABLE tracker ADD COLUMN area TEXT NOT NULL DEFAULT '';
 	`
 ];

@@ -2,7 +2,8 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { describe } from '#lib/format.ts';
-	import { mostInUse, noRoom, type Rule, type Tracker } from '#lib/tracker.ts';
+	import AreaField from '#lib/AreaField.svelte';
+	import { areasOf, mostInUse, noRoom, type Rule, type Tracker } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -151,6 +152,7 @@
 							<label for="dueDay">By (optional)</label>
 							<input id="dueDay" name="dueDay" type="date" min={data.today} />
 						</div>
+						<AreaField areas={areasOf(data.trackers)} />
 						<div class="wide">
 							<label for="steps">Or named steps, one per line</label>
 							<textarea id="steps" name="steps" rows="3" aria-describedby="hint"></textarea>

@@ -27,7 +27,7 @@ beforeEach(() => {
 	return () => db.close();
 });
 
-const plain = { unit: '', period: null, dueDay: null, missingIsZero: false };
+const plain = { unit: '', area: '', period: null, dueDay: null, missingIsZero: false };
 const water: NewTracker = {
 	...plain,
 	name: 'Drink water',
@@ -48,6 +48,7 @@ const changes: TrackerChanges = {
 	name: 'Drink water',
 	unit: 'glasses',
 	dueDay: null,
+	area: '',
 	missingIsZero: false,
 	amount: 8,
 	stepNames: new Map(),
@@ -72,7 +73,15 @@ const examples: NewTracker[] = [
 	},
 	{ ...plain, name: 'Screen time', unit: 'min', rule: 'under', period: 'week', amount: 420 },
 	{ ...plain, name: 'Calories', unit: 'cal', rule: 'under', period: 'day', amount: 2100 },
-	{ ...plain, name: 'Read 5 books', unit: 'books', rule: 'reach', amount: 5, dueDay: '2027-03-31' },
+	{
+		...plain,
+		name: 'Read 5 books',
+		unit: 'books',
+		rule: 'reach',
+		amount: 5,
+		dueDay: '2027-03-31',
+		area: 'Learning'
+	},
 	{ ...plain, name: 'Emergency fund', unit: '$', rule: 'reach', amount: 2000 }
 ];
 

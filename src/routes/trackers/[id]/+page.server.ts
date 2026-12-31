@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { getTracker, updateTracker } from '#lib/server/db/tracker.ts';
+import { getTracker, listTrackers, updateTracker } from '#lib/server/db/tracker.ts';
+import { areasOf } from '#lib/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { FormError, parseChanges } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -14,8 +15,8 @@ function find(locals: App.Locals, params: { id: string }) {
 }
 
 export const load: PageServerLoad = ({ locals, params }) => {
-	const { tracker, today } = find(locals, params);
-	return { tracker, today };
+	const { userId, tracker, today } = find(locals, params);
+	return { tracker, today, areas: areasOf(listTrackers(db(), userId)) };
 };
 
 export const actions: Actions = {

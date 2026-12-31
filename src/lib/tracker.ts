@@ -28,6 +28,8 @@ export interface Tracker {
 	period: Period | null;
 	startDay: string;
 	dueDay: string | null;
+	/** An area of life the person named for a goal, such as Money, or empty. */
+	area: string;
 	archivedDay: string | null;
 	/** Whether a day without an entry counts as 0. Otherwise it's left out. */
 	missingIsZero: boolean;
@@ -35,6 +37,10 @@ export interface Tracker {
 	targets: { fromDay: string; amount: number }[];
 	steps: Step[];
 }
+
+/** The areas someone has named, to choose from. */
+export const areasOf = (trackers: Tracker[]) =>
+	[...new Set(trackers.map(({ area }) => area).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 /** The target that applies on `day`. For a goal with steps it's the number of steps. */
 export function targetOn(tracker: Pick<Tracker, 'targets' | 'steps'>, day: string): number {
