@@ -5,10 +5,12 @@ import { removeOldActivity } from '#lib/server/db/activity.ts';
 import { useKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
 import { sessionUser } from '#lib/server/db/session.ts';
+import { hasUsers } from '#lib/server/db/user.ts';
+import { offerSetup } from '#lib/server/setup.ts';
 
 // Open the database now, so a problem with it stops the app at start and not at the first request.
 export const init: ServerInit = () => {
-	db();
+	offerSetup(db());
 	cleanUp();
 	setInterval(cleanUp, 24 * 60 * 60 * 1000).unref();
 };
@@ -21,9 +23,6 @@ function cleanUp() {
 		console.error(problem);
 	}
 }
-
-// Everything needs a session, including pages added later, unless it's named here.
-const withoutSession: (string | null)[] = ['/login', '/health'];
 
 /** For other apps. These take an access key and never a session, and pages never take a key. */
 const forKeys = /^\/(api|mcp)(\/|$)/;
@@ -44,7 +43,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	} else {
 		const token = readSessionCookie(event.cookies);
 		event.locals.user = token ? sessionUser(db(), token, new Date()) : undefined;
-		if (!event.locals.user && !withoutSession.includes(event.route.id)) redirect(303, '/login');
+		if (!event.locals.user && event.route.id !== '/health') {
+			// Until someone has an account there's nothing to log in to.
+			const first = hasUsers(db()) ? '/login' : '/setup';
+			if (event.route.id !== first) redirect(303, first);
+		}
 	}
 
 	const theme = readThemeCookie(event.cookies);
