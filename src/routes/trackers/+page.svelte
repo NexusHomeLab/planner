@@ -58,7 +58,6 @@
 							href={resolve(`/trackers#delete-${tracker.id}`)}
 							class="pill"
 							aria-describedby="ask"
-							data-sveltekit-noscroll
 							{@attach (link: HTMLElement) => link.focus()}
 						>
 							Keep it
@@ -85,7 +84,7 @@
 							href={resolve(`/trackers?delete=${String(tracker.id)}`)}
 							id="delete-{tracker.id}"
 							aria-label="Delete {tracker.name}"
-							data-sveltekit-noscroll
+							data-sveltekit-reset="false"
 						>
 							Delete
 						</a>
@@ -109,7 +108,7 @@
 				<a
 					href={resolve(`/trackers?kind=${kind as Kind}`)}
 					aria-current={kind === data.kind ? 'true' : undefined}
-					data-sveltekit-noscroll
+					data-sveltekit-reset="false"
 				>
 					<b>{title}</b>
 					<small>{hint}</small>

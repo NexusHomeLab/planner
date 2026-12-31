@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { addDays, periodAround } from '#lib/day.ts';
-import { formatMonth, formatPart, formatPeriod } from '#lib/format.ts';
+import { formatMonth, formatPart, formatPeriod, formatWeekday } from '#lib/format.ts';
 import { setMood } from '../src/lib/server/db/mood.ts';
 import { openDatabase } from '../src/lib/server/db/open.ts';
 import { findLogin } from '../src/lib/server/db/user.ts';
@@ -359,4 +359,35 @@ test('feelings are counted, and compared only with enough days on both sides', a
 	// A week can't have enough days.
 	await page.goto(`/progress?by=week&day=${day(4)}`);
 	await expect(page.getByText(/^Not enough yet to compare days/)).toBeVisible();
+});
+
+test('the page stays where it is when clicking around in the calendar', async ({ page }) => {
+	const username = addPerson();
+	addTrackers(username, [{ ...habit, name: 'Water', unit: 'glasses', amount: 8 }]);
+	addEntries(username, 'Water', [[today, 8]]);
+	addMoods(username, [[today, 5]]);
+	await logIn(page, username);
+	await page.goto('/progress?by=week');
+	// Not every browser makes up for what changes above.
+	await page.addStyleTag({ content: '* { overflow-anchor: none !important }' });
+	const month = page.locator('#month');
+	const [first] = periodAround(addDays(periodAround(today, 'month')[0], -1), 'month');
+
+	/** Clicks something and checks that it's in the same place once the page shows `day`. */
+	const stays = async (link: Locator, day: string) => {
+		await link.scrollIntoViewIfNeeded();
+		const before = (await link.boundingBox())!.y;
+		await link.click();
+		await expect(month.getByRole('heading', { name: formatWeekday(day) })).toBeVisible();
+		await expect
+			.poll(async () => Math.abs((await link.boundingBox())!.y - before))
+			.toBeLessThanOrEqual(1);
+	};
+	await stays(
+		month.getByRole('link', { name: 'Previous month' }),
+		addDays(periodAround(today, 'month')[0], -1)
+	);
+	for (const day of [first, addDays(first, 9), addDays(first, 20)]) {
+		await stays(month.getByRole('link', { name: formatWeekday(day) }), day);
+	}
 });

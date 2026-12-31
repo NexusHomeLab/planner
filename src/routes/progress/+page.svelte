@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { partOf } from '#lib/review.ts';
 	import Arrow from '#lib/Arrow.svelte';
@@ -27,6 +28,16 @@
 		{ name: 'Average mood', ...data.summary.mood, full: 10, text: oneDecimal, size: oneDecimal },
 		{ name: 'Days checked in', ...data.summary.checkedIn, full: 1, text: percent, size: points }
 	]);
+
+	// The numbers above the calendar can take more or fewer lines for another period. What was clicked stays where it is.
+	onNavigate((navigation) => {
+		if (navigation.type !== 'link' || navigation.to?.url.pathname !== resolve('/progress')) return;
+		const clicked = navigation.event.target as Element;
+		const { top } = clicked.getBoundingClientRect();
+		return () => {
+			if (clicked.isConnected) scrollBy(0, clicked.getBoundingClientRect().top - top);
+		};
+	});
 </script>
 
 <svelte:head>
@@ -46,7 +57,7 @@
 				<a
 					href={resolve(`/progress?by=${view}&day=${data.day}`)}
 					aria-current={data.view === view ? 'true' : undefined}
-					data-sveltekit-noscroll
+					data-sveltekit-reset="false"
 				>
 					{view[0].toUpperCase() + view.slice(1)}
 				</a>
@@ -55,7 +66,7 @@
 	</div>
 	<small>
 		{data.span.until < data.span.last
-			? `Up to today, compared with the same part of the ${data.view} before.`
+			? 'So far, compared with the same days before.'
 			: `Compared with the ${data.view} before.`}
 	</small>
 
@@ -161,6 +172,8 @@
 	.summary {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+		/* As high without a number, so what's below keeps its place. */
+		grid-auto-rows: minmax(88px, auto);
 		gap: 20px 36px;
 		margin-top: 12px;
 	}
@@ -222,8 +235,14 @@
 	}
 
 	@media (max-width: 820px) {
+		/* Room for two lines, for the same reason. */
+		.top {
+			min-height: 60px;
+		}
+
 		.summary {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-auto-rows: minmax(84px, auto);
 			gap: 24px;
 		}
 

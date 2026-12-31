@@ -322,3 +322,17 @@ test('a goal can have an area, which the next one can choose', async ({ page }) 
 	await page.getByRole('link', { name: 'Swim 1 km', exact: true }).click();
 	await expect(area).toHaveValue('Sport');
 });
+
+test('the page stays where it is when choosing another kind', async ({ page }) => {
+	await logIn(page, addPerson());
+	await page.goto('/trackers');
+	await page.setViewportSize({ width: 375, height: 400 });
+	const goal = page.getByRole('link', { name: /^Goal/ });
+	await goal.evaluate((link) => link.scrollIntoView({ block: 'start' }));
+	const before = await page.evaluate(() => scrollY);
+	expect(before).toBeGreaterThan(0);
+	await goal.click();
+	await expect(page.getByLabel('By (optional)')).toBeAttached();
+	expect(await page.evaluate(() => scrollY)).toBe(before);
+	await expect(goal).toBeFocused();
+});
