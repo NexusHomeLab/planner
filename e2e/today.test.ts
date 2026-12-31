@@ -398,6 +398,31 @@ test('the columns fill up separately, and the keyboard goes part by part', async
 	expect(columns).toBe(phone ? 5 : 10);
 });
 
+for (const [view, now] of [
+	['day', 'Today'],
+	['week', 'This week']
+]) {
+	test(`the ${view} buttons keep their place, and the focus stays on them`, async ({ page }) => {
+		await logIn(page, addPerson());
+		await page.goto(view === 'day' ? '/' : '/week');
+		const previous = page.getByRole('link', { name: `Previous ${view}` });
+		const next = page.getByRole('link', { name: `Next ${view}` });
+		const pick = page.getByRole('link', { name: `Pick a ${view}` });
+		const places = () => Promise.all([previous, pick, next].map((link) => link.boundingBox()));
+
+		await expect(pick).toHaveText(now);
+		const before = await places();
+		await previous.click();
+		await expect(pick).toHaveText(`Pick a ${view}`);
+		expect(await places()).toEqual(before);
+		await next.press('Enter');
+		await expect(pick).toHaveText(now);
+		await expect(next).toBeDisabled();
+		await expect(next).toBeFocused();
+		expect(await places()).toEqual(before);
+	});
+}
+
 test('buttons lead to the days around it, but not to one that hasn’t come', async ({ page }) => {
 	const today = addDays(yesterday, 1);
 	await logIn(page, addPerson());
@@ -407,7 +432,8 @@ test('buttons lead to the days around it, but not to one that hasn’t come', as
 	const pick = page.getByRole('link', { name: 'Pick a day' });
 
 	await expect(heading).toHaveText(formatWeekday(today));
-	await expect(next).toHaveCount(0);
+	await expect(next).toBeDisabled();
+	await expect(pick).toHaveText('Today');
 	for (const link of [previous, pick]) {
 		expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	}
@@ -423,10 +449,10 @@ test('buttons lead to the days around it, but not to one that hasn’t come', as
 	await expect(heading).toHaveText(formatWeekday(yesterday));
 	await next.click();
 	await expect(page).toHaveURL('/');
-	await expect(next).toHaveCount(0);
+	await expect(next).toBeDisabled();
 
 	// Days before 2000 don't exist here.
 	await page.goto('/?day=2000-01-01');
 	await expect(next).toBeVisible();
-	await expect(previous).toHaveCount(0);
+	await expect(previous).toBeDisabled();
 });

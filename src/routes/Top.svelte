@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
+	import Arrow from '#lib/Arrow.svelte';
 	import Steps from '#lib/Steps.svelte';
 
 	/** The dark top of Today, its week and the goals: what's shown, the ways to another day or week, and the picture. */
@@ -37,6 +38,9 @@
 	const dayLink = (day: string) => (day === today ? resolve('/') : resolve(`/?day=${day}`));
 	const weekLink = (day: string) =>
 		day === today ? resolve('/week') : resolve(`/week?day=${day}`);
+	const link = $derived(view === 'day' ? dayLink : weekLink);
+	/** What the shown day or week is called while it's the current one. Nothing comes after that. */
+	const now = $derived(after ? undefined : view === 'day' ? 'Today' : 'This week');
 </script>
 
 <div class="porphyry top">
@@ -68,30 +72,18 @@
 						<a href={weekLink(day)} aria-current={view === 'week' ? 'true' : undefined}>Week</a>
 					</nav>
 					<div class="days">
-						{#if before}
-							<a
-								href={view === 'day' ? dayLink(before) : weekLink(before)}
-								class="arrow"
-								aria-label="Previous {view}"
-							>
-								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-							</a>
-						{/if}
-						<a href={resolve(`/progress?day=${day}#month`)} class="pick">
+						<Arrow to="previous" href={before && link(before)} label="Previous {view}" />
+						<a
+							href={resolve(`/progress?day=${day}#month`)}
+							class={['pick', { now }]}
+							aria-label={now ? `${now}, pick a ${view}` : undefined}
+						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4" />
 							</svg>
-							<span>Pick a {view}</span>
+							<span>{now ?? `Pick a ${view}`}</span>
 						</a>
-						{#if after}
-							<a
-								href={view === 'day' ? dayLink(after) : weekLink(after)}
-								class="arrow"
-								aria-label="Next {view}"
-							>
-								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-							</a>
-						{/if}
+						<Arrow to="next" href={after && link(after)} label="Next {view}" />
 					</div>
 				</div>
 			{/if}
@@ -183,12 +175,19 @@
 		display: flex;
 		gap: 8px;
 		align-items: center;
+		justify-content: center;
+		/* Wide enough for each of its texts, so the arrows keep their place. */
+		min-width: calc(5.6em + 54px);
 		min-height: 44px;
 		padding: 0 12px;
 		border-radius: var(--radius);
 		color: inherit;
 		font-weight: 550;
 		text-decoration: none;
+	}
+
+	.now {
+		color: var(--accent);
 	}
 
 	.pick:hover {
@@ -207,7 +206,9 @@
 			padding: 4px 20px 8px;
 		}
 
+		/* Above the title, because that can take one line or two. */
 		.ways {
+			order: -1;
 			width: 100%;
 			gap: 4px;
 			justify-items: stretch;
@@ -223,6 +224,17 @@
 
 		.days {
 			margin-right: -10px;
+		}
+
+		.pick {
+			min-width: calc(5.6em + 42px);
+			padding: 0 6px;
+		}
+	}
+
+	@media (max-width: 359px) {
+		.pick {
+			min-width: 0;
 		}
 
 		/* Only for screen readers, so the row fits. */

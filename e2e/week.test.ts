@@ -24,7 +24,7 @@ for (const javaScriptEnabled of [true, false]) {
 				'aria-current',
 				'true'
 			);
-			await expect(page.getByRole('link', { name: 'Next week' })).toHaveCount(0);
+			await expect(page.getByRole('link', { name: 'Next week' })).toBeDisabled();
 
 			await page.getByRole('link', { name: 'Previous week' }).click();
 			await expect(heading).toHaveText(formatWeek(monday, on(6)));

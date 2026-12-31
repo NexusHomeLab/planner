@@ -356,8 +356,12 @@ a.pill {
 	color: inherit;
 }
 
-.arrow:hover {
+.arrow[href]:hover {
 	background: var(--soft);
+}
+
+.arrow[aria-disabled] {
+	color: color-mix(in srgb, currentColor 35%, transparent);
 }
 
 .arrow svg {

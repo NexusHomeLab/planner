@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { partOf } from '#lib/review.ts';
+	import Arrow from '#lib/Arrow.svelte';
 	import ProgressBar from '#lib/ProgressBar.svelte';
 	import { addDays } from '#lib/day.ts';
 	import { formatPeriod, goalStatus } from '#lib/format.ts';
@@ -36,15 +37,9 @@
 	<h1>Progress</h1>
 	<div class="range">
 		<div class="top">
-			<a href={link(addDays(data.span.first, -1))} class="arrow" aria-label="Previous {data.view}">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-			</a>
+			<Arrow to="previous" href={link(addDays(data.span.first, -1))} label="Previous {data.view}" />
+			<Arrow to="next" href={data.nextDay && link(data.nextDay)} label="Next {data.view}" />
 			<h2>{formatPeriod(data.span.first, data.span.last, data.view)}</h2>
-			{#if data.nextDay}
-				<a href={link(data.nextDay)} class="arrow" aria-label="Next {data.view}">
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-				</a>
-			{/if}
 		</div>
 		<div class="segments" role="group" aria-label="Show a">
 			{#each ['week', 'month', 'year'] as view (view)}
