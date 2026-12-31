@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { levelsFor, type Access, type Part } from '#lib/access.ts';
 import { createKey, listKeys, revokeKey } from '#lib/server/db/api-key.ts';
 import { db } from '#lib/server/db/index.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -11,7 +12,7 @@ export const load: PageServerLoad = ({ locals }) => ({
 });
 
 export const actions: Actions = {
-	create: async ({ locals, request }) => {
+	create: async ({ locals, request, url }) => {
 		const { id: userId } = signedIn(locals);
 		const form = await request.formData();
 		const name = text(form, 'name');
@@ -34,7 +35,15 @@ export const actions: Actions = {
 		if (Object.values(access).every((level) => level === 'none')) {
 			return fail(400, { message: 'Choose at least one thing the key can read.' });
 		}
-		return { created: { name, key: createKey(db(), userId, name, access) } };
+		// Outside the answer that's kept, because nobody may find a key in the database.
+		let key = '';
+		onceFrom(userId, url, form, () => {
+			key = createKey(db(), userId, name, access);
+		});
+		if (key) return { created: { name, key } };
+		return {
+			message: `${name} was already created. If you didn’t copy it, revoke it and create another one.`
+		};
 	},
 	revoke: async ({ locals, request }) => {
 		const { id: userId } = signedIn(locals);

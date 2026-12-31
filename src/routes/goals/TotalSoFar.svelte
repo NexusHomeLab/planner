@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { keepFocus } from '#lib/keep-focus.ts';
+	import RequestId from '#lib/RequestId.svelte';
 	import { formatAmount, formatNear } from '#lib/format.ts';
 	import { shareOf } from '#lib/tracker.ts';
 	import ChangeField from './ChangeField.svelte';
@@ -38,6 +39,7 @@
 		<label for="change-{goal.id}">Measured today</label>
 		<MeasuredField id="change-{goal.id}" unit={goal.unit} value={measuredToday} />
 	{:else}
+		<RequestId />
 		<label for="change-{goal.id}">Check in today</label>
 		<ChangeField id="change-{goal.id}" unit={goal.unit} describedby="how-{goal.id}" />
 	{/if}

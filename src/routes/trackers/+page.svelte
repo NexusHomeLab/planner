@@ -2,6 +2,7 @@
 	import DateField from '#lib/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import RequestId from '#lib/RequestId.svelte';
 	import { describe } from '#lib/format.ts';
 	import AreaField from '#lib/AreaField.svelte';
 	import { areasOf, mostInUse, noRoom, type Rule, type Tracker } from '#lib/tracker.ts';
@@ -119,6 +120,7 @@
 		{#if full}<p class="notice">{full}</p>{:else}{#key data.kind}
 				<form method="POST" action="?/create&kind={data.kind}" class="fields" {@attach enhance()}>
 					<input type="hidden" name="kind" value={data.kind} />
+					<RequestId />
 					<div class="wide">
 						<label for="name">Name</label>
 						<input

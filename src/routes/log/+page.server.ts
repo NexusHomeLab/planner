@@ -5,6 +5,7 @@ import { db } from '#lib/server/db/index.ts';
 import { addLogEntry, addLogTodo, daysWithLog, listLog } from '#lib/server/db/log.ts';
 import { listMoods } from '#lib/server/db/mood.ts';
 import { parseLogEntry } from '#lib/server/log-form.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { parseTodo } from '#lib/server/todo-form.ts';
 import { text } from '#lib/server/tracker-form.ts';
@@ -47,10 +48,12 @@ export const actions: Actions = {
 		try {
 			if (text(form, 'kind') === 'todo') {
 				form.set('name', text(form, 'text'));
-				addLogTodo(db(), userId, day, parseTodo(form).name, today, new Date());
+				const { name } = parseTodo(form);
+				onceFrom(userId, url, form, () => addLogTodo(db(), userId, day, name, today, new Date()));
 				return { message: 'Added, also to your to-do list.' };
 			}
-			addLogEntry(db(), userId, day, parseLogEntry(form), new Date());
+			const entry = parseLogEntry(form);
+			onceFrom(userId, url, form, () => addLogEntry(db(), userId, day, entry, new Date()));
 			return { message: 'Added.' };
 		} catch (error) {
 			return explain(error);

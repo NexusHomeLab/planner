@@ -16,6 +16,7 @@ import { listEntries, setGoalTotal, type EntryChange } from '#lib/server/db/entr
 import { listReached, rebuildGoal } from '#lib/server/db/goal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { parseChange, parseDate, text } from '#lib/server/tracker-form.ts';
 import { reachedBy } from '#lib/tracker.ts';
@@ -89,11 +90,21 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		const day = formDay(form, event.url, today);
 		const goalId = Number(text(form, 'tracker'));
-		let total = 0;
+		let total: number;
 		let undo: EntryChange | undefined;
 		try {
 			const change = parseChange(text(form, 'amount'));
-			undo = setGoalTotal(db(), userId, goalId, day, (reached) => (total = change(reached)));
+			({ total, undo } = onceFrom(userId, event.url, form, () => {
+				let total = 0;
+				const undo = setGoalTotal(
+					db(),
+					userId,
+					goalId,
+					day,
+					(reached) => (total = change(reached))
+				);
+				return { total, undo };
+			}));
 		} catch (problem) {
 			return explain(problem);
 		}

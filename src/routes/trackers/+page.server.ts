@@ -11,6 +11,7 @@ import {
 	listTrackers,
 	restoreTracker
 } from '#lib/server/db/tracker.ts';
+import { onceFrom } from '#lib/server/once-from.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { FormError, isKind, parseNewTracker, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -64,7 +65,7 @@ const idIn = (form: FormData) => Number(text(form, 'tracker'));
 export const actions: Actions = {
 	create: (event) =>
 		save(event, (form, { id, today }) => {
-			createTracker(db(), id, parseNewTracker(form), today);
+			onceFrom(id, event.url, form, () => createTracker(db(), id, parseNewTracker(form), today));
 			return true;
 		}),
 	archive: (event) =>
