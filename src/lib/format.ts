@@ -70,10 +70,19 @@ export function formatSource(
 	timeZone: string
 ): string {
 	const sentDay = localDay(new Date(time), timeZone);
-	const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(time);
 	const on = sentDay === day ? '' : ` on ${formatNear(sentDay, day)}`;
-	return `from ${name}${on} at ${clock.replace(/^0/, '')}`;
+	return `from ${name}${on} at ${formatClock(time, timeZone)}`;
 }
+
+/** `7:05` for someone in `timeZone`. */
+const formatClock = (time: number, timeZone: string) =>
+	new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(time).replace(/^0/, '');
+
+/** `7:05 to 7:30`. */
+export const formatSlot = (
+	{ start, end }: { start: number; end: number },
+	timeZone: string
+): string => `${formatClock(start, timeZone)} to ${formatClock(end, timeZone)}`;
 
 /** A day such as 2026-12-25 as `Friday 25 December`. */
 export function formatWeekday(day: string): string {

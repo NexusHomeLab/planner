@@ -8,6 +8,7 @@
 	import Backlog from './Backlog.svelte';
 	import HabitRow from './HabitRow.svelte';
 	import MoodCard from './MoodCard.svelte';
+	import Suggestions from './Suggestions.svelte';
 	import TodoList from './TodoList.svelte';
 	import Top from './Top.svelte';
 	import TotalRow from './TotalRow.svelte';
@@ -103,11 +104,15 @@
 
 <main class="page">
 	{#if isToday || data.todos.length}
-		<div class="columns">
-			<div>
-				<TodoList todos={data.todos} day={data.day} {isToday} {keepDay} />
-				{#if isToday}<Backlog todos={data.backlog} today={data.today} />{/if}
-			</div>
+		<!-- On a phone the suggestions are between the list and the backlog, and otherwise next to both. -->
+		<div class="columns plan">
+			<TodoList todos={data.todos} day={data.day} {isToday} {keepDay} />
+			{#if data.suggestions.length}
+				<div class="aside">
+					<Suggestions suggestions={data.suggestions} timeZone={data.timeZone} />
+				</div>
+			{/if}
+			{#if isToday}<Backlog todos={data.backlog} today={data.today} />{/if}
 		</div>
 	{/if}
 	<h2 id="numbers" tabindex="-1">{isToday ? 'Today’s numbers' : 'Numbers of the day'}</h2>
@@ -239,6 +244,10 @@
 		gap: 40px;
 	}
 
+	.plan {
+		row-gap: 40px;
+	}
+
 	/* Between the to-dos and the numbers. */
 	.columns + h2 {
 		margin-top: 32px;
@@ -251,6 +260,20 @@
 	@media (min-width: 821px) {
 		.columns {
 			grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+		}
+
+		/* The second row takes what's left, so the backlog stays right below the list. */
+		.plan {
+			grid-template-rows: auto 1fr;
+		}
+
+		.plan > :global(*) {
+			grid-column: 1;
+		}
+
+		.plan > .aside {
+			grid-row: 1 / span 2;
+			grid-column: 2;
 		}
 	}
 

@@ -7,6 +7,7 @@ import {
 	formatPeriod,
 	formatShortAmount,
 	formatShortMonth,
+	formatSlot,
 	formatSource,
 	formatTime,
 	formatWeek,
@@ -75,6 +76,12 @@ test('where an amount came from has a date only when that isn’t the day itself
 	expect(formatSource(source, '2026-12-24', 'Europe/Paris')).toBe(
 		'from iPhone on 25 December at 7:05'
 	);
+});
+
+test('an open time is in the person’s time zone', () => {
+	const slot = { start: Date.UTC(2026, 6, 8, 7, 5), end: Date.UTC(2026, 6, 8, 22) };
+	expect(formatSlot(slot, 'UTC')).toBe('7:05 to 22:00');
+	expect(formatSlot(slot, 'Europe/Paris')).toBe('9:05 to 0:00');
 });
 
 const tracker: Tracker = {

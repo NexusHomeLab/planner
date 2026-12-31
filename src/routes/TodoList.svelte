@@ -28,7 +28,7 @@
 </script>
 
 <section aria-labelledby="todos">
-	<h2 id="todos">To do</h2>
+	<h2 id="todos" tabindex="-1">To do</h2>
 	{#each todos as todo ('goal' in todo ? `step ${todo.id}` : todo.id)}
 		{const isStep = $derived('goal' in todo)}
 		{const finished = $derived(todo.finishedDay !== null)}

@@ -17,6 +17,7 @@ import { targetOn, type Tracker } from '#lib/tracker.ts';
 import { changeEntry, listEntries, listSources } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { firstMoodDay, listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
+import { addSuggestion, declineSuggestion, openSuggestions } from '#lib/server/db/suggestion.ts';
 import {
 	createTodo,
 	finishTodo,
@@ -35,6 +36,9 @@ import { parseTodo } from '#lib/server/todo-form.ts';
 import { inOrder, type StepTodo } from '#lib/todo.ts';
 import { parseAmount, text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
+
+/** At once. The next one comes after an answer. */
+const suggestionsShown = 2;
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const { id: userId, today, timeZone } = signedIn(locals);
@@ -125,6 +129,10 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			today
 		),
 		backlog: todos.filter(({ inBacklog, finishedDay }) => inBacklog && !finishedDay),
+		suggestions: isToday
+			? openSuggestions(db(), userId, today, Date.now()).slice(0, suggestionsShown)
+			: [],
+		timeZone,
 		yesterday: isToday ? missingYesterday(userId, active, today) : null,
 		choices,
 		monthEnd,
@@ -185,6 +193,17 @@ async function setTotal({ locals, request, url }: RequestEvent) {
 const changed = (saved: boolean, message: string) =>
 	saved ? { message } : fail(409, { message: 'That to-do has changed since. Nothing was saved.' });
 
+async function answer(
+	{ locals, request }: RequestEvent,
+	save: typeof addSuggestion,
+	message: string
+) {
+	const { id: userId, today } = signedIn(locals);
+	const id = Number(text(await request.formData(), 'suggestion'));
+	if (save(db(), userId, id, today)) return { message };
+	return fail(409, { message: 'That suggestion has changed since. Nothing was saved.' });
+}
+
 export const actions: Actions = {
 	addTodo: async ({ locals, request }) => {
 		const { id: userId, today } = signedIn(locals);
@@ -216,6 +235,8 @@ export const actions: Actions = {
 			toBacklog ? 'Moved to the backlog.' : 'Moved to today.'
 		);
 	},
+	addSuggestion: (event) => answer(event, addSuggestion, 'Added to today.'),
+	declineSuggestion: (event) => answer(event, declineSuggestion, 'Not suggested again today.'),
 	set: setTotal,
 	postponeStep: async ({ locals, request }) => {
 		const { id: userId, today } = signedIn(locals);
