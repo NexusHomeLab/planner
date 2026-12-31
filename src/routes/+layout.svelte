@@ -17,7 +17,7 @@
 		{ path: '/trackers', title: 'Trackers' }
 	] as const;
 
-	const partsOfToday = ['/', '/week', '/goals'];
+	const partsOfToday = ['/', '/week', '/goals', '/habits/[id]'];
 	/** Pages that go on with the dark top themselves, and put the steps below it. */
 	const goesOn = $derived(!page.error && partsOfToday.includes(page.route.id ?? ''));
 

@@ -12,16 +12,20 @@
 			/** Of the target, from 0. */
 			share: number;
 			done: boolean;
-			/** The id of the field or row to go to. */
-			target: string;
+			/** Where it leads: the id of a row on this page, or another page. */
+			target?: string;
+			href?: string;
+			streak?: string;
 		}[];
 		/** Whether all habits are done, also the ones without a pillar. Then the roof is there. */
 		finished: boolean;
 		stones?: number;
+		/** The habit whose page is open. */
+		open?: number;
 		/** Below the temple when it has no pillars. */
 		empty?: Snippet;
 	}
-	let { pillars, finished, stones = 10, empty }: Props = $props();
+	let { pillars, finished, stones = 10, open, empty }: Props = $props();
 
 	const wide = $derived(drawTemple(pillars.length, stones, true));
 	const narrow = $derived(drawTemple(pillars.length, stones, false));
@@ -116,8 +120,10 @@
 	{@render drawing(narrow, 'narrow')}
 	{#if pillars.length}
 		<ul style:--wide={columns(wide)} style:--narrow={columns(narrow)}>
-			{#each pillars as { id, name, text, done, target } (id)}
-				<li><PictureLink {name} {text} {done} {target} /></li>
+			{#each pillars as { id, name, text, done, target, href, streak } (id)}
+				<li>
+					<PictureLink {name} {text} {done} {target} {href} {streak} open={id === open} />
+				</li>
 			{/each}
 		</ul>
 	{:else}
@@ -210,7 +216,20 @@
 		grid-template-columns: var(--wide);
 		margin: 0;
 		padding: 8px 0 0;
+		container-type: inline-size;
 		list-style: none;
+	}
+
+	/* A tap on the pillar itself works like one on its name. */
+	li :global(a) {
+		position: relative;
+	}
+
+	li :global(a)::before {
+		position: absolute;
+		inset: auto 0 100%;
+		height: 23cqw;
+		content: '';
 	}
 
 	li:first-child {
@@ -239,6 +258,10 @@
 
 		ul {
 			grid-template-columns: var(--narrow);
+		}
+
+		li :global(a)::before {
+			height: 39cqw;
 		}
 	}
 </style>

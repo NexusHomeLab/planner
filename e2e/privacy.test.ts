@@ -36,6 +36,7 @@ const day = '2026-07-08';
 
 /** What one person has that an address or a form can point to. */
 interface Ids {
+	habit: number;
 	budget: number;
 	archived: number;
 	goal: number;
@@ -55,6 +56,7 @@ interface Ids {
 	key: number;
 }
 const missing: Ids = {
+	habit: 999999999,
 	budget: 999999999,
 	archived: 999999999,
 	goal: 999999999,
@@ -106,6 +108,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 			`/progress?by=${by}&day=${day}`
 		]),
 	'GET /week': () => ['/week', `/week?day=${day}`],
+	'GET /habits/[id]': ({ habit }) => [`/habits/${habit}`, `/habits/${habit}?day=${day}&to=${day}`],
 	'GET /goals': () => ['/goals', '/goals?from=week'],
 	'GET /todos/[id]': ({ todo }) => [`/todos/${todo}`],
 	'GET /log': () => ['/log', `/log?day=${day}`],
@@ -145,6 +148,16 @@ const actions: Record<string, Attempt[]> = {
 	'POST /?/set': [
 		({ budget }) => [`/?/set&day=${day}`, { tracker: budget, amount: 5 }],
 		({ budget }) => [`/?/set&day=${day}`, { tracker: budget, amount: '' }]
+	],
+	// Someone else's habit, from the page of one's own. The answers have the page's address in them.
+	'POST /habits/[id]?/set': [
+		({ habit }, own) => [`/habits/${own.habit}?/set&day=${day}`, { tracker: habit, amount: 5 }]
+	],
+	'POST /habits/[id]?/undo': [
+		({ habit }, own) => [
+			`/habits/${own.habit}?/undo&day=${day}`,
+			{ tracker: habit, before: 5, after: 1 }
+		]
 	],
 	// The page is always about today, so the day is in the form.
 	'POST /goals?/setTotal': [
@@ -540,6 +553,7 @@ function fill(username: string, word: string): Ids {
 	const activity = { keyName: 'Test', action: 'log_amount', about: `${word} budget` } as const;
 	addActivity(db, id, { ...activity, outcome: 'change', changes: [] }, new Date());
 	return {
+		habit,
 		budget,
 		archived,
 		goal,

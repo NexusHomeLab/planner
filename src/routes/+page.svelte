@@ -3,17 +3,16 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatAmount, formatWeekday } from '#lib/format.ts';
-	import Temple from '#lib/Temple.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import Backlog from './Backlog.svelte';
 	import HabitRow from './HabitRow.svelte';
+	import HabitsTop from './HabitsTop.svelte';
 	import MoodCard from './MoodCard.svelte';
 	import Suggestions from './Suggestions.svelte';
 	import TodoList from './TodoList.svelte';
-	import Top from './Top.svelte';
 	import TotalRow from './TotalRow.svelte';
+	import UndoEntry from './UndoEntry.svelte';
 	import Yesterday from './Yesterday.svelte';
-	import { mostInUse } from '#lib/tracker.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -21,25 +20,6 @@
 	const isToday = $derived(data.day === data.today);
 	/** Keeps a past day in the address after saving. Today isn't in it, or it would still be there tomorrow. */
 	const keepDay = $derived(isToday ? '' : `&day=${data.day}`);
-	/** The pillars of the temple. A weekly habit fills up with its days of the week. */
-	const pillars = $derived(
-		data.habits.map(({ id, name, weekly, hasAmount, target, amount, done, doneThisWeek }) => {
-			const value = weekly ? doneThisWeek : (amount ?? 0);
-			const numbers = `${formatAmount(value, '')} of ${formatAmount(target, '')}`;
-			let text = 'Not logged';
-			if (weekly) text = `${numbers} ${isToday ? 'this' : 'that'} week`;
-			else if (amount !== null) text = hasAmount ? numbers : done ? 'Done' : 'Not done';
-			return {
-				id,
-				name,
-				text,
-				share: value / target,
-				done: value >= target,
-				target: `log-${id}`
-			};
-		})
-	);
-	const doneCount = $derived(pillars.filter(({ done }) => done).length);
 	/** The habit that's least on track for its own target, of those still to do. */
 	const focus = $derived(
 		data.habits
@@ -73,34 +53,12 @@
 	}}
 />
 
-<Top
-	title={formatWeekday(data.day)}
-	view="day"
-	day={data.day}
-	today={data.today}
-	before={data.dayBefore}
-	after={data.dayAfter}
-	summary={pillars.length
-		? `${doneCount} of ${pillars.length} ${pillars.length === 1 ? 'habit is' : 'habits are'} done`
-		: undefined}
+<HabitsTop
+	{data}
 	missing={data.yesterday
 		? data.yesterday.trackers.length + Number(data.yesterday.isMoodMissing)
 		: 0}
->
-	<!-- Another day is another temple, so nothing moves when going there. -->
-	{#key data.day}
-		<Temple
-			pillars={pillars.slice(0, mostInUse.at_least)}
-			finished={pillars.length > 0 && doneCount === pillars.length}
-		>
-			{#snippet empty()}
-				{#if isToday}
-					<a href={resolve('/trackers?kind=habit')} class="add">Add your first habit</a>
-				{/if}
-			{/snippet}
-		</Temple>
-	{/key}
-</Top>
+/>
 
 <main class="page">
 	{#if isToday || data.todos.length}
@@ -178,14 +136,7 @@
 
 <Toast message={form?.message}>
 	{#if form && 'undo' in form && form.undo}
-		<form method="POST" action="?/undo{keepDay}" {@attach enhance()}>
-			<input type="hidden" name="day" value={form.undo.day} />
-			<input type="hidden" name="tracker" value={form.undo.trackerId} />
-			<input type="hidden" name="before" value={form.undo.before ?? ''} />
-			<input type="hidden" name="after" value={form.undo.after ?? ''} />
-			<input type="hidden" name="corrected" value={form.undo.corrected} />
-			<button class="quiet">Undo</button>
-		</form>
+		<UndoEntry change={form.undo} {keepDay} />
 	{:else if form && 'undoStep' in form && form.undoStep}
 		<form method="POST" action="?/reopenStep{keepDay}" {@attach enhance()}>
 			<input type="hidden" name="day" value={form.undoStep.day} />
@@ -196,15 +147,6 @@
 </Toast>
 
 <style>
-	.add {
-		display: inline-grid;
-		min-height: 44px;
-		align-items: center;
-		color: inherit;
-		font-weight: 600;
-		text-underline-offset: 4px;
-	}
-
 	.first {
 		display: flex;
 		flex-wrap: wrap;

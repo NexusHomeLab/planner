@@ -1,20 +1,13 @@
-import { error, fail } from '@sveltejs/kit';
-import { formatAmount, formatSource } from '#lib/format.ts';
+import { fail } from '@sveltejs/kit';
+import { formatSource } from '#lib/format.ts';
 import { addDays, periodAround } from '#lib/day.ts';
 import { fellDay, isLateStep } from '#lib/goal.ts';
-import {
-	budgetProgress,
-	daysDone,
-	goalProgress,
-	isActive,
-	isDone,
-	type Entries
-} from '#lib/progress.ts';
+import { budgetProgress, daysDone, goalProgress, isActive, type Entries } from '#lib/progress.ts';
+import { habitOn } from '#lib/habit.ts';
 import { isMissing } from '#lib/missing.ts';
 import type { LabelKind } from '#lib/mood.ts';
-import { onTrack } from '#lib/review.ts';
 import { targetOn, type Tracker } from '#lib/tracker.ts';
-import { changeEntry, listEntries, listSources } from '#lib/server/db/entry.ts';
+import { listEntries, listSources } from '#lib/server/db/entry.ts';
 import { db } from '#lib/server/db/index.ts';
 import { firstMoodDay, listChoices, listMoods, removeMood, setMood } from '#lib/server/db/mood.ts';
 import { addSuggestion, declineSuggestion, openSuggestions } from '#lib/server/db/suggestion.ts';
@@ -27,14 +20,14 @@ import {
 	postponeStep,
 	reopenTodo
 } from '#lib/server/db/todo.ts';
-import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
+import { listTrackers } from '#lib/server/db/tracker.ts';
 import { parseMood, saveLabels } from '#lib/server/mood-form.ts';
-import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
+import { explain, formDay, setTotal, step, undo } from '#lib/server/day-actions.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { chosenDay, usableDay } from '#lib/server/chosen-day.ts';
 import { parseTodo } from '#lib/server/todo-form.ts';
 import { inOrder, type StepTodo } from '#lib/todo.ts';
-import { parseAmount, text } from '#lib/server/tracker-form.ts';
+import { text } from '#lib/server/tracker-form.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 /** At once. The next one comes after an answer. */
@@ -86,20 +79,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		habits: active
 			.filter(({ tracker }) => tracker.rule === 'at_least')
 			.map(({ tracker, days }) => ({
-				id: tracker.id,
-				name: tracker.name,
-				unit: tracker.unit,
-				weekly: tracker.period === 'week',
-				/** Otherwise it's only done or not. */
-				hasAmount:
-					tracker.period !== 'week' && (targetOn(tracker, day) !== 1 || tracker.unit !== ''),
-				target: targetOn(tracker, day),
-				/** Null when nothing was logged, which isn't the same as 0. */
-				amount: days.get(day) ?? null,
-				source: sourceOf(tracker.id),
-				done: isDone(tracker, days, day),
-				doneThisWeek: daysDone(tracker, days, periodAround(day, 'week')[0], day),
-				onTrack: onTrack({ tracker, entries: days }, day)
+				...habitOn({ tracker, entries: days }, day, today),
+				source: sourceOf(tracker.id)
 			})),
 		budgets: active
 			.filter(({ tracker }) => tracker.rule === 'under')
@@ -165,28 +146,6 @@ function missingYesterday(
 		/** Only for someone who has used it before. */
 		isMoodMissing: !!firstMood && firstMood < day && !listMoods(db(), userId, day, day).size
 	};
-}
-
-/** Replaces the day's total, and tells the page what happened and how to undo it. Without an amount it removes the entry. */
-async function setTotal({ locals, request, url }: RequestEvent) {
-	const { id: userId, today } = signedIn(locals);
-	const form = await request.formData();
-	const day = formDay(form, url, today);
-	const typed = text(form, 'amount');
-	let amount: number | null;
-	try {
-		amount = typed === '' ? null : parseAmount(typed);
-	} catch (error) {
-		return explain(error);
-	}
-	const trackerId = Number(text(form, 'tracker'));
-	const undo = changeEntry(db(), userId, trackerId, day, () => amount);
-	if (!undo) error(404, 'There is no such tracker on that day.');
-
-	const { name, unit, rule } = getTracker(db(), userId, trackerId)!;
-	if (undo.after === null) return { message: `${name}: cleared`, undo };
-	const done = rule === 'at_least' && !unit && undo.after > 0;
-	return { message: `${name}: ${done ? 'done' : formatAmount(undo.after, unit)}`, undo };
 }
 
 /** Says what happened to a to-do. Someone else's gives the same answer as one that's gone. */

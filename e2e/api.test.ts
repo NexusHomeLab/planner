@@ -116,7 +116,9 @@ test('a day and trackers can be read, and wrong questions are explained', async 
 	expect((await get('/api/day'))[1]).toMatchObject({ day: today, trackers: [{ amount: null }] });
 	const [status, day] = await get('/api/day?day=2026-07-08');
 	expect(status).toBe(200);
-	expect(day).toMatchObject({ trackers: [{ amount: 9, target: 8, done: true }] });
+	expect(day).toMatchObject({
+		trackers: [{ amount: 9, target: 8, done: true, streak: { current: 1 } }]
+	});
 	expect(Object.keys(day)).toEqual(['day', 'trackers']);
 
 	expect(await get('/api/progress?by=decade')).toEqual([

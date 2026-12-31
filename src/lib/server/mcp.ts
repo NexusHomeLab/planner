@@ -92,13 +92,14 @@ const tools: Tool[] = [
 	},
 	{
 		name: 'read_day',
-		description: 'Reads what was logged on a day, and how each tracker stands on it.',
+		description:
+			'Reads what was logged on a day, and how each tracker stands on it. A habit has its current and best streak.',
 		input: input({ day }),
 		offered: ({ habits, budgets, mood, notes }) =>
 			[habits, budgets, mood, notes].some((level) => level !== 'none'),
 		run: (db, key, today, sent) => {
 			onlyFields(sent, ['day']);
-			return readDay(db, key, dayOf(sent, today));
+			return readDay(db, key, dayOf(sent, today), today);
 		}
 	},
 	{
