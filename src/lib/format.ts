@@ -144,18 +144,24 @@ export function describe(tracker: Tracker, day: string): string {
 }
 
 /** How far along a goal is, such as `60%` and `3 of 5 steps, 93 days left`. */
-export function goalStatus(goal: {
-	value: number;
-	target: number;
-	unit: string;
-	daysLeft: number | null;
-	hasSteps: boolean;
-}): { headline: string; detail: string } {
-	const { value, target, unit, daysLeft, hasSteps } = goal;
+export function goalStatus(
+	goal: {
+		value: number;
+		target: number;
+		unit: string;
+		daysLeft: number | null;
+		hasSteps: boolean;
+		/** The day it fell, if it's a ruin. */
+		fell: string | null;
+	},
+	today: string
+): { headline: string; detail: string } {
+	const { value, target, unit, daysLeft, hasSteps, fell } = goal;
 	const headline = `${Math.min(100, Math.floor((value / target) * 100))}%`;
 	const amounts = hasSteps
 		? `${value} of ${target} ${target === 1 ? 'step' : 'steps'}`
 		: `${formatAmount(value, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
+	if (fell) return { headline, detail: `${amounts}, fell on ${formatNear(fell, today)}` };
 	return {
 		headline,
 		detail: daysLeft === null ? amounts : `${amounts}, ${formatDaysLeft(daysLeft)}`

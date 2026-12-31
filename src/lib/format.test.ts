@@ -139,7 +139,12 @@ test.each([
 	],
 	[{ value: 1, target: 3, unit: 'trips', daysLeft: null, hasSteps: false }, '33%', '1 of 3 trips']
 ])('%j is %s, %s', (goal, headline, detail) => {
-	expect(goalStatus(goal)).toEqual({ headline, detail });
+	expect(goalStatus({ ...goal, fell: null }, '2026-12-31')).toEqual({ headline, detail });
+});
+
+test('a goal that fell has no days left', () => {
+	const goal = { value: 1, target: 4, unit: '', daysLeft: 60, hasSteps: true, fell: '2026-12-08' };
+	expect(goalStatus(goal, '2026-12-31').detail).toBe('1 of 4 steps, fell on 8 December');
 });
 
 test('periods and their parts have names', () => {

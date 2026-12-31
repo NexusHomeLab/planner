@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { isStar, reachedDay } from '#lib/goal.ts';
+import { fellDay, isStar, reachedDay } from '#lib/goal.ts';
 import { daysDone, goalProgress, isActive, total } from '#lib/progress.ts';
 import {
 	averageMood,
@@ -12,7 +12,7 @@ import {
 	habitsDone,
 	habitShare,
 	hasAmounts,
-	isWithin,
+	isPartWithin,
 	moodByWeekday,
 	moodCounts,
 	moodDifferences,
@@ -27,6 +27,7 @@ import {
 } from '#lib/review.ts';
 import { listEntries } from './db/entry.ts';
 import { firstMoodDay, listMoods } from './db/mood.ts';
+import { listRebuilds } from './db/goal.ts';
 import { listTrackers } from './db/tracker.ts';
 
 /** Everything the person tracks, with what was logged up to `lastDay`. */
@@ -65,6 +66,7 @@ export function reviewPeriod(
 	};
 	const budgets = trackers.filter(({ tracker }) => tracker.rule === 'under');
 	const moods = listMoods(db, userId, before.first, span.until);
+	const rebuilds = listRebuilds(db, userId);
 	const firstMood = firstMoodDay(db, userId);
 
 	return {
@@ -114,7 +116,7 @@ export function reviewPeriod(
 					change: average && averageBefore?.used ? average.used / averageBefore.used - 1 : null,
 					byPart: parts.map((part) => {
 						const result = budgetAverage(budget, part);
-						return result && { ...result, within: isWithin(result) };
+						return result && { ...result, within: isPartWithin(budget, part) };
 					})
 				};
 			}),
@@ -135,6 +137,7 @@ export function reviewPeriod(
 					target,
 					pace,
 					daysLeft,
+					fell: fellDay(tracker, span.until, rebuilds.get(id)),
 					hasSteps: steps.length > 0
 				};
 			})

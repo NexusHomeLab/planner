@@ -1,6 +1,6 @@
 import { addDays, daysBetween, daysFrom, periodAround } from './day.ts';
 import { moods as scale, type Mood } from './mood.ts';
-import { daysDone, isActive, isDone, total, type Entries } from './progress.ts';
+import { budgetProgress, daysDone, isActive, isDone, total, type Entries } from './progress.ts';
 import { targetOn, type Tracker } from './tracker.ts';
 
 /*
@@ -112,14 +112,17 @@ export function habitAverage({ tracker, entries }: Tracked, span: Span): HabitAv
 
 /**
  * The amount a day, from today to the end of the span, that brings the average to the target. What was logged today is
- * left out, because today isn't over. Null when the span is over, or nothing was logged in it before today.
+ * left out, because today isn't over. Null when the span is over, nothing was logged in it before today, or it's more
+ * than one and a half times the target: near the end of a span it could be 60 glasses.
  */
 export function habitNeeded(habit: Tracked, span: Span, today: string): number | null {
 	if (span.until !== today) return null;
 	const before = habitAverage(habit, { ...span, until: addDays(today, -1) });
 	if (!before) return null;
 	const missing = (before.target - before.logged) * before.days;
-	return Math.max(0, targetOn(habit.tracker, today) + missing / lengthOf(today, span.last));
+	const target = targetOn(habit.tracker, today);
+	const needed = Math.max(0, target + missing / lengthOf(today, span.last));
+	return needed > target * 1.5 + 1e-9 ? null : needed;
 }
 
 /**
@@ -194,6 +197,18 @@ export function budgetAverage(budget: Tracked, span: Span): BudgetAverage | null
 
 /** The small allowance is for the errors of dividing, not for the person. */
 export const isWithin = ({ used, limit }: BudgetAverage) => limit === null || used <= limit + 1e-9;
+
+/**
+ * Whether a bar of a chart is within the limit. When it's shorter than the budget's own period, that's everything used in
+ * that period up to then, so the bars are over from the day or week that went past the limit.
+ */
+export function isPartWithin(budget: Tracked, part: Span): boolean {
+	const { tracker, entries } = budget;
+	if (!isShorter(part, tracker))
+		return isWithin(budgetAverage(budget, part) ?? { used: 0, limit: null });
+	const { used, limit } = budgetProgress(tracker, entries, part.until);
+	return isWithin({ used, limit });
+}
 
 /**
  * The share of a budget's own days, weeks or months that were within the limit, from 0 to 1. It's the average over

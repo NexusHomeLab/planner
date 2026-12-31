@@ -133,7 +133,7 @@ The same numbers as the Progress page, for the week, month or year around a day:
 | `habits`                         | `value` is the share done, `daysDone` the days since the habit started                                                                         |
 | `habits.amounts`                 | For a daily habit with an amount, otherwise `null`. See below                                                                                  |
 | `budgets`                        | `average` is per day, week or month of the budget, with its `limit`. `total` is all that was logged. `change` is a share, so `0.1` is 10% more |
-| `goals`                          | `reached` of `target`, with `daysLeft` until it's due                                                                                          |
+| `goals`                          | `reached` of `target`, with `daysLeft` until it's due, and `fellOn` as for a day                                                               |
 | `mood.average`, `mood.checkedIn` | The average mood, and the share of days with one                                                                                               |
 | `mood.counts`, `mood.byWeekday`  | Days with each mood from 1 to 10, and the average from Monday to Sunday                                                                        |
 | `mood.differences`               | The average mood on days with a habit or tag, minus days without. It needs `neededDays` of both. **It isn't a cause**                          |
@@ -154,9 +154,11 @@ The same numbers as the Progress page, for the week, month or year around a day:
   entries.
 - `change` is in the habit's own unit.
 - `needed` is the amount a day, from today to the end of the period, that brings the average to the target. It leaves out
-  what was logged today. It's `null` when the period is over, or nothing was logged in it before today.
+  what was logged today. It's `null` when the period is over, nothing was logged in it before today, or it's more
+  than one and a half times the target.
 
 A budget's `limit` is `null` in a part that's shorter than the budget's own period, such as one day of a weekly budget.
+`within` then says whether the budget was still within its limit by the end of that part.
 
 ## Logging
 

@@ -12,6 +12,7 @@ import {
 	habitsDone,
 	habitShare,
 	hasAmounts,
+	isPartWithin,
 	isWithin,
 	moodByWeekday,
 	moodCounts,
@@ -183,6 +184,28 @@ test('rule 6: a week never counts for more than all of it', () => {
 	expect(habitShare(swim, { ...secondWeek, until: '2026-07-15' })).toBeCloseTo(1 / (9 / 7));
 });
 
+test('a day or week is over from when the budget’s own period is', () => {
+	const monthly = tracked(
+		{ amount: 300, rule: 'under', period: 'month' },
+		{ 1: 200, 9: 100, 15: 1 }
+	);
+	const weeks = partsOf(spanAround('2026-07-31', 'month', '2026-07-31'), 'month');
+	expect(weeks.map((week) => isPartWithin(monthly, week))).toEqual([
+		true,
+		true,
+		false,
+		false,
+		false
+	]);
+	const weekly = tracked({ amount: 70, rule: 'under', period: 'week' }, { 6: 60, 8: 20, 13: 5 });
+	const days = [...partsOf(firstWeek, 'week'), ...partsOf(secondWeek, 'week')];
+	expect(days.map((day) => isPartWithin(weekly, day)).indexOf(false)).toBe(2);
+	expect(isPartWithin(weekly, days[7])).toBe(true);
+	// One that's as long as the budget's period is compared with its own limit.
+	expect(isPartWithin(weekly, firstWeek)).toBe(false);
+	expect(isPartWithin(weekly, secondWeek)).toBe(true);
+});
+
 test('rule 7: a budget is compared over its own days, weeks or months', () => {
 	const weekly = tracked({ amount: 70, rule: 'under', period: 'week' }, { 6: 50, 20: 60 });
 	// Halfway through a week the limit is for all of it, as on Today.
@@ -331,9 +354,13 @@ test('what’s needed from today brings the average to the target', () => {
 	expect(habitNeeded(tracked({ amount: 8 }, { 20: 90 }), week, today)).toBe(0);
 	expect(habitNeeded(tracked({ amount: 8 }, { 22: 1 }), week, today)).toBeNull();
 	expect(habitNeeded(water, secondWeek, today)).toBeNull();
-	// On the last day only that day is left.
+	// On the last day only that day is left, and 18 is more than anyone could do.
 	const sunday = '2026-07-26';
-	expect(habitNeeded(behind, spanAround(sunday, 'week', sunday), sunday)).toBeCloseTo(18);
+	const last = spanAround(sunday, 'week', sunday);
+	expect(habitNeeded(behind, last, sunday)).toBeNull();
+	// Up to one and a half times the target is still shown.
+	expect(habitNeeded(tracked({ amount: 8 }, { 20: 4 }), last, sunday)).toBe(12);
+	expect(habitNeeded(tracked({ amount: 8 }, { 20: 3.9 }), last, sunday)).toBeNull();
 });
 
 test('only a daily habit with a unit or a target other than 1 has amounts', () => {
