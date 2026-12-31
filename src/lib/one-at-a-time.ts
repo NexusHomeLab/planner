@@ -7,8 +7,11 @@ export function oneAtATime(): SubmitFunction {
 		if (isBusy) return cancel();
 		isBusy = true;
 		return async ({ update }) => {
-			await update();
-			isBusy = false;
+			try {
+				await update();
+			} finally {
+				isBusy = false;
+			}
 		};
 	};
 }
