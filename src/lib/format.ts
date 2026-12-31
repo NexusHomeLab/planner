@@ -1,5 +1,5 @@
 import { localDay } from './day.ts';
-import { countsSteps, targetOn, type Tracker } from './tracker.ts';
+import { countsSteps, targetOn, type Tracker, type ReachedBy } from './tracker.ts';
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const dollars = new Intl.NumberFormat('en-US', {
@@ -143,31 +143,46 @@ export function describe(tracker: Tracker, day: string): string {
 	const amount = formatAmount(target, tracker.unit);
 	if (tracker.rule === 'reach') {
 		const goal = countsSteps(tracker) ? `${target} ${target === 1 ? 'step' : 'steps'}` : amount;
-		return tracker.dueDay ? `Reach ${goal} by ${formatDay(tracker.dueDay)}` : `Reach ${goal}`;
+		const way =
+			tracker.start === null ? 'Reach' : `From ${formatAmount(tracker.start, tracker.unit)} to`;
+		return tracker.dueDay ? `${way} ${goal} by ${formatDay(tracker.dueDay)}` : `${way} ${goal}`;
 	}
 	if (tracker.rule === 'under') return `Under ${amount} a ${tracker.period}`;
 	if (tracker.period === 'week') return `${target} ${target === 1 ? 'day' : 'days'} a week`;
 	return target === 1 && !tracker.unit ? 'Every day' : `At least ${amount} a day`;
 }
 
+/** How far along a goal is in words, such as `1 of 4 steps`, `$450 of $900` or `184 lb, from 190 lb to 175 lb`. */
+export function goalAmounts(goal: {
+	reached: number | null;
+	target: number;
+	unit: string;
+	start: number | null;
+	reachedBy: ReachedBy;
+}): string {
+	const { target, unit, start, reachedBy } = goal;
+	const reached = goal.reached ?? 0;
+	if (reachedBy === 'steps') return `${reached} of ${target} ${target === 1 ? 'step' : 'steps'}`;
+	if (reachedBy === 'total') {
+		return `${formatAmount(reached, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
+	}
+	const now = goal.reached === null ? 'Nothing measured' : formatAmount(reached, unit);
+	return `${now}, from ${formatAmount(start!, unit)} to ${formatAmount(target, unit)}`;
+}
+
 /** How far along a goal is, such as `60%` and `3 of 5 steps, 93 days left`. */
 export function goalStatus(
-	goal: {
-		value: number;
-		target: number;
-		unit: string;
+	goal: Parameters<typeof goalAmounts>[0] & {
+		share: number;
 		daysLeft: number | null;
-		hasSteps: boolean;
 		/** The day it fell, if it's a ruin. */
 		fell: string | null;
 	},
 	today: string
 ): { headline: string; detail: string } {
-	const { value, target, unit, daysLeft, hasSteps, fell } = goal;
-	const headline = `${Math.min(100, Math.floor((value / target) * 100))}%`;
-	const amounts = hasSteps
-		? `${value} of ${target} ${target === 1 ? 'step' : 'steps'}`
-		: `${formatAmount(value, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
+	const { share, daysLeft, fell } = goal;
+	const headline = `${Math.min(100, Math.floor(share * 100))}%`;
+	const amounts = goalAmounts(goal);
 	if (fell) return { headline, detail: `${amounts}, fell on ${formatNear(fell, today)}` };
 	return {
 		headline,

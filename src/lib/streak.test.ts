@@ -12,7 +12,7 @@ function tracked(tracker: Partial<Tracker>, entries: [string, number][] = [], am
 	return {
 		tracker: {
 			...{ id: 1, name: 'Read', unit: '', rule: 'at_least', period: 'day', dueDay: null },
-			...{ startDay, archivedDay: null, area: '', missingIsZero: false, steps: [] },
+			...{ startDay, archivedDay: null, area: '', start: null, missingIsZero: false, steps: [] },
 			targets: [{ fromDay: startDay, amount }],
 			...tracker
 		},

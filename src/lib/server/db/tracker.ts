@@ -12,13 +12,15 @@ export type NewTracker = Pick<
 	Tracker,
 	'name' | 'unit' | 'rule' | 'period' | 'dueDay' | 'missingIsZero'
 > &
-	Partial<Pick<Tracker, 'area'>> &
+	Partial<Pick<Tracker, 'area' | 'start'>> &
 	/** At least one of them. */
 	Partial<{ amount: number; steps: string[] }>;
 
 export interface TrackerChanges {
 	name: string;
 	unit: string;
+	/** Only for a goal that has one. */
+	start: number | null;
 	dueDay: string | null;
 	area: string;
 	missingIsZero: boolean;
@@ -45,8 +47,8 @@ export function createTracker(
 		needRoom(db, userId, tracker.rule, today);
 		const { lastInsertRowid } = db
 			.prepare(
-				`INSERT INTO tracker (user_id, name, unit, rule, period, start_day, due_day, missing_is_zero, area)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				`INSERT INTO tracker (user_id, name, unit, rule, period, start_day, due_day, missing_is_zero, area, start)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 			)
 			.run(
 				userId,
@@ -57,7 +59,8 @@ export function createTracker(
 				today,
 				tracker.dueDay,
 				Number(tracker.missingIsZero),
-				tracker.area ?? ''
+				tracker.area ?? '',
+				tracker.start ?? null
 			);
 		const id = Number(lastInsertRowid);
 		if (amount !== undefined) setTarget(db, id, amount, today);
@@ -91,13 +94,14 @@ export function updateTracker(
 		const tracker = getTracker(db, userId, id);
 		if (!tracker) return false;
 		db.prepare(
-			'UPDATE tracker SET name = ?, unit = ?, due_day = ?, missing_is_zero = ?, area = ? WHERE id = ?'
+			'UPDATE tracker SET name = ?, unit = ?, due_day = ?, missing_is_zero = ?, area = ?, start = ? WHERE id = ?'
 		).run(
 			changes.name,
 			changes.unit,
 			changes.dueDay,
 			Number(changes.missingIsZero),
 			changes.area,
+			tracker.start === null ? null : changes.start,
 			id
 		);
 
@@ -264,7 +268,7 @@ function read(db: DatabaseSync, where: string, ...values: number[]): Tracker[] {
 	const trackers = db
 		.prepare(
 			`SELECT id, name, unit, rule, period, start_day AS startDay, due_day AS dueDay,
-				archived_day AS archivedDay, area, missing_is_zero AS missingIsZero
+				archived_day AS archivedDay, area, start, missing_is_zero AS missingIsZero
 			FROM tracker WHERE ${where} ORDER BY id`
 		)
 		.all(...values);

@@ -3,46 +3,65 @@
 	import { dayMarks, placesIn, scale } from '#lib/goal-chart.ts';
 	import type { PageData } from './$types';
 
-	/** How the total of a goal grew: a step for each check-in, and dashes for an even pace up to the due day. */
+	/**
+	 * How a goal went, with dashes for an even pace up to the due day. A total has a step for each check-in. A number that's
+	 * measured goes up and down, so its line is the average of 7 days.
+	 */
 	let { goal, today }: { goal: PageData['goals'][number]; today: string } = $props();
 
 	const last = $derived(goal.dueDay && goal.dueDay > today ? goal.dueDay : today);
-	const totals = $derived(goal.checkIns.map(({ total }) => total));
-	const ticks = $derived(scale(Math.min(0, ...totals), Math.max(goal.target, ...totals)));
+	const isMeasured = $derived(goal.reachedBy === 'number');
+	const start = $derived(goal.start ?? 0);
+	/** What each day has: its point, and what comes with it in words. */
+	const days = $derived(
+		isMeasured
+			? goal.measured.map(({ day, amount: value, average }) => ({ day, value, other: average }))
+			: goal.checkIns.map(({ day, amount, total }) => ({ day, value: total, other: amount }))
+	);
+	const values = $derived([start, goal.target, ...days.map(({ value }) => value)]);
+	const ticks = $derived(scale(Math.min(...values), Math.max(...values)));
 	const place = $derived(placesIn(goal.startDay, last, ticks));
 	const line = $derived(
-		`M0 ${place.y(0)}` +
-			goal.checkIns.map(({ day, total }) => `H${place.x(day)}V${place.y(total)}`).join('') +
-			`H${place.x(today)}`
+		isMeasured
+			? `M${days.map(({ day, other }) => `${place.x(day)} ${place.y(other)}`).join('L')}`
+			: `M0 ${place.y(0)}` +
+					days.map(({ day, value }) => `H${place.x(day)}V${place.y(value)}`).join('') +
+					`H${place.x(today)}`
 	);
 	/** Lines without a length, which are round because of their ends. */
 	const points = $derived(
-		goal.checkIns.map(({ day, total }) => `M${place.x(day)} ${place.y(total)}h0`).join('')
+		days.map(({ day, value }) => `M${place.x(day)} ${place.y(value)}h0`).join('')
 	);
 
 	const amount = (value: number) => formatAmount(value, goal.unit);
 	const change = (value: number) => `${value < 0 ? '−' : '+'}${amount(Math.abs(value))}`;
 
-	/** The check-in closest to the mouse or finger. */
-	let read = $state<PageData['goals'][number]['checkIns'][number]>();
+	const tickName = (tick: number) =>
+		Number.isInteger(tick)
+			? formatShortAmount(tick, goal.unit)
+			: formatAmount(tick, goal.unit === '$' ? '$' : '');
+	const count = $derived(`${days.length} ${days.length === 1 ? 'day' : 'days'}`);
+
+	/** The day closest to the mouse or finger. */
+	let read = $state<(typeof days)[number]>();
 	function point(event: PointerEvent & { currentTarget: HTMLElement }) {
 		const { left, width } = event.currentTarget.getBoundingClientRect();
 		const at = ((event.clientX - left) / width) * 100;
 		const distance = ({ day }: { day: string }) => Math.abs(place.x(day) - at);
-		read = goal.checkIns.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+		read = days.reduce((a, b) => (distance(b) < distance(a) ? b : a));
 	}
 </script>
 
 <div
 	class="chart"
 	role="img"
-	aria-label="{amount(goal.reached)} now, after {goal.checkIns.length} {goal.checkIns.length === 1
-		? 'day'
-		: 'days'} with a change, towards {amount(goal.target)}. The table below has them all."
+	aria-label="{amount(goal.reached ?? 0)} now, after {count} {isMeasured
+		? 'with a measurement'
+		: 'with a change'}, towards {amount(goal.target)}. The table below has them all."
 >
 	<div class="values">
 		{#each ticks as tick (tick)}
-			<span style:top="{place.y(tick)}%">{formatShortAmount(tick, goal.unit)}</span>
+			<span style:top="{place.y(tick)}%">{tickName(tick)}</span>
 		{/each}
 	</div>
 	<div
@@ -59,12 +78,17 @@
 			{#if goal.dueDay}
 				<path
 					class="even"
-					d="M0 {place.y(0)}L{place.x(goal.dueDay)} {place.y(goal.target)}H{place.x(last)}"
+					d="M0 {place.y(start)}L{place.x(goal.dueDay)} {place.y(goal.target)}H{place.x(last)}"
 				/>
 			{/if}
-			<path class="line" d={line} />
-			<path class="ring" d={points} />
-			<path class="point" d={points} />
+			{#if isMeasured}
+				<path class="point small" d={points} />
+				<path class="line" d={line} />
+			{:else}
+				<path class="line" d={line} />
+				<path class="ring" d={points} />
+				<path class="point" d={points} />
+			{/if}
 			{#if read}
 				<path class="read" d="M{place.x(read.day)} 0V100" />
 			{/if}
@@ -73,8 +97,9 @@
 			<i style:left="{place.x(goal.dueDay)}%" style:top="{place.y(goal.target)}%"></i>
 		{/if}
 		{#if read}
-			<span class={['tip', { left: place.x(read.day) > 50 }]} style:--x="{place.x(read.day)}%">
-				{formatShortDay(read.day)}: {amount(read.total)} ({change(read.amount)})
+			<span class="tip" style:--x="{place.x(read.day)}%">
+				{formatShortDay(read.day)}: {amount(read.value)}
+				({isMeasured ? `average ${amount(read.other)}` : change(read.other)})
 			</span>
 		{/if}
 	</div>
@@ -84,19 +109,27 @@
 		{/each}
 	</div>
 </div>
-<small>The line is your total.{goal.dueDay ? ' The dashes are an even pace.' : ''}</small>
+<small>
+	{isMeasured
+		? 'The points are what you measured, and the line is the average of 7 days.'
+		: 'The line is your total.'}{goal.dueDay ? ' The dashes are an even pace.' : ''}
+</small>
 <details>
 	<summary>All days as a table</summary>
 	<table>
 		<thead>
-			<tr><th scope="col">Day</th><th scope="col">Change</th><th scope="col">Total</th></tr>
+			<tr>
+				<th scope="col">Day</th>
+				<th scope="col">{isMeasured ? 'Measured' : 'Change'}</th>
+				<th scope="col">{isMeasured ? '7-day average' : 'Total'}</th>
+			</tr>
 		</thead>
 		<tbody>
-			{#each goal.checkIns.toReversed() as { day, amount: added, total } (day)}
+			{#each days.toReversed() as { day, value, other } (day)}
 				<tr>
 					<th scope="row">{formatNear(day, today)}</th>
-					<td>{change(added)}</td>
-					<td>{amount(total)}</td>
+					<td>{isMeasured ? amount(value) : change(other)}</td>
+					<td>{amount(isMeasured ? other : value)}</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -171,6 +204,11 @@
 		stroke-width: 8;
 	}
 
+	.small {
+		stroke: var(--edge);
+		stroke-width: 5;
+	}
+
 	.read {
 		stroke: var(--ink);
 	}
@@ -186,10 +224,12 @@
 		rotate: 45deg;
 	}
 
+	/* Moved back by the same share of its own width, so it never sticks out. */
 	.tip {
 		position: absolute;
-		top: 0;
-		left: calc(var(--x) + 8px);
+		bottom: 100%;
+		left: var(--x);
+		translate: calc(-1 * var(--x));
 		z-index: 1;
 		padding: 8px 10px;
 		border-radius: var(--radius);
@@ -198,11 +238,6 @@
 		font-size: 14px;
 		white-space: nowrap;
 		pointer-events: none;
-	}
-
-	.tip.left {
-		right: calc(100% - var(--x) + 8px);
-		left: auto;
 	}
 
 	.days {

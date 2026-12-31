@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatAmount, formatNear } from '#lib/format.ts';
+	import { formatNear, goalAmounts } from '#lib/format.ts';
 	import PictureLink from '#lib/PictureLink.svelte';
 	import Toast from '#lib/Toast.svelte';
 	import EditLink from '../EditLink.svelte';
@@ -34,13 +34,8 @@
 
 	const fellOn = (day: string) => `Fell on ${formatNear(day, data.today)}`;
 
-	/** `1 of 4 steps, 1 late` or `$450 of $900`. */
-	function amounts({ reached, target, unit, byAmount, late }: Goal): string {
-		if (!byAmount) {
-			return `${reached} of ${target} ${target === 1 ? 'step' : 'steps'}${late ? `, ${late} late` : ''}`;
-		}
-		return `${formatAmount(reached, unit === '$' ? unit : '')} of ${formatAmount(target, unit)}`;
-	}
+	const amounts = (goal: Goal) =>
+		`${goalAmounts(goal)}${goal.reachedBy === 'steps' && goal.late ? `, ${goal.late} late` : ''}`;
 
 	function due({ dueDay, daysLeft }: Goal): string {
 		if (dueDay === null || daysLeft === null) return '';
@@ -110,10 +105,10 @@
 				{:else}
 					<p>{amounts(goal)}.{due(goal)}</p>
 				{/if}
-				{#if goal.byAmount}
-					{#if goal.checkIns.length}<Chart {goal} today={data.today} />{/if}
-					<TotalSoFar {goal} day={data.today} />
+				{#if goal.checkIns.length || goal.measured.length}
+					<Chart {goal} today={data.today} />
 				{/if}
+				{#if goal.reachedBy !== 'steps'}<TotalSoFar {goal} day={data.today} />{/if}
 				{#each goal.steps as step (step.id)}<StepRow {step} day={data.today} />{/each}
 				<Earlier {goal} today={data.today} />
 			{/if}

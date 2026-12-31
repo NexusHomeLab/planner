@@ -172,6 +172,94 @@ test('check-ins add up in a line and in a table', async ({ page }) => {
 	expect(scrollWidth).toBe(clientWidth);
 });
 
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`a measured number with JavaScript: ${javaScriptEnabled}`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('it’s set up, measured and cleared', async ({ page }) => {
+			await logIn(page, addPerson());
+			await page.goto('/trackers?kind=goal');
+			await expect(page.getByLabel('Starts at')).toBeHidden();
+			await page.getByRole('radio', { name: 'Reach a number' }).check();
+			await page.getByLabel('Name').fill('Weight');
+			await page.getByLabel('Starts at').fill('190');
+			await page.getByLabel('Amount', { exact: true }).fill('175');
+			await page.getByLabel('Unit').fill('lb');
+			await page.getByRole('button', { name: 'Start' }).click();
+			await expect(page.getByText('From 190 lb to 175 lb')).toBeVisible();
+
+			await page.goto('/goals');
+			const weight = page.getByRole('region', { name: 'Weight' });
+			await expect(weight).toContainText('Nothing measured, from 190 lb to 175 lb.');
+			const field = weight.getByLabel('Measured today');
+			const save = weight.getByRole('button', { name: 'Save measurement for Weight' });
+			await field.fill('184');
+			await save.click();
+			await expect(weight).toContainText('184 lb, from 190 lb to 175 lb.');
+			await expect(weight).toContainText('40% of the way');
+			await expect(field).toHaveValue('184');
+			// It replaces the one before it.
+			await field.fill('187');
+			await save.click();
+			await expect(weight).toContainText('20% of the way');
+			await field.fill('');
+			await save.click();
+			await expect(weight).toContainText('Nothing measured');
+			await expect(field).toHaveValue('');
+
+			await field.fill('174.5');
+			await save.click();
+			await expect(weight).toContainText('Reached today. It’s a star under Other now.');
+		});
+	});
+}
+
+test('a measured number has points, an average and earlier days', async ({ page }) => {
+	const username = addPerson();
+	const [yesterday, dueDay] = [addDays(today, -1), addDays(today, 30)];
+	addTrackers(
+		username,
+		[{ ...goal, name: 'Weight', unit: 'lb', start: 190, amount: 175, dueDay }],
+		addDays(today, -30)
+	);
+	addEntries(username, 'Weight', [
+		[addDays(today, -3), 188],
+		[today, 184]
+	]);
+	await logIn(page, username);
+	await page.goto('/goals');
+	const weight = page.getByRole('region', { name: 'Weight' });
+	const chart = weight.getByRole('img', { name: 'now, after' });
+	await expect(chart).toHaveAccessibleName(
+		/^184 lb now, after 2 days with a measurement, towards 175 lb/
+	);
+	await expect(weight).toContainText('182.5 lb, so 1.5 lb behind');
+	// What it says about a day stays inside the page.
+	const plot = (await weight.locator('.plot').boundingBox())!;
+	for (const share of [0.02, 0.5, 0.98]) {
+		await page.mouse.move(plot.x + plot.width * share, plot.y + 50);
+		const tip = (await weight.locator('.tip').boundingBox())!;
+		expect(tip.x).toBeGreaterThanOrEqual(plot.x - 1);
+		expect(tip.x + tip.width).toBeLessThanOrEqual(plot.x + plot.width + 1);
+	}
+	await weight.getByText('Log for an earlier day').click();
+	await expect(weight.getByLabel('Day', { exact: true })).toHaveValue(yesterday);
+	await weight.getByLabel('Measured', { exact: true }).fill('183');
+	await weight.getByRole('button', { name: 'Save', exact: true }).click();
+	await weight.getByText('All days as a table').click();
+	await expect(weight.getByRole('row')).toHaveText([
+		/Day\s*Measured\s*7-day average/,
+		/184 lb\s*185 lb/,
+		/183 lb\s*185.5 lb/,
+		/188 lb\s*188 lb/
+	]);
+	await page.goto('/progress');
+	await expect(page.getByText('184 lb, from 190 lb to 175 lb')).toBeVisible();
+	await expect(page.getByText('40%')).toBeVisible();
+	const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+	expect(scrollWidth).toBe(clientWidth);
+});
+
 test('a goal with steps can get an amount later', async ({ page }) => {
 	const username = addPerson();
 	const steps = ['Open an account', 'Save the first month'];

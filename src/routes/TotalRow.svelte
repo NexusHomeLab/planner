@@ -10,8 +10,8 @@
 			id: number;
 			name: string;
 			unit: string;
-			value: number;
-			target: number;
+			/** How much of the target that is, from 0. */
+			share: number;
 			pace: number | null;
 			/** What was logged on `day` alone. Null when nothing was. */
 			amount?: number | null;
@@ -30,16 +30,14 @@
 		over?: boolean;
 	}
 	let { row, day, keepDay = '', oneDay = false, headline, detail, over = false }: Props = $props();
-
-	const share = $derived(row.value / row.target);
 </script>
 
 {#snippet bar()}
 	<ProgressBar
-		value={share}
+		value={row.share}
 		pace={row.pace}
 		{over}
-		label="{Math.floor(share * 100)}%{row.pace === null
+		label="{Math.floor(row.share * 100)}%{row.pace === null
 			? ''
 			: `, an even pace is ${Math.round(row.pace * 100)}%`}"
 	/>

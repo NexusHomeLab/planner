@@ -35,7 +35,13 @@
 		</div>
 		<div>
 			<label for="amount">
-				{weeklyHabit ? 'Days a week' : onlySteps ? 'Amount (optional)' : 'Amount'}
+				{weeklyHabit
+					? 'Days a week'
+					: onlySteps
+						? 'Amount (optional)'
+						: tracker.start === null
+							? 'Amount'
+							: 'Target'}
 			</label>
 			<input
 				id="amount"
@@ -48,6 +54,21 @@
 				required={!onlySteps}
 			/>
 		</div>
+		{#if tracker.start !== null}
+			<div>
+				<label for="start">Starts at</label>
+				<input
+					id="start"
+					name="start"
+					type="number"
+					inputmode="decimal"
+					min="0"
+					step="any"
+					value={tracker.start}
+					required
+				/>
+			</div>
+		{/if}
 		{#if !weeklyHabit}
 			<div>
 				<label for="unit">Unit</label>

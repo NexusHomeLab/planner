@@ -32,6 +32,9 @@ export function logAmount(db: DatabaseSync, key: KeyUse, today: string, sent: Se
 	const day = dayOf(sent, today);
 	const tracker = findTracker(db, key, day, ({ id }) => id === sent.tracker);
 	if (countsSteps(tracker)) error(400, 'This goal has steps. Finish one of those instead.');
+	if (tracker.start !== null && sent.add !== undefined) {
+		error(400, 'This goal is about a number that’s measured. Send it as “set”.');
+	}
 	if ((sent.set === undefined) === (sent.add === undefined)) {
 		error(400, 'Send either “set” or “add”.');
 	}

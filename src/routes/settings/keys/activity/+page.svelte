@@ -40,6 +40,7 @@
 		target: 'Target',
 		dueDay: 'By',
 		steps: 'Steps',
+		start: 'Starts at',
 		missingIsZero: 'Counts missing days as zero',
 		archivedDay: 'Archived on',
 		finishedDay: 'Finished on',

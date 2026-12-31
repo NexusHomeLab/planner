@@ -160,8 +160,11 @@ const actions: Record<string, Attempt[]> = {
 		]
 	],
 	// The page is always about today, so the day is in the form.
-	'POST /goals?/setTotal': [
-		({ savings }) => ['/goals?/setTotal', { tracker: savings, day, amount: 5 }]
+	'POST /goals?/changeTotal': [
+		({ savings }) => ['/goals?/changeTotal', { tracker: savings, day, amount: 5 }]
+	],
+	'POST /goals?/measure': [
+		({ savings }) => ['/goals?/measure', { tracker: savings, day, amount: 5 }]
 	],
 	'POST /goals?/finishStep': [({ openStep }) => ['/goals?/finishStep', { step: openStep, day }]],
 	'POST /goals?/reopenStep': [

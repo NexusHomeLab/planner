@@ -54,6 +54,7 @@ function tracked(
 		dueDay: null,
 		archivedDay: null,
 		area: '',
+		start: null,
 		missingIsZero: false,
 		targets: [{ fromDay: '2026-07-06', amount }],
 		steps: [],

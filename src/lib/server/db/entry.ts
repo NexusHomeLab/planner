@@ -97,9 +97,9 @@ export function changeEntry(
 }
 
 /**
- * Makes everything towards the goal up to `day` what `change` makes of it, by storing the difference on that day. Returns nothing as in
- * `changeEntry`, or if it isn't a goal. Throws a
- * `FormError` if there would be less than nothing.
+ * Makes everything towards the goal up to `day` what `change` makes of it, by storing the difference on that day. Returns
+ * nothing as in `changeEntry`, or if it isn't a goal whose entries add up. Throws a `FormError` if there would be less than
+ * nothing.
  */
 export function setGoalTotal(
 	db: DatabaseSync,
@@ -110,9 +110,9 @@ export function setGoalTotal(
 ): EntryChange | undefined {
 	return transaction(db, () => {
 		const goal = getTracker(db, userId, trackerId);
-		if (goal?.rule !== 'reach') return undefined;
+		if (goal?.rule !== 'reach' || goal.start !== null) return undefined;
 		const entries = listEntries(db, userId, day).get(trackerId) ?? new Map<string, number>();
-		const reached = cents(goalProgress(goal, entries, day).reached);
+		const reached = cents(goalProgress(goal, entries, day).reached ?? 0);
 		const total = cents(change(reached));
 		if (total < 0)
 			throw new FormError(

@@ -342,5 +342,8 @@ export const migrations = [
 	`,
 	/* 21: the colours of someone's scores. The app knows the names. */ `
 	ALTER TABLE user ADD COLUMN score_set TEXT NOT NULL DEFAULT 'bronze';
+	`,
+	/* 22: where a goal starts that's about a number, such as a weight. The entries of the others add up from zero. */ `
+	ALTER TABLE tracker ADD COLUMN start REAL CHECK (start >= 0 AND (start IS NULL OR rule = 'reach'));
 	`
 ];

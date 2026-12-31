@@ -4,7 +4,7 @@ import { fellDay, type Rebuild } from '#lib/goal.ts';
 import { budgetProgress, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import { type Tracked, type View } from '#lib/review.ts';
 import { streaks } from '#lib/streak.ts';
-import { countsSteps, targetOn, type Tracker } from '#lib/tracker.ts';
+import { reachedBy, targetOn, type Tracker } from '#lib/tracker.ts';
 import type { KeyUse } from './db/api-key.ts';
 import { listRebuilds } from './db/goal.ts';
 import { listLabels, listMoods } from './db/mood.ts';
@@ -25,15 +25,16 @@ export const levelFor = ({ access }: KeyUse, { rule }: Tracker) =>
 const readable = (db: DatabaseSync, key: KeyUse, lastDay: string) =>
 	listTracked(db, key.user.id, lastDay).filter(({ tracker }) => levelFor(key, tracker) !== 'none');
 
-/** What a goal is reached by. Nothing for the others. */
-const reachedBy = (tracker: Tracker) =>
-	tracker.rule === 'reach' && { reachedBy: countsSteps(tracker) ? 'steps' : 'total' };
+/** What kind of goal it is, and where a number starts. Nothing for what isn't a goal. */
+const goalKind = (tracker: Pick<Tracker, 'rule' | 'targets' | 'start'>) =>
+	tracker.rule === 'reach' && { reachedBy: reachedBy(tracker), ...startOf(tracker) };
+const startOf = ({ start }: Pick<Tracker, 'start'>) => start !== null && { start };
 
 /** A tracker as every answer has it. */
 export function answerFor(tracker: Tracker, today: string) {
 	const { id, name, unit, rule, period, startDay, dueDay, archivedDay, area } = tracker;
 	return {
-		...{ id, kind: kinds[rule], name, ...reachedBy(tracker), unit, period },
+		...{ id, kind: kinds[rule], name, ...goalKind(tracker), unit, period },
 		target: targetOn(tracker, today),
 		...{ startDay, dueDay, archivedDay, missingIsZero: tracker.missingIsZero },
 		area,
@@ -105,7 +106,7 @@ function standing(tracked: Tracked, day: string, today: string, rebuilds: Rebuil
 	const { reached, target, daysLeft } = goalProgress(tracker, entries, day);
 	const stepsFinished = steps.filter(({ finishedDay }) => finishedDay === day);
 	return {
-		...{ ...reachedBy(tracker), reached, target, daysLeft },
+		...{ ...goalKind(tracker), reached, target, daysLeft },
 		stepsFinished: stepsFinished.map(({ name }) => name),
 		fellOn: fellDay(tracker, day, rebuilds)
 	};
@@ -131,9 +132,12 @@ export function readProgress(
 			habits: review.habits.map(({ id, name, value, change, byPart, daysDone, amounts }) => ({
 				...{ id, name, value, change, byPart, daysDone, amounts }
 			})),
-			goals: review.goals.map(({ id, name, unit, value, target, daysLeft, fell }) => ({
-				...{ id, name, unit, reached: value, target, daysLeft, fellOn: fell }
-			}))
+			goals: review.goals.map(
+				({ id, name, reachedBy, start, unit, reached, target, daysLeft, fell }) => ({
+					...{ id, name, reachedBy, ...startOf({ start }), unit },
+					...{ reached, target, daysLeft, fellOn: fell }
+				})
+			)
 		}),
 		...(access.budgets !== 'none' && {
 			withinBudget: summary.budgets,

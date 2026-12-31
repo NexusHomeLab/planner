@@ -121,7 +121,7 @@ const tools: Tool[] = [
 	{
 		name: 'log_amount',
 		description:
-			"Logs an amount for a habit, a budget or a goal that is reachedBy total. Send either add, for something that comes on top, or set, to replace the day's total. add counts again if it's repeated. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
+			"Logs an amount for a habit, a budget or a goal that isn't reachedBy steps. Send either add, for something that comes on top, or set, to replace the day's total. A goal that is reachedBy number is measured, so it only takes set. add counts again if it's repeated. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
 		input: input(
 			{
 				tracker,
@@ -189,6 +189,11 @@ const tools: Tool[] = [
 					description:
 						'Needed for a habit (day or week) and a budget. For a habit every week, target is a number of days up to 7.'
 				},
+				start: {
+					type: 'number',
+					description:
+						'Only for a goal about a number that is measured, such as a weight: where it starts. It goes up or down to the target.'
+				},
 				target: {
 					type: 'number',
 					description: 'Leave it out for a goal that is reached by finishing its steps.'
@@ -221,6 +226,7 @@ const tools: Tool[] = [
 			{
 				tracker,
 				name: { type: 'string', maxLength: 30 },
+				start: { type: 'number', description: 'Only for a goal that is reachedBy number.' },
 				target: {
 					type: 'number',
 					description:

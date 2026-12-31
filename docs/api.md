@@ -40,7 +40,8 @@ as zero.
 
 Only goals have `reachedBy`. With `total`, `target` is an amount that everything logged adds up to. Such a goal can have
 `steps` too, but they're only a checklist without dates. With `steps`, `target` is the number of steps. That goal falls
-when a step isn't finished 7 days after its `dueDay`, and `fellOn` is that day. `area` is the area of life the person named for a goal, or empty. It can only be
+when a step isn't finished 7 days after its `dueDay`, and `fellOn` is that day. With `number`, what's logged is
+measured, such as a weight, and the last one counts. It goes from `start` up or down to `target`. `area` is the area of life the person named for a goal, or empty. It can only be
 set in Pillar.
 
 ```json
@@ -145,7 +146,7 @@ The same numbers as the Progress page, for the week, month or year around a day:
 | `habits`                         | `value` is the share done, `daysDone` the days since the habit started                                                                         |
 | `habits.amounts`                 | For a daily habit with an amount, otherwise `null`. See below                                                                                  |
 | `budgets`                        | `average` is per day, week or month of the budget, with its `limit`. `total` is all that was logged. `change` is a share, so `0.1` is 10% more |
-| `goals`                          | `reached` of `target`, with `daysLeft` until it's due, and `fellOn` as for a day                                                               |
+| `goals`                          | `reached` of `target`, with `reachedBy` and `daysLeft` until it's due, and `fellOn` as for a day                                               |
 | `mood.average`, `mood.checkedIn` | The average mood, and the share of days with one                                                                                               |
 | `mood.counts`, `mood.byWeekday`  | Days with each mood from 1 to 10, and the average from Monday to Sunday                                                                        |
 | `mood.differences`               | The average mood on days with a habit or tag, minus days without. It needs `neededDays` of both. **It isn't a cause**                          |
@@ -199,7 +200,8 @@ curl -H "Authorization: Bearer $PILLAR_KEY" -H "Content-Type: application/json" 
 
 Send one of these:
 
-- `add` adds to the day's total. Sending it twice adds twice, so don't repeat it when you're not sure it arrived.
+- `add` adds to the day's total. Sending it twice adds twice, so don't repeat it when you're not sure it arrived. A goal that is `reachedBy` `number`
+  only takes `set`, because each measurement replaces the one before it.
 - `set` replaces the day's total. Sending it twice is safe, so it's the best choice for an app that sends totals. `null`
   leaves the day without an entry, to put back a `before` that was `null`.
 
@@ -254,6 +256,7 @@ Starts a tracker today, so `before` is `null`.
 | `kind`, `name`  | Always needed. `kind` is `habit`, `budget` or `goal`                                                    |
 | `period`        | Needed for a habit (`day` or `week`) and a budget (`day`, `week` or `month`)                            |
 | `target`        | Needed, except for a goal with only `steps`. For a habit every `week`, it's the number of days, up to 7 |
+| `start`         | For a goal about a number that's measured, such as a weight: where it starts                            |
 | `unit`          | Optional. Not for a habit every `week` or a goal with only `steps`                                      |
 | `dueDay`        | Optional, for a goal                                                                                    |
 | `steps`         | For a goal, with or in place of `target`: a list of names such as `["Book the train", "Pack"]`          |
@@ -265,7 +268,7 @@ Starts a tracker today, so `before` is `null`.
 { "tracker": 2, "target": 50 }
 ```
 
-- Send `tracker` and what should change: `name`, `unit`, `target`, `dueDay`, `steps` or `missingIsZero`. The rest stays.
+- Send `tracker` and what should change: `name`, `unit`, `start`, `target`, `dueDay`, `steps` or `missingIsZero`. The rest stays.
 - **A new `target` applies from today,** and earlier days keep theirs. Only the person can change it for earlier days, in
   Pillar.
 - `"dueDay": null` removes the date.
@@ -274,6 +277,7 @@ Starts a tracker today, so `before` is `null`.
   can't be removed.
 - `steps` only has the ones to change. `{ "id": 2, "name": "Pack bags" }` gives a step a new name, and
   `{ "name": "Buy snacks" }` adds one. `{ "id": 2, "name": "" }` removes a step, unless it's finished.
+- `start` is only for a goal that was created with one.
 - A goal that only has steps can get a `target`. That's what counts from then on, and its steps lose their dates.
 - `kind` and `period` can't be changed. Archive the tracker and create another one.
 

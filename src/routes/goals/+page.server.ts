@@ -4,20 +4,21 @@ import {
 	fellDay,
 	isLateStep,
 	isStar,
+	measurements,
 	milestones,
 	runningTotals,
 	steadyPace
 } from '#lib/goal.ts';
 import { formatAmount, formatNear } from '#lib/format.ts';
 import { goalProgress, isActive } from '#lib/progress.ts';
-import { explain, formDay, step, undo } from '#lib/server/day-actions.ts';
+import { explain, formDay, setTotal, step, undo } from '#lib/server/day-actions.ts';
 import { listEntries, setGoalTotal, type EntryChange } from '#lib/server/db/entry.ts';
 import { listReached, rebuildGoal } from '#lib/server/db/goal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getTracker, listTrackers } from '#lib/server/db/tracker.ts';
 import { signedIn } from '#lib/server/signed-in.ts';
 import { parseChange, parseDate, text } from '#lib/server/tracker-form.ts';
-import { countsSteps } from '#lib/tracker.ts';
+import { reachedBy } from '#lib/tracker.ts';
 import { byArea } from '#lib/stars.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -40,25 +41,42 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			.filter((tracker) => tracker.rule === 'reach' && isActive(tracker, today))
 			.filter(({ id }) => !isStar(reachedOn.get(id), today))
 			.map((goal) => {
-				const { id, name, unit, area, startDay, dueDay, steps } = goal;
+				const { id, name, unit, area, startDay, dueDay, steps, start } = goal;
 				const logged = entries.get(id) ?? new Map<string, number>();
 				const progress = goalProgress(goal, logged, today);
-				const { target, pace, daysLeft } = progress;
+				const { target, share, pace, daysLeft } = progress;
 				// Rounded like the highest total, so they're only different when the total went down.
-				const reached = cents(progress.reached);
-				const byAmount = !countsSteps(goal);
-				const checkIns = byAmount ? runningTotals(logged, startDay, today) : [];
+				const reached = progress.reached === null ? null : cents(progress.reached);
+				const way = reachedBy(goal);
+				const checkIns = way === 'total' ? runningTotals(logged, startDay, today) : [];
 				return {
-					...{ id, name, unit, area, startDay, dueDay, daysLeft, reached, target, steps, pace },
+					...{
+						id,
+						name,
+						unit,
+						area,
+						startDay,
+						dueDay,
+						daysLeft,
+						reached,
+						target,
+						share,
+						steps,
+						pace
+					},
+					...{ start, reachedBy: way },
 					late: steps.filter((step) => isLateStep(step, today)).length,
 					isReached: reachedOn.has(id),
 					fell: fellDay(goal, today),
 					/** The rest is only for a goal with an amount. */
-					byAmount,
 					checkIns,
+					measured: way === 'number' ? measurements(logged, startDay, today) : [],
 					highest: Math.max(0, ...checkIns.map(({ total }) => total)),
-					milestones: byAmount ? milestones(startDay, dueDay, target) : [],
-					steady: byAmount && pace !== null ? steadyPace(reached, target, pace) : null
+					milestones: way === 'steps' ? [] : milestones(startDay, dueDay, target, start),
+					steady:
+						way !== 'steps' && pace !== null && reached !== null
+							? steadyPace(reached, target, pace, start)
+							: null
 				};
 			})
 	};
@@ -66,7 +84,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 
 export const actions: Actions = {
 	/** A new total, or what's added or taken out, for today or an earlier day. */
-	setTotal: async (event) => {
+	changeTotal: async (event) => {
 		const { id: userId, today } = signedIn(event.locals);
 		const form = await event.request.formData();
 		const day = formDay(form, event.url, today);
@@ -85,6 +103,8 @@ export const actions: Actions = {
 		const message = `${name}: ${formatAmount(total, unit)}${on}`;
 		return undo.before === undo.after ? { message } : { message, undo };
 	},
+	/** What was measured on a day, in place of what was there. */
+	measure: setTotal,
 	rebuild: async ({ locals, request }) => {
 		const { id: userId, today } = signedIn(locals);
 		const form = await request.formData();

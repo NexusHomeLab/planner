@@ -31,6 +31,7 @@ test('reads a habit, a budget and a goal with steps', () => {
 		period: 'day',
 		dueDay: null,
 		area: '',
+		start: null,
 		missingIsZero: false,
 		amount: 8
 	});
@@ -44,6 +45,7 @@ test('reads a habit, a budget and a goal with steps', () => {
 		period: null,
 		dueDay: '2027-03-28',
 		area: 'Health',
+		start: null,
 		missingIsZero: false,
 		steps: ['Run 2K', 'Run 4K']
 	});
@@ -52,6 +54,18 @@ test('reads a habit, a budget and a goal with steps', () => {
 		unit: '$',
 		steps: ['Run 2K', 'Run 4K']
 	});
+});
+
+test('a goal about a number has a start, up or down from there', () => {
+	const weight = { kind: 'goal', name: 'Weight', way: 'number', start: '190', amount: '175' };
+	expect(parseNewTracker(form(weight))).toMatchObject({ start: 190, amount: 175 });
+	// A start that was typed before choosing the other way doesn't count.
+	expect(parseNewTracker(form({ ...weight, way: 'total' }))).toMatchObject({ start: null });
+	expect(() => parseNewTracker(form({ ...weight, start: '' }))).toThrow('where it starts');
+	expect(() => parseNewTracker(form({ ...weight, amount: '190' }))).toThrow(
+		'isn’t where it starts'
+	);
+	expect(() => parseNewTracker(form({ ...weight, amount: '', steps: 'Walk' }))).toThrow(FormError);
 });
 
 test.each([
@@ -112,6 +126,7 @@ const run: Tracker = {
 	dueDay: null,
 	archivedDay: null,
 	area: '',
+	start: null,
 	missingIsZero: false,
 	targets: [],
 	steps: [
