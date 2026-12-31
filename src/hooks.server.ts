@@ -1,4 +1,4 @@
-import { json, redirect } from '@sveltejs/kit';
+import { isRedirect, json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { readSessionCookie, readThemeCookie } from '#lib/server/cookie.ts';
 import { removeOldActivity } from '#lib/server/db/activity.ts';
@@ -7,6 +7,7 @@ import { removeOldRequests } from '#lib/server/db/done-request.ts';
 import { db } from '#lib/server/db/index.ts';
 import { sessionUser } from '#lib/server/db/session.ts';
 import { hasUsers } from '#lib/server/db/user.ts';
+import { lineFor } from '#lib/server/request-log.ts';
 import { offerSetup } from '#lib/server/setup.ts';
 
 // Open the database now, so a problem with it stops the app at start and not at the first request.
@@ -29,7 +30,26 @@ function cleanUp() {
 /** For other apps. These take an access key and never a session, and pages never take a key. */
 const forKeys = /^\/(api|mcp)(\/|$)/;
 
-export const handle: Handle = async ({ event, resolve }) => {
+/** SvelteKit writes unexpected errors to the log by itself. */
+export const handle: Handle = async (input) => {
+	const { request, route, url } = input.event;
+	const start = performance.now();
+	const log = (status: number) => {
+		const ms = performance.now() - start;
+		const line = lineFor(request.method, route.id, url.searchParams, status, ms);
+		if (line) console.log(line);
+	};
+	try {
+		const response = await answer(input);
+		log(response.status);
+		return response;
+	} catch (problem) {
+		log(isRedirect(problem) ? problem.status : 500);
+		throw problem;
+	}
+};
+
+const answer: Handle = async ({ event, resolve }) => {
 	// An address can be written in several ways, but a route only has one id.
 	if (forKeys.test(event.route.id ?? event.url.pathname)) {
 		const key = event.request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
