@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the image and checks it with the sample Compose file: it starts with no other setup, a person can be added and
-# log in (SQLite and argon2), an assistant can connect, the data survives a new container, and the health check
-# notices a missing database.
+# Builds the image and checks it with the sample Compose file, as the README says: it starts with no other setup, the first
+# account needs the code from the logs, a person can be added and log in (SQLite and argon2), an assistant can connect,
+# the data survives a new container, a backup can be restored, and the health check notices a missing database.
 # It uses its own project name, so it can't touch a planner that's already here. Port 3000 must be free.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,11 +10,12 @@ compose() {
 	docker compose --project-name planner-check --file compose.yaml --file scripts/check-image.compose.yaml "$@"
 }
 jar=$(mktemp)
+copy=$(mktemp)
 finish() {
 	status=$?
 	[ "$status" = 0 ] || compose logs || true
 	compose down --volumes --timeout 5 >/dev/null 2>&1
-	rm -f "$jar"
+	rm -f "$jar" "$copy"
 	exit "$status"
 }
 trap finish EXIT
@@ -26,6 +27,17 @@ expect() { [ "$2" = "$3" ] || { echo "$1: expected $2, got $3" >&2; exit 1; }; e
 docker build --tag ghcr.io/nexushomelab/planner:latest .
 compose up --detach --wait --pull never
 echo 'ok: it starts and is healthy'
+
+code=$(compose logs planner | grep --only-matching --extended-regexp '([A-Z2-9]{4}-){2}[A-Z2-9]{4}' | tail -n 1)
+first() {
+	page --header 'Origin: http://localhost:3000' --header 'Accept: text/html' --data "code=$1" --data 'username=first&timeZone=UTC' \
+		--data-urlencode 'password=an invented password' --data-urlencode 'again=an invented password' http://localhost:3000/setup
+}
+expect 'the first account needs the code' 400 "$(first AAAA-AAAA-AAAA)"
+expect 'the first account is created' 303 "$(first "$code")"
+expect 'and is logged in' 200 "$(page http://localhost:3000/)"
+expect 'the page for it is gone' 404 "$(page http://localhost:3000/setup)"
+: >"$jar"
 
 compose exec --no-TTY planner node src/commands/user.ts add robin UTC <<<'an invented password'
 expect 'pages need a session' 303 "$(page http://localhost:3000/)"
@@ -45,6 +57,15 @@ expect 'an assistant can connect' 200 \
 compose exec --no-TTY planner node src/commands/backup.ts /data/copy.db
 compose up --detach --wait --pull never --force-recreate
 expect 'the login survives a new container' 200 "$(page http://localhost:3000/)"
+
+compose cp planner:/data/copy.db "$copy"
+compose exec --no-TTY planner node src/commands/user.ts add later UTC <<<'an invented password'
+compose stop --timeout 5
+compose run --rm --no-deps -T planner sh -c 'rm -f /data/planner.db-wal /data/planner.db-shm && cat > /data/planner.db' <"$copy"
+compose up --detach --wait --pull never
+expect 'a restored backup works' 200 "$(page http://localhost:3000/)"
+compose exec --no-TTY planner node src/commands/user.ts add later UTC <<<'an invented password'
+echo 'ok: what came after the backup is gone'
 
 compose exec --no-TTY planner rm /data/planner.db
 expect 'a missing database is noticed' 503 "$(page http://localhost:3000/health)"
