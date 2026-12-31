@@ -142,6 +142,34 @@ test('another time zone changes what today is, and not the days that were logged
 	await expect(page.getByRole('radio', { checked: true })).toHaveValue('7');
 });
 
+test('trackers stay on their pages when another time zone makes it the day before', async ({
+	page
+}) => {
+	const username = addPerson('Pacific/Kiritimati');
+	const common = { unit: '', dueDay: null, missingIsZero: false };
+	addTrackers(
+		username,
+		[
+			{ ...common, name: 'Water', unit: 'glasses', rule: 'at_least', period: 'day', amount: 8 },
+			{ ...common, name: 'Snacks', unit: '$', rule: 'under', period: 'week', amount: 50 },
+			{ ...common, name: 'Bike', unit: '$', rule: 'reach', period: null, amount: 900 }
+		],
+		localDay(new Date(), 'Pacific/Kiritimati')
+	);
+	await logIn(page, username);
+	await page.goto('/settings');
+	await page.getByRole('combobox', { name: 'Time zone' }).selectOption('Pacific/Pago_Pago');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+	await page.goto('/');
+	await expect(page.getByLabel('Total for Water', { exact: true })).toBeVisible();
+	await page.getByLabel('Total for Snacks', { exact: true }).fill('12');
+	await page.getByRole('button', { name: 'Save total for Snacks' }).click();
+	await expect(page.getByRole('status')).toContainText('Snacks: $12');
+	await page.goto('/goals');
+	await expect(page.getByRole('heading', { name: 'Bike' })).toBeVisible();
+});
+
 test('only a time zone from the list is accepted', async ({ page, baseURL }) => {
 	await logIn(page, addPerson('Europe/Paris'));
 	for (const timeZone of ['', 'Paris', '+01:00', 'Europe/Nowhere']) {

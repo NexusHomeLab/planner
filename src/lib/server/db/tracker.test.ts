@@ -16,7 +16,7 @@ import {
 	type NewTracker,
 	type TrackerChanges
 } from './tracker.ts';
-import { addUser } from './user.ts';
+import { addUser, setTimeZone } from './user.ts';
 
 const robin = 1;
 const sam = 2;
@@ -357,4 +357,22 @@ test('dates can be moved up to the due day, and the last step always has that da
 	expect(days(id)).toEqual(['2026-07-07', null, '2026-07-07', null]);
 	save('2026-07-18', [], {}, late);
 	expect(days(id)).toEqual(['2026-07-07', '2026-07-13', '2026-07-07', '2026-07-18']);
+});
+
+test('a new tracker starts today when another time zone makes it the day before', () => {
+	const id = createTracker(db, robin, water, '2026-07-09');
+	const goal = createTracker(db, robin, run, '2026-07-09');
+	const old = createTracker(db, robin, water, '2026-07-01');
+	const theirs = createTracker(db, sam, water, '2026-07-09');
+	setTimeZone(db, robin, 'Pacific/Pago_Pago', '2026-07-08');
+	const moved = getTracker(db, robin, id)!;
+	expect(moved.startDay).toBe('2026-07-08');
+	expect(targetOn(moved, '2026-07-08')).toBe(8);
+	expect(moved.targets).toHaveLength(1);
+	expect(getTracker(db, robin, goal)!.startDay).toBe('2026-07-08');
+	expect(getTracker(db, robin, old)!.startDay).toBe('2026-07-01');
+	expect(getTracker(db, sam, theirs)!.startDay).toBe('2026-07-09');
+	// A day later than before, nothing has to move.
+	setTimeZone(db, robin, 'Pacific/Kiritimati', '2026-07-10');
+	expect(getTracker(db, robin, id)!.startDay).toBe('2026-07-08');
 });

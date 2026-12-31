@@ -63,9 +63,28 @@ export function findLogin(
 		.get(username) as { id: number; passwordHash: string } | undefined;
 }
 
-/** Only changes what counts as today. Days that were logged keep their date. */
-export function setTimeZone(db: DatabaseSync, userId: number, timeZone: string): void {
-	db.prepare('UPDATE user SET time_zone = ? WHERE id = ?').run(timeZone, userId);
+/**
+ * Changes what counts as today. Days that were logged keep their date. A tracker that would only start after `today`, the
+ * day it is in the new time zone, starts then instead. Otherwise it would be missing until its day comes.
+ */
+export function setTimeZone(
+	db: DatabaseSync,
+	userId: number,
+	timeZone: string,
+	today: string
+): void {
+	transaction(db, () => {
+		db.prepare('UPDATE user SET time_zone = ? WHERE id = ?').run(timeZone, userId);
+		db.prepare(
+			`UPDATE tracker_target SET from_day = ? FROM tracker
+			WHERE tracker.id = tracker_id AND from_day = start_day AND user_id = ? AND start_day > ?`
+		).run(today, userId, today);
+		db.prepare('UPDATE tracker SET start_day = ? WHERE user_id = ? AND start_day > ?').run(
+			today,
+			userId,
+			today
+		);
+	});
 }
 
 /** The colours someone chose for the scores. They're for past days too, because only the score itself is stored. */
