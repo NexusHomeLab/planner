@@ -28,7 +28,8 @@ export const actions: Actions = {
 			budgets: level('budgets'),
 			mood: level('mood'),
 			notes: level('notes'),
-			todos: level('todos')
+			todos: level('todos'),
+			suggestions: level('suggestions')
 		};
 		if (Object.values(access).every((level) => level === 'none')) {
 			return fail(400, { message: 'Choose at least one thing the key can read.' });

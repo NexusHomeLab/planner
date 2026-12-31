@@ -12,7 +12,8 @@
 		budgets: 'level-hint tracker-hint',
 		mood: 'level-hint mood-hint',
 		notes: 'level-hint notes-hint',
-		todos: 'level-hint todos-hint'
+		todos: 'level-hint todos-hint',
+		suggestions: 'level-hint suggestions-hint'
 	};
 
 	/** Only what the key can use. */
@@ -78,6 +79,9 @@
 			</small>
 			<small id="todos-hint" class="wide">
 				<b>To-dos.</b> Log: add and finish them. Change: edit them, and move them to the backlog and back.
+			</small>
+			<small id="suggestions-hint" class="wide">
+				<b>Suggestions.</b> Read: see your answers. Log: suggest something for your open time.
 			</small>
 			<button class="button">Create key</button>
 		</form>

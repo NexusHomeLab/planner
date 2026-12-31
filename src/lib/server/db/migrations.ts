@@ -301,5 +301,28 @@ export const migrations = [
 	/* 18: what a key may do with to-dos. The keys that are there get no access. */ `
 	ALTER TABLE api_key ADD COLUMN todos TEXT NOT NULL DEFAULT 'none'
 		CHECK (todos IN ('none', 'read', 'log', 'change'));
+	`,
+	/*
+	 * 19: what an assistant suggests for a day, and what a key may do with that. `from_backlog` stays when the to-do is
+	 * deleted, so it isn't taken for something new.
+	 */ `
+	CREATE TABLE suggestion (
+		id INTEGER PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
+		day TEXT NOT NULL CHECK (day IS date(day)),
+		name TEXT NOT NULL,
+		reason TEXT NOT NULL,
+		start_time INTEGER, -- milliseconds since 1970
+		end_time INTEGER,
+		todo_id INTEGER REFERENCES todo ON DELETE SET NULL,
+		from_backlog INTEGER NOT NULL CHECK (from_backlog IN (0, 1)),
+		answer TEXT CHECK (answer IN ('added', 'declined')),
+		CHECK ((start_time IS NULL) = (end_time IS NULL)),
+		CHECK (end_time > start_time)
+	) STRICT;
+	CREATE INDEX suggestion_user ON suggestion (user_id, day);
+	CREATE INDEX suggestion_todo ON suggestion (todo_id);
+	ALTER TABLE api_key ADD COLUMN suggestions TEXT NOT NULL DEFAULT 'none'
+		CHECK (suggestions IN ('none', 'read', 'log'));
 	`
 ];

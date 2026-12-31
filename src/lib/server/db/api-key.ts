@@ -24,8 +24,8 @@ export interface KeyUse {
 export function createKey(db: DatabaseSync, userId: number, name: string, access: Access): string {
 	const key = `pillar_${randomBytes(32).toString('base64url')}`;
 	db.prepare(
-		`INSERT INTO api_key (user_id, name, key_hash, habits, budgets, mood, notes, todos)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+		`INSERT INTO api_key (user_id, name, key_hash, habits, budgets, mood, notes, todos, suggestions)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	).run(
 		userId,
 		name,
@@ -34,7 +34,8 @@ export function createKey(db: DatabaseSync, userId: number, name: string, access
 		access.budgets,
 		access.mood,
 		access.notes,
-		access.todos ?? 'none'
+		access.todos ?? 'none',
+		access.suggestions ?? 'none'
 	);
 	return key;
 }
@@ -42,7 +43,8 @@ export function createKey(db: DatabaseSync, userId: number, name: string, access
 export function listKeys(db: DatabaseSync, userId: number): ApiKey[] {
 	const rows = db
 		.prepare(
-			`SELECT id, name, habits, budgets, mood, notes, todos, last_used_day AS lastUsedDay
+			`SELECT id, name, habits, budgets, mood, notes, todos, suggestions,
+				last_used_day AS lastUsedDay
 			FROM api_key WHERE user_id = ? ORDER BY id`
 		)
 		.all(userId) as unknown as (Omit<ApiKey, 'access'> & Access)[];
@@ -61,7 +63,7 @@ export function useKey(db: DatabaseSync, key: string, now: Date): KeyUse | undef
 	const row = db
 		.prepare(
 			`SELECT api_key.id AS keyId, last_used_day AS lastUsedDay, habits, budgets, mood, notes, todos,
-				name, user.id, username, time_zone AS timeZone
+				suggestions, name, user.id, username, time_zone AS timeZone
 			FROM api_key JOIN user ON user.id = user_id WHERE key_hash = ?`
 		)
 		.get(hash(key)) as

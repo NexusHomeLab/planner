@@ -36,6 +36,7 @@ test('a fresh start creates every table', () => {
 		'mood',
 		'mood_label',
 		'session',
+		'suggestion',
 		'todo',
 		'tracker',
 		'tracker_step',
