@@ -3,7 +3,15 @@ import { beforeEach, expect, test } from 'vitest';
 import { addActivity } from './activity.ts';
 import { createKey } from './api-key.ts';
 import { changeEntry, changeStep } from './entry.ts';
-import { exportAll, exportSheet, notExported, sheets, type Sheet } from './export.ts';
+import {
+	countAll,
+	deleteAll,
+	exportAll,
+	exportSheet,
+	notExported,
+	sheets,
+	type Sheet
+} from './export.ts';
 import { rebuildGoal } from './goal.ts';
 import { addLogEntry, addLogTodo } from './log.ts';
 import { setMood } from './mood.ts';
@@ -90,6 +98,23 @@ test('it has every row and column of the person, and nothing of anyone else', ()
 		expect(both, table).toEqual(expect.arrayContaining(expected));
 	}
 	expect(JSON.stringify(all)).not.toMatch(/Hidden|sam|hash/);
+});
+
+test('deleting everything leaves the account, the first labels and everyone else', () => {
+	const [mine, theirs] = [exportAll(db, robin), exportAll(db, sam)];
+	expect(countAll(db, robin)).toEqual({
+		...{ trackers: 2, amounts: 1, moods: 1, todos: 1, logEntries: 2, keys: 1 }
+	});
+	db.prepare("UPDATE label SET name = 'Mine' WHERE user_id = ? AND name = 'Work'").run(robin);
+	deleteAll(db, robin);
+	const { user, label, ...rest } = exportAll(db, robin);
+	expect(user).toEqual(mine.user);
+	const names = (rows: Record<string, unknown>[]) => rows.map(({ name }) => name);
+	expect(names(label)).toEqual(names(mine.label));
+	for (const [table, rows] of Object.entries(rest)) expect(rows, table).toEqual([]);
+	expect(exportAll(db, sam)).toEqual(theirs);
+	expect(db.prepare('SELECT count(*) AS n FROM session').get()).toEqual({ n: 2 });
+	expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 });
 
 test('each sheet has the person’s rows, with names in place of ids', () => {

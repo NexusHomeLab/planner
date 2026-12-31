@@ -121,6 +121,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	],
 	'GET /settings': () => ['/settings'],
 	'GET /settings/keys': () => ['/settings/keys'],
+	'GET /settings/delete': () => ['/settings/delete'],
 	// Nothing, because people have accounts here.
 	'GET /setup': () => ['/setup'],
 	'GET /login': () => ['/login'],
@@ -129,6 +130,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 /** Nothing that `fill` adds is on these. Each is the start of a route with its address, as `read` writes them. */
 const withoutData = [
 	'GET /settings /settings',
+	'GET /settings/delete',
 	'GET /keys/',
 	'GET /setup',
 	'GET /login',
@@ -272,6 +274,7 @@ const actions: Record<string, Attempt[]> = {
 		() => ['/settings/keys?/create', { name: 'Changed', habits: 'log' }]
 	],
 	'POST /settings/keys?/revoke': [({ key }) => ['/settings/keys?/revoke', { key }]],
+	'POST /settings/delete?/delete': [() => ['/settings/delete?/delete', { password }]],
 	'POST /settings?/setScoreSet': [() => ['/settings?/setScoreSet', { set: 'blue' }]],
 	'POST /settings?/setTimeZone': [
 		() => ['/settings?/setTimeZone', { timeZone: 'Pacific/Kiritimati' }]

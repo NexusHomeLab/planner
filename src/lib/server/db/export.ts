@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from './transaction.ts';
+import { addFirstLabels } from './user.ts';
 
 type Row = Record<string, unknown>;
 
@@ -25,6 +27,35 @@ const tables: Record<string, { where: string; without?: string[] }> = {
 };
 /** Nothing anyone entered: only who is logged in where. */
 export const notExported = ['session'];
+
+/**
+ * Deletes everything of one person, except for who they are: the account with its password, time zone and colours. They get
+ * the feelings and tags that everyone starts with.
+ */
+export function deleteAll(db: DatabaseSync, userId: number): void {
+	transaction(db, () => {
+		// What belongs to something else is below it in the list.
+		for (const [table, { where }] of Object.entries(tables).reverse()) {
+			if (table !== 'user') db.prepare(`DELETE FROM ${table} WHERE ${where}`).run({ userId });
+		}
+		addFirstLabels(db, userId);
+	});
+}
+
+/** How much there is to delete, without what everyone starts with. */
+export function countAll(db: DatabaseSync, userId: number) {
+	const count = (table: keyof typeof tables) =>
+		db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${tables[table].where}`).get({ userId })!
+			.n as number;
+	return {
+		trackers: count('tracker'),
+		amounts: count('entry'),
+		moods: count('mood'),
+		todos: count('todo'),
+		logEntries: count('log_entry'),
+		keys: count('api_key')
+	};
+}
 
 /** Everything of one person as it's stored, except for the password and what access keys are recognised by. */
 export function exportAll(db: DatabaseSync, userId: number): Record<string, Row[]> {

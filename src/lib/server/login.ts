@@ -19,18 +19,19 @@ function waitFor(username: string, now: number): number {
 	return Math.max(0, tried.last + wait - now);
 }
 
-export type LoginResult = { token: string } | { waitSeconds: number } | { wrong: true };
+export type Refusal = { waitSeconds: number } | { wrong: true };
 
 /**
- * Checks a username and password and starts a session. An unknown username is treated exactly like
- * a wrong password, including the waits, so nobody can find out who has an account.
+ * Checks a username and password, and then does `work` in the same transaction. An unknown username is treated exactly
+ * like a wrong password, including the waits, so nobody can find out who has an account.
  */
-export async function logIn(
+export async function withPassword<T>(
 	db: DatabaseSync,
 	username: string,
 	password: string,
-	now = new Date()
-): Promise<LoginResult> {
+	now: Date,
+	work: (userId: number) => T
+): Promise<{ done: T } | Refusal> {
 	const name = username.toLowerCase();
 	const time = now.getTime();
 	for (const [key, tried] of tries) if (time - tried.last > forgetAfter) tries.delete(key);
@@ -46,8 +47,22 @@ export async function logIn(
 	// The password can have been replaced during the slow check, so it's read again.
 	return transaction(db, () => {
 		if (findLogin(db, username)?.passwordHash !== found.passwordHash) return { wrong: true };
-		const token = startSession(db, found.id, now);
+		const done = work(found.id);
 		tries.delete(name);
-		return { token };
+		return { done };
 	});
+}
+
+export const tooManyTries = (seconds: number) =>
+	`Too many wrong passwords. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
+
+/** Starts a session for the right password. */
+export async function logIn(
+	db: DatabaseSync,
+	username: string,
+	password: string,
+	now = new Date()
+): Promise<{ token: string } | Refusal> {
+	const result = await withPassword(db, username, password, now, (id) => startSession(db, id, now));
+	return 'done' in result ? { token: result.done } : result;
 }

@@ -35,9 +35,13 @@ function insertUser(
 	const { lastInsertRowid } = db
 		.prepare('INSERT INTO user (username, password_hash, time_zone) VALUES (?, ?, ?)')
 		.run(username, passwordHash, timeZone);
+	addFirstLabels(db, Number(lastInsertRowid));
+}
+
+export function addFirstLabels(db: DatabaseSync, userId: number): void {
 	const add = db.prepare('INSERT INTO label (user_id, kind, name, position) VALUES (?, ?, ?, ?)');
 	for (const [kind, names] of Object.entries(firstLabels)) {
-		names.forEach((name, position) => add.run(lastInsertRowid, kind, name, position));
+		names.forEach((name, position) => add.run(userId, kind, name, position));
 	}
 }
 

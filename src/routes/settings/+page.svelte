@@ -128,6 +128,9 @@
 				</a>
 			{/each}
 		</div>
+		<div class="links">
+			<a href={resolve('/settings/delete')} class="pill">Delete all your data</a>
+		</div>
 	</section>
 </main>
 
