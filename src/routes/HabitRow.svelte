@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import { formatAmount } from '#lib/format.ts';
-	import { keepFocus } from '#lib/keep-focus.ts';
 	import EditLink from './EditLink.svelte';
+	import HabitLog from './HabitLog.svelte';
 	import LogRow from './LogRow.svelte';
-	import TotalField from './TotalField.svelte';
 	import type { PageData } from './$types';
 
 	/** A habit that's done or not takes one tap. One with an amount has a field for the day's total. */
@@ -29,41 +28,16 @@
 <div class="habit">
 	<LogRow>
 		<div>
-			<b>{habit.name}</b>
+			<!-- On an earlier day it stays there. -->
+			<a href="{resolve('/habits/[id]', { id: `${habit.id}` })}{keepDay.replace('&', '?')}#habit">
+				{habit.name}
+			</a>
 			<small class={{ met: habit.done }}>{status}</small>
 			{#if habit.source}<small>{habit.source}</small>{/if}
 		</div>
 		<EditLink id={habit.id} name={habit.name} />
 		{#snippet control()}
-			{#if habit.hasAmount}
-				<TotalField
-					id={habit.id}
-					name={habit.name}
-					unit={habit.unit}
-					amount={habit.amount}
-					{day}
-					{keepDay}
-				/>
-			{:else}
-				<form method="POST" action="?/set{keepDay}" {@attach enhance(keepFocus())}>
-					<input type="hidden" name="day" value={day} />
-					<input type="hidden" name="tracker" value={habit.id} />
-					<input type="hidden" name="amount" value={habit.done ? '' : 1} />
-					<button
-						id="log-{habit.id}"
-						class={['pill', { done: habit.done }]}
-						aria-pressed={habit.done}
-						aria-label="{habit.done ? 'Done' : 'Mark done'}: {habit.name}"
-					>
-						{#if habit.done}
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7" /></svg>
-							Done
-						{:else}
-							Mark done
-						{/if}
-					</button>
-				</form>
-			{/if}
+			<HabitLog {habit} {day} {keepDay} />
 		{/snippet}
 	</LogRow>
 </div>
@@ -74,9 +48,17 @@
 		border-bottom: 1px solid var(--line);
 	}
 
-	b {
+	a {
+		display: inline-block;
+		padding: 4px 0;
+		color: inherit;
 		font-size: 17px;
 		font-weight: 600;
+		text-decoration: none;
+	}
+
+	a:hover {
+		text-decoration: underline;
 	}
 
 	.met {
@@ -86,28 +68,5 @@
 
 	small {
 		display: block;
-	}
-
-	button {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		justify-content: center;
-		width: 100%;
-		touch-action: manipulation;
-	}
-
-	.done {
-		border-color: transparent;
-		background: var(--good-soft);
-	}
-
-	svg {
-		width: 20px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2.5;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 </style>

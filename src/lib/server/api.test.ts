@@ -62,7 +62,7 @@ const readAll = (access: Access, username = 'robin') => {
 	const key = keyOf(username, access);
 	return JSON.stringify([
 		readTrackers(db, key, today),
-		readDay(db, key, '2026-07-20'),
+		readDay(db, key, '2026-07-20', today),
 		readProgress(db, key, month)
 	]);
 };
@@ -111,12 +111,12 @@ test('a key never reads another person’s data', () => {
 test('nothing logged is null, and zero is only for a budget that says so', () => {
 	const key = keyOf('robin', all);
 	const on = (day: string) =>
-		new Map(readDay(db, key, day).trackers.map((tracker) => [tracker.id, tracker]));
+		new Map(readDay(db, key, day, today).trackers.map((tracker) => [tracker.id, tracker]));
 	expect(on('2026-07-20').get(ids.budget)).toMatchObject({ amount: 3, used: 3, limit: 5 });
 	expect(on('2026-07-22').get(ids.budget)).toMatchObject({ amount: null, used: 3 });
 	expect(on('2026-07-28').get(ids.budget)).toMatchObject({ amount: null, used: null });
 	expect(on('2026-07-28').get(ids.counted)).toMatchObject({ amount: null, used: 0 });
-	expect(readDay(db, key, '2026-07-28').mood).toBeNull();
+	expect(readDay(db, key, '2026-07-28', today).mood).toBeNull();
 
 	const { budgets, mood } = readProgress(db, key, { ...month, view: 'week' });
 	expect(budgets?.find(({ id }) => id === ids.budget)).toMatchObject({
@@ -139,7 +139,9 @@ test('nothing logged is null, and zero is only for a budget that says so', () =>
 test('a note doesn’t say whether there is a mood', () => {
 	const key = keyOf('robin', { ...none, notes: 'read' });
 	setMood(db, key.user.id, '2026-07-28', { value: 5, note: '', feelings: [], tags: [] });
-	const [withMood, without] = ['2026-07-28', '2026-07-29'].map((day) => readDay(db, key, day));
+	const [withMood, without] = ['2026-07-28', '2026-07-29'].map((day) =>
+		readDay(db, key, day, today)
+	);
 	expect({ ...withMood, day: '' }).toEqual({ ...without, day: '' });
 });
 
@@ -175,7 +177,8 @@ test('a goal says when it fell, also on an earlier day after it was rebuilt', ()
 		},
 		'2026-07-01'
 	);
-	const fellOn = (day: string) => readDay(db, key, day).trackers.find(({ id }) => id === goal);
+	const fellOn = (day: string) =>
+		readDay(db, key, day, today).trackers.find(({ id }) => id === goal);
 	expect(fellOn('2026-07-17')).toMatchObject({ fellOn: null });
 	expect(fellOn('2026-07-18')).toMatchObject({ fellOn: '2026-07-18' });
 	const { goals } = readProgress(db, key, month);

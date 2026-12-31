@@ -121,6 +121,13 @@ export function formatMonth(day: string): string {
 	}).format(new Date(day));
 }
 
+/** The months from `first` to `last`, such as `August to December 2026` or `December 2025 to May 2026`. */
+export function formatMonths(first: string, last: string): string {
+	const [from, to] = [formatMonth(first), formatMonth(last)];
+	if (from === to) return to;
+	return `${first.slice(0, 4) === last.slice(0, 4) ? from.slice(0, -5) : from} to ${to}`;
+}
+
 /** The month of a day, as `Dec 2026`. */
 export function formatShortMonth(day: string): string {
 	return new Intl.DateTimeFormat('en-GB', {

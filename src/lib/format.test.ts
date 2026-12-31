@@ -12,6 +12,7 @@ import {
 	formatTime,
 	formatWeek,
 	formatWeekday,
+	formatMonths,
 	goalStatus
 } from './format.ts';
 import type { Tracker } from './tracker.ts';
@@ -140,6 +141,12 @@ test.each([
 	[{ value: 1, target: 3, unit: 'trips', daysLeft: null, hasSteps: false }, '33%', '1 of 3 trips']
 ])('%j is %s, %s', (goal, headline, detail) => {
 	expect(goalStatus({ ...goal, fell: null }, '2026-12-31')).toEqual({ headline, detail });
+});
+
+test('months have a year each if it isn’t the same one', () => {
+	expect(formatMonths('2026-08-03', '2026-12-31')).toBe('August to December 2026');
+	expect(formatMonths('2025-12-29', '2026-12-31')).toBe('December 2025 to December 2026');
+	expect(formatMonths('2026-08-03', '2026-08-31')).toBe('August 2026');
 });
 
 test('a goal that fell has no days left', () => {

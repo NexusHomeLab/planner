@@ -4,10 +4,15 @@
 		name: string;
 		text: string;
 		done: boolean;
-		/** The id of what to go to. */
-		target: string;
+		/** The id of what to go to on this page. */
+		target?: string;
+		/** Another page to go to. */
+		href?: string;
+		streak?: string;
+		/** Whether that page is open. */
+		open?: boolean;
 	}
-	let { name, text, done, target }: Props = $props();
+	let { name, text, done, target = '', href, streak, open }: Props = $props();
 
 	/** The link works by itself. This also puts the cursor in the field. */
 	function focus(event: MouseEvent) {
@@ -19,9 +24,11 @@
 	}
 </script>
 
-<a href="#{target}" onclick={focus}>
+<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `href` is resolved where it's made -->
+<a href={href ?? `#${target}`} aria-current={open ? 'true' : undefined} onclick={focus}>
 	<b>{name}</b>
 	<span class={{ done }}>{text}</span>
+	{#if streak}<span class="streak">{streak}</span>{/if}
 </a>
 
 <style>
@@ -36,7 +43,12 @@
 		text-decoration: none;
 	}
 
-	a:hover {
+	a[aria-current] {
+		border-bottom: 2px solid var(--bronze);
+		border-radius: var(--radius) var(--radius) 0 0;
+	}
+
+	a:is(:hover, [aria-current]) {
 		background: var(--soft);
 	}
 
@@ -57,8 +69,13 @@
 		font-size: 15px;
 	}
 
-	.done {
+	:is(.done, .streak) {
 		color: var(--bronze);
+	}
+
+	.streak {
+		padding: 2px 0 6px;
+		font-size: 13px;
 	}
 
 	@media (max-width: 760px) {
@@ -72,6 +89,10 @@
 
 		span {
 			font-size: 13px;
+		}
+
+		.streak {
+			font-size: 12px;
 		}
 	}
 </style>

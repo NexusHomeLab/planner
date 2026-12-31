@@ -3,6 +3,7 @@ import { periodAround } from '#lib/day.ts';
 import { fellDay, type Rebuild } from '#lib/goal.ts';
 import { budgetProgress, goalProgress, isActive, isDone } from '#lib/progress.ts';
 import { type Tracked, type View } from '#lib/review.ts';
+import { streaks } from '#lib/streak.ts';
 import { targetOn, type Tracker } from '#lib/tracker.ts';
 import type { KeyUse } from './db/api-key.ts';
 import { listRebuilds } from './db/goal.ts';
@@ -47,7 +48,7 @@ export function readTrackers(db: DatabaseSync, key: KeyUse, today: string) {
 	};
 }
 
-export function readDay(db: DatabaseSync, key: KeyUse, day: string) {
+export function readDay(db: DatabaseSync, key: KeyUse, day: string, today: string) {
 	const { user, access } = key;
 	const rebuilds = listRebuilds(db, user.id);
 	const mood = listMoods(db, user.id, day, day).get(day);
@@ -64,7 +65,7 @@ export function readDay(db: DatabaseSync, key: KeyUse, day: string) {
 					name,
 					unit,
 					amount,
-					...standing(tracked, day, rebuilds.get(id))
+					...standing(tracked, day, today, rebuilds.get(id))
 				};
 			}),
 		...(access.mood !== 'none' && {
@@ -79,10 +80,16 @@ export function readDay(db: DatabaseSync, key: KeyUse, day: string) {
 }
 
 /** How a tracker stands on a day. */
-function standing({ tracker, entries }: Tracked, day: string, rebuilds: Rebuild[] = []) {
+function standing(tracked: Tracked, day: string, today: string, rebuilds: Rebuild[] = []) {
+	const { tracker, entries } = tracked;
 	const { rule, period, steps, missingIsZero } = tracker;
 	if (rule === 'at_least') {
-		return { period, target: targetOn(tracker, day), done: isDone(tracker, entries, day) };
+		return {
+			period,
+			target: targetOn(tracker, day),
+			done: isDone(tracker, entries, day),
+			streak: streaks(tracked, day, today)
+		};
 	}
 	if (rule === 'under') {
 		const { used, limit } = budgetProgress(tracker, entries, day);

@@ -73,6 +73,9 @@ set in Pillar.
 One day, today unless you add `?day=2026-07-08`. `amount` is what was logged that day. For a goal it's below zero when the
 total went down. A budget's `used` is for its own day, week or month, up to that day.
 
+A habit's `streak` is as it was that day. It's the number of days in a row it was done, or of weeks in a row for a weekly
+habit. A day or week that isn't over never ends one. `best` is `null` if there wasn't one yet.
+
 ```json
 {
 	"day": "2026-07-08",
@@ -85,7 +88,11 @@ total went down. A budget's `used` is for its own day, week or month, up to that
 			"amount": 5,
 			"period": "day",
 			"target": 8,
-			"done": false
+			"done": false,
+			"streak": {
+				"current": 4,
+				"best": { "length": 12, "first": "2026-06-10", "last": "2026-06-21" }
+			}
 		},
 		{
 			"id": 2,

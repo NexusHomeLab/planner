@@ -10,7 +10,7 @@ export const GET: RequestHandler = ({ locals, url }) => {
 	const sent = Object.fromEntries(url.searchParams);
 	return json(
 		recorded(db(), withKey(locals), 'read_day', sent, (db, key, today) =>
-			readDay(db, key, chosenDay(url, today))
+			readDay(db, key, chosenDay(url, today), today)
 		)
 	);
 };

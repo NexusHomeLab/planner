@@ -69,18 +69,20 @@ test('the words below the pillars say how the day stands', async ({ page }) => {
 	await logIn(page, username);
 	const pillar = (name: string) => page.locator('.temple').getByRole('link', { name });
 	await expect(page.locator('.temple svg').first()).toHaveAttribute('aria-hidden', 'true');
-	await expect(pillar('Water')).toHaveAccessibleName('Water 3 of 8');
+	// Today isn't over, so yesterday's streak goes on.
+	await expect(pillar('Water')).toHaveAccessibleName('Water 3 of 8 1-day streak');
 	await expect(pillar('Read')).toHaveAccessibleName('Read Not logged');
-	await expect(pillar('Stretch')).toHaveAccessibleName('Stretch Done');
+	await expect(pillar('Stretch')).toHaveAccessibleName('Stretch Done 1-day streak');
 	await expect(pillar('Swim')).toHaveAccessibleName('Swim 0 of 2 this week');
 	await expect(page.getByText('1 of 4 habits are done')).toBeVisible();
 
 	await pillar('Read').press('Enter');
-	await expect(page.getByLabel('Total for Read', { exact: true })).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'Read', exact: true })).toBeInViewport();
 	await expect(page.getByLabel('Total for Read', { exact: true })).toBeInViewport();
+	await expect(pillar('Read')).toHaveAttribute('aria-current', 'true');
 
 	await page.getByRole('link', { name: 'Previous day' }).click();
-	await expect(pillar('Water')).toHaveAccessibleName('Water 8 of 8');
+	await expect(pillar('Water')).toHaveAccessibleName('Water 8 of 8 1-day streak');
 	await expect(pillar('Stretch')).toHaveAccessibleName('Stretch Not logged');
 });
 
@@ -113,7 +115,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
-	test('the pillars are drawn, and lead to their fields', async ({ page }) => {
+	test('the pillars are drawn, and lead to their habits', async ({ page }) => {
 		const username = addPerson();
 		addTrackers(username, [habit('Water', 8)]);
 		addEntries(username, 'Water', [[today, 8]]);

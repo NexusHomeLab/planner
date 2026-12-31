@@ -144,7 +144,7 @@ test('reading gives the same as the API', async () => {
 	for (const access of [all, { ...none, budgets: 'read' }] as Access[]) {
 		const key = keyOf(access);
 		expect(await call(access, 'list_trackers')).toEqual(readTrackers(db, key, today));
-		expect(await call(access, 'read_day', { day: today })).toEqual(readDay(db, key, today));
+		expect(await call(access, 'read_day', { day: today })).toEqual(readDay(db, key, today, today));
 		for (const view of ['week', 'month'] as const) {
 			const progress = readProgress(db, key, { day: today, view, today });
 			expect(await call(access, 'read_progress', { by: view })).toEqual(progress);
