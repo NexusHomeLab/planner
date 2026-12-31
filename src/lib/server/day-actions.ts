@@ -50,7 +50,8 @@ export async function undo({ locals, request, url }: RequestEvent) {
 			trackerId: Number(text(form, 'tracker')),
 			day: formDay(form, url, today),
 			before: parseTotal(text(form, 'before')),
-			after: parseTotal(text(form, 'after'))
+			after: parseTotal(text(form, 'after')),
+			corrected: text(form, 'corrected') === 'true'
 		};
 		const undone = undoEntry(db(), userId, change);
 		return { message: undone ? 'Undone.' : 'It has changed since, so it wasn’t undone.' };

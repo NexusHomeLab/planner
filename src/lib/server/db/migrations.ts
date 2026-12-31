@@ -289,5 +289,13 @@ export const migrations = [
 	`,
 	/* 16: an area of life a goal belongs to, such as money or health. Empty for none. */ `
 	ALTER TABLE tracker ADD COLUMN area TEXT NOT NULL DEFAULT '';
+	`,
+	/*
+	 * 17: the access key that last sent an amount, by its name because the key can be gone, and when. `corrected` is for one
+	 * that the person changed after that.
+	 */ `
+	ALTER TABLE entry ADD COLUMN key_name TEXT;
+	ALTER TABLE entry ADD COLUMN key_time INTEGER;
+	ALTER TABLE entry ADD COLUMN corrected INTEGER NOT NULL DEFAULT 0 CHECK (corrected IN (0, 1));
 	`
 ];

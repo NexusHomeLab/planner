@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import type { Access } from '#lib/access.ts';
 import { logAmount, logMood, logStep, type Sent } from './api-log.ts';
+import { changeEntry, listSources, undoEntry } from './db/entry.ts';
 import { listMoods, setMood } from './db/mood.ts';
 import { openDatabase } from './db/open.ts';
 import { archiveTracker, createTracker, listTrackers } from './db/tracker.ts';
@@ -179,4 +180,52 @@ test('a late step can be finished for 7 days, and then the goal has to be rebuil
 	expect(() => send(logStep, step)).toThrow(refused(409, '“Fallen” fell on 10 July.'));
 	// Not on an earlier day either.
 	expect(() => send(logStep, { ...step, day: '2026-07-01' })).toThrow(refused(409, 'Rebuild it'));
+});
+
+test.each(['habit', 'budget'] as const)(
+	'a total from a key doesn’t replace a correction of a %s',
+	(kind) => {
+		const tracker = ids[kind];
+		const page = (amount: number | null) => changeEntry(db, userId, tracker, today, () => amount)!;
+		const sources = () => [...listSources(db, userId, today).values()].map(({ name }) => name);
+		// An amount typed first isn't a correction, because no key had sent one.
+		page(1);
+		expect(sources()).toEqual([]);
+		expect(send(logAmount, { tracker, set: 4120 })).toMatchObject({ before: 1, after: 4120 });
+		expect(sources()).toEqual(['Test']);
+
+		const corrected = page(5000);
+		expect(sources()).toEqual([]);
+		expect(send(logAmount, { tracker, set: 4300 })).toEqual({
+			...{ tracker, day: today, before: 5000, after: 5000, correctionKept: true },
+			...{ name: expect.any(String) as string, unit: expect.any(String) as string }
+		});
+		expect(send(logAmount, { tracker, set: null })).toMatchObject({ after: 5000 });
+		expect(send(logAmount, { tracker, add: 10 })).toMatchObject({ after: 5010 });
+		expect(send(logAmount, { tracker, set: 4300 })).toMatchObject({ after: 5010 });
+		// The person asked for it, so it counts as theirs.
+		expect(send(logAmount, { tracker, set: 6000, asked: true })).toMatchObject({ after: 6000 });
+		expect(send(logAmount, { tracker, set: 4300 })).toMatchObject({ correctionKept: true });
+
+		page(null);
+		expect(send(logAmount, { tracker, set: 4300 })).toMatchObject({ before: null, after: 4300 });
+		expect(sources()).toEqual(['Test']);
+		expect(undoEntry(db, userId, corrected)).toBe(false);
+		expect(() => send(logAmount, { tracker, set: 1, asked: 'yes' })).toThrow(refused(400, 'asked'));
+	}
+);
+
+test('undoing a correction makes it the key’s amount again, and undoing a later one doesn’t', () => {
+	const tracker = ids.habit;
+	send(logAmount, { tracker, set: 4120 });
+	const page = (amount: number) => changeEntry(db, userId, tracker, today, () => amount)!;
+	// Saving it without a change isn't a correction.
+	page(4120);
+	const first = page(5000);
+	const second = page(5500);
+	expect(undoEntry(db, userId, second)).toBe(true);
+	expect(send(logAmount, { tracker, set: 4300 })).toMatchObject({ correctionKept: true });
+	expect(undoEntry(db, userId, first)).toBe(true);
+	expect(listSources(db, userId, today).get(tracker)).toMatchObject({ name: 'Test' });
+	expect(send(logAmount, { tracker, set: 4300 })).toMatchObject({ before: 4120, after: 4300 });
 });

@@ -178,6 +178,7 @@
 			<input type="hidden" name="tracker" value={form.undo.trackerId} />
 			<input type="hidden" name="before" value={form.undo.before ?? ''} />
 			<input type="hidden" name="after" value={form.undo.after ?? ''} />
+			<input type="hidden" name="corrected" value={form.undo.corrected} />
 			<button class="quiet">Undo</button>
 		</form>
 	{:else if form && 'undoStep' in form && form.undoStep}

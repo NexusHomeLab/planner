@@ -17,7 +17,19 @@ import { transaction } from './db/transaction.ts';
 
 /** Only the values of these are kept. Any other field could hold a note, for example after a typing error. */
 const safeFields = [
-	...['tracker', 'day', 'add', 'set', 'step', 'finished', 'value', 'feelings', 'tags', 'by']
+	...[
+		'tracker',
+		'day',
+		'add',
+		'set',
+		'asked',
+		'step',
+		'finished',
+		'value',
+		'feelings',
+		'tags',
+		'by'
+	]
 ];
 /** The same for creating and changing trackers. They have names here that would be a mistake elsewhere. */
 const trackerFields = [

@@ -107,7 +107,7 @@ test('entries are kept when their table is copied', () => {
 	old.close();
 
 	const db = openDatabase(file);
-	expect(db.prepare('SELECT * FROM entry').all()).toEqual(before);
+	expect(db.prepare('SELECT tracker_id, day, amount FROM entry').all()).toEqual(before);
 	db.exec('DELETE FROM tracker');
 	expect(db.prepare('SELECT * FROM entry').all()).toEqual([]);
 	db.close();

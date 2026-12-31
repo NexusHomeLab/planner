@@ -107,13 +107,17 @@ const tools: Tool[] = [
 	{
 		name: 'log_amount',
 		description:
-			"Logs an amount for a habit, a budget or a goal without steps. Send either add, for something that comes on top, or set, to replace the day's total. add counts again if it's repeated.",
+			"Logs an amount for a habit, a budget or a goal without steps. Send either add, for something that comes on top, or set, to replace the day's total. add counts again if it's repeated. The person's own correction stays, and the answer says correctionKept, unless asked is true.",
 		input: input(
 			{
 				tracker,
 				day,
 				add: { type: 'number', minimum: 0 },
-				set: { type: ['number', 'null'], minimum: 0, description: 'null clears the day.' }
+				set: { type: ['number', 'null'], minimum: 0, description: 'null clears the day.' },
+				asked: {
+					type: 'boolean',
+					description: 'true when the person asked for this amount. The default is false.'
+				}
 			},
 			['tracker']
 		),
