@@ -24,7 +24,8 @@ const tables: Record<string, { where: string; without?: string[] }> = {
 	log_entry: { where: ofPerson },
 	api_key: { where: ofPerson, without: ['key_hash'] },
 	activity: { where: ofPerson },
-	invitation: { where: ofPerson, without: ['token_hash'] }
+	invitation: { where: ofPerson, without: ['token_hash'] },
+	done_request: { where: ofPerson }
 };
 /** Nothing anyone entered: only who is logged in where. */
 export const notExported = ['session'];

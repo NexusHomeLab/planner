@@ -31,6 +31,7 @@ test('a fresh start creates every table', () => {
 	expect(tables).toEqual([
 		'activity',
 		'api_key',
+		'done_request',
 		'entry',
 		'goal_rebuild',
 		'invitation',
