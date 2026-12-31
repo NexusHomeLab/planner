@@ -58,6 +58,12 @@
 		background: var(--soft);
 	}
 
+	@media (hover: hover) {
+		a:not([aria-current]):hover {
+			box-shadow: inset 0 -2px var(--gold);
+		}
+	}
+
 	b,
 	span {
 		display: block;

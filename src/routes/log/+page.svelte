@@ -176,11 +176,7 @@
 	li a {
 		padding: 11px 0;
 		color: inherit;
-		text-decoration: none;
-	}
-
-	li a:hover {
-		text-decoration: underline;
+		--rest: transparent;
 	}
 
 	svg {

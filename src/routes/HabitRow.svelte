@@ -57,11 +57,7 @@
 		color: inherit;
 		font-size: 17px;
 		font-weight: 600;
-		text-decoration: none;
-	}
-
-	a:hover {
-		text-decoration: underline;
+		--rest: transparent;
 	}
 
 	.met {

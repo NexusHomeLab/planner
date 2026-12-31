@@ -66,6 +66,5 @@
 		align-items: center;
 		color: inherit;
 		font-weight: 600;
-		text-underline-offset: 4px;
 	}
 </style>

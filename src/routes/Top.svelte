@@ -124,7 +124,6 @@
 		min-height: 44px;
 		align-items: center;
 		color: var(--bronze);
-		text-underline-offset: 4px;
 	}
 
 	.ways {
@@ -165,6 +164,7 @@
 		color: var(--mute);
 		font-weight: 600;
 		text-decoration: none;
+		transition: border-color 0.15s;
 	}
 
 	.views a[aria-current] {
@@ -193,6 +193,16 @@
 
 	.pick:hover {
 		background: var(--soft);
+	}
+
+	@media (hover: hover) {
+		.views a:not([aria-current]):hover {
+			border-bottom-color: var(--gold);
+		}
+
+		.pick:hover {
+			box-shadow: inset 0 -3px var(--gold);
+		}
 	}
 
 	.pick svg {

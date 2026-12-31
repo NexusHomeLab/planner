@@ -77,9 +77,9 @@
 					>
 						<input type="hidden" name="tracker" value={tracker.id} />
 						{#if tracker.archivedDay}
-							<button aria-label="Bring back {tracker.name}">Bring back</button>
+							<button class="move" aria-label="Bring back {tracker.name}">Bring back</button>
 						{:else}
-							<button aria-label="Archive {tracker.name}">Archive</button>
+							<button class="move" aria-label="Archive {tracker.name}">Archive</button>
 						{/if}
 						<a
 							href={resolve(`/trackers?delete=${String(tracker.id)}`)}
@@ -290,8 +290,6 @@
 		color: inherit;
 		font-size: 17px;
 		font-weight: 600;
-		text-decoration-color: var(--edge);
-		text-underline-offset: 4px;
 	}
 
 	li p {
@@ -313,11 +311,13 @@
 		align-content: center;
 		color: var(--mute);
 		font-weight: 600;
-		text-decoration: none;
+		--rest: transparent;
 	}
 
-	.actions > :not(.button, .pill):hover {
-		text-decoration: underline;
+	@media (hover: hover) {
+		nav a:not([aria-current]):hover {
+			box-shadow: inset 0 -3px var(--gold);
+		}
 	}
 
 	li p ~ .actions {
