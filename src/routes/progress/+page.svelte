@@ -142,7 +142,7 @@
 				<small>The mark is an even pace</small>
 			</div>
 			{#each data.goals as goal (goal.id)}
-				<TotalRow row={goal} {...goalStatus(goal)} />
+				<TotalRow row={goal} {...goalStatus(goal, data.today)} />
 			{/each}
 		</section>
 	{/if}

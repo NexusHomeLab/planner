@@ -178,6 +178,8 @@ test('a goal says when it fell, also on an earlier day after it was rebuilt', ()
 	const fellOn = (day: string) => readDay(db, key, day).trackers.find(({ id }) => id === goal);
 	expect(fellOn('2026-07-17')).toMatchObject({ fellOn: null });
 	expect(fellOn('2026-07-18')).toMatchObject({ fellOn: '2026-07-18' });
+	const { goals } = readProgress(db, key, month);
+	expect(goals?.find(({ id }) => id === goal)).toMatchObject({ fellOn: '2026-07-18' });
 	const inList = () => readTrackers(db, key, today).trackers.find(({ id }) => id === goal);
 	expect(inList()).toMatchObject({ fellOn: '2026-07-18', steps: [{ dueDay: '2026-07-10' }] });
 
