@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Steps from '#lib/Steps.svelte';
+	import Entrance from '#lib/Entrance.svelte';
+	import NewPassword from '#lib/NewPassword.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -20,12 +21,7 @@
 	<title>Create the first account · Pillar</title>
 </svelte:head>
 
-<header class="porphyry">
-	<h1>Pillar</h1>
-</header>
-<Steps />
-
-<main class="page">
+<Entrance>
 	<form method="POST">
 		<h2>Create the first account</h2>
 		<p id="where">
@@ -62,31 +58,7 @@
 				required
 			/>
 		</div>
-		<div>
-			<label for="password">Password</label>
-			<input
-				id="password"
-				name="password"
-				type="password"
-				autocomplete="new-password"
-				minlength="10"
-				maxlength="1000"
-				aria-describedby="long"
-				required
-			/>
-			<small id="long">At least 10 characters.</small>
-		</div>
-		<div>
-			<label for="again">Password again</label>
-			<input
-				id="again"
-				name="again"
-				type="password"
-				autocomplete="new-password"
-				maxlength="1000"
-				required
-			/>
-		</div>
+		<NewPassword />
 		<div>
 			<label for="time-zone">Time zone</label>
 			<select id="time-zone" name="timeZone" bind:value={timeZone}>
@@ -97,36 +69,9 @@
 		</div>
 		<button class="button">Create account</button>
 	</form>
-</main>
+</Entrance>
 
 <style>
-	header {
-		padding: 44px 20px 40px;
-		background: linear-gradient(var(--porphyry-top), var(--porphyry-bottom));
-		text-align: center;
-	}
-
-	h1 {
-		font-size: 50px;
-	}
-
-	form {
-		display: grid;
-		gap: 18px;
-		width: min(100%, 340px);
-		margin: auto;
-	}
-
-	p {
-		margin: 0;
-	}
-
-	code {
-		display: block;
-		margin-top: 8px;
-		overflow-wrap: anywhere;
-	}
-
 	select {
 		width: 100%;
 	}

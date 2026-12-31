@@ -19,6 +19,8 @@ function waitFor(username: string, now: number): number {
 	return Math.max(0, tried.last + wait - now);
 }
 
+export const forgetTries = (username: string) => tries.delete(username.toLowerCase());
+
 export type Refusal = { waitSeconds: number } | { wrong: true };
 
 /**
