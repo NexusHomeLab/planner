@@ -73,6 +73,9 @@ docker compose exec planner node src/commands/user.ts add robin Europe/Paris
 docker compose exec planner node src/commands/user.ts password robin
 ```
 
+Someone who forgot their password can also choose a new one with "Forgot your password?" on the login page. That writes a
+code and the usernames to the logs, which `docker compose logs planner` shows. The code works once, for 15 minutes.
+
 A new password logs that person out everywhere. Their access keys keep working until they're revoked. In development, leave out `docker compose exec planner`.
 
 After a move or on a trip, everyone can change their own time zone in Settings.

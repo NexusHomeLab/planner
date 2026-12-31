@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Steps from '#lib/Steps.svelte';
+	import { resolve } from '$app/paths';
+	import Entrance from '#lib/Entrance.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
@@ -12,12 +13,7 @@
 	<title>Log in · Pillar</title>
 </svelte:head>
 
-<header class="porphyry">
-	<h1>Pillar</h1>
-</header>
-<Steps />
-
-<main class="page">
+<Entrance>
 	<form method="POST">
 		<h2>Log in</h2>
 		{#if form?.message}
@@ -49,23 +45,14 @@
 		</div>
 		<button class="button">Log in</button>
 	</form>
-</main>
+	<a href={resolve('/login/forgotten')}>Forgot your password?</a>
+</Entrance>
 
 <style>
-	header {
-		padding: 44px 20px 40px;
-		background: linear-gradient(var(--porphyry-top), var(--porphyry-bottom));
-		text-align: center;
-	}
-
-	h1 {
-		font-size: 50px;
-	}
-
-	form {
-		display: grid;
-		gap: 18px;
-		width: min(100%, 340px);
-		margin: auto;
+	a {
+		justify-self: start;
+		min-height: 44px;
+		align-content: center;
+		color: inherit;
 	}
 </style>

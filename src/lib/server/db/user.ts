@@ -48,6 +48,11 @@ export function addFirstLabels(db: DatabaseSync, userId: number): void {
 export const hasUsers = (db: DatabaseSync): boolean =>
 	db.prepare('SELECT 1 FROM user LIMIT 1').get() !== undefined;
 
+export const listUsernames = (db: DatabaseSync): string[] =>
+	(db.prepare('SELECT username FROM user ORDER BY id').all() as { username: string }[]).map(
+		({ username }) => username
+	);
+
 /** Returns false if anyone has an account already, such as when two people send the form at once. */
 export function addFirstUser(db: DatabaseSync, ...person: [string, string, string]): boolean {
 	return transaction(db, () => {

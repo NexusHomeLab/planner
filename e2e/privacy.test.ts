@@ -125,6 +125,7 @@ const pages: Record<string, (ids: Ids) => string[]> = {
 	// Nothing, because people have accounts here.
 	'GET /setup': () => ['/setup'],
 	'GET /login': () => ['/login'],
+	'GET /login/forgotten': () => ['/login/forgotten'],
 	'GET /health': () => ['/health']
 };
 /** Nothing that `fill` adds is on these. Each is the start of a route with its address, as `read` writes them. */
@@ -298,6 +299,11 @@ const actions: Record<string, Attempt[]> = {
 /** These only change the browser that asks. */
 const thisBrowser: Record<string, (other: string) => [string, Record<string, string>]> = {
 	'POST /login': (other) => ['/login', { username: other, password: 'a wrong password' }],
+	'POST /login/forgotten?/ask': () => ['/login/forgotten?/ask', {}],
+	'POST /login/forgotten?/choose': (other) => [
+		'/login/forgotten?/choose',
+		{ code: 'AAAA-AAAA-AAAA', username: other, password, again: password }
+	],
 	'POST /setup': (other) => ['/setup', { username: other, password: 'a wrong password' }],
 	'POST /theme': () => ['/theme', { theme: 'dark' }],
 	'POST /logout': () => ['/logout', {}]
